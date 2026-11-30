@@ -826,6 +826,12 @@ console.log('— RIFERIMENTO ALLA PROFORMA NELLE NOTE DELLA FATTURA —');
   const senza=Object.assign({},dR,{causale:'',proformaFatta:false,proformaNumero:'2026/099',proformaData:'2026-09-01'});
   const r3=ctx.xmlDaDati(senza);
   t('senza proforma fatta non si scrive niente (neanche il numero solo proposto)',!/proforma/i.test(r3.xml)&&!/<Causale>/.test(r3.xml),null);
+  /* Enti pubblici: si manda una bozza da controllare, la proforma non conta */
+  const pa=Object.assign({},dPA,{causale:'',proformaFatta:true,proformaNumero:'2026/240',proformaData:'2026-11-27'});
+  const r4=ctx.xmlDaDati(pa);
+  t('ente pubblico: nessun riferimento alla proforma, anche se emessa',!r4.errori&&!/proforma/i.test(r4.xml)&&!/<Causale>/.test(r4.xml),r4.errori||causale(r4.xml));
+  t('ente pubblico: le note scritte a mano restano, senza proforma',
+    causale(ctx.xmlDaDati(Object.assign({},pa,{causale:'Bozza per verifica'})).xml)==='Bozza per verifica',null);
 }
 
 console.log('— SPESE ANTICIPATE ART. 15 FRA I SERVIZI: XML E PROFORMA —');

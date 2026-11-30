@@ -1383,6 +1383,11 @@ nella finestra di revisione non conta). Le descrizioni delle righe restano
 com'erano. La finestra di revisione mostra il riferimento sotto le note prima
 di generare.
 
+**Mai per gli enti pubblici.** Agli enti si manda una **bozza della fattura** da
+controllare, non una proforma: nelle fatture PA il riferimento alla proforma non
+compare (né nell'XML, né nella copia di cortesia, né in revisione), anche se una
+proforma per quello scaglione fosse stata emessa. Le note scritte a mano restano.
+
 ### Intestata a chi paga, se non è il committente
 
 Se paga la moglie, la sorella o la società del committente, nella finestra di

@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.05';
+const VERSIONE = '2026.12.01.06';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5396,8 +5396,11 @@ function validaFattura(d) {
 
 /* RIFERIMENTO ALLA PROFORMA, per le note della fattura
    Solo se la proforma e' stata fatta davvero (il numero soltanto proposto in
-   revisione non conta): senza, la fattura non dice niente. */
-const rifProforma = d => d && d.proformaFatta && String(d.proformaNumero || '').trim()
+   revisione non conta): senza, la fattura non dice niente.
+   MAI PER GLI ENTI PUBBLICI: all'ente si manda una bozza della fattura da
+   controllare, non una proforma; anche se una proforma fosse stata emessa
+   non conta, e il suo numero in fattura confonderebbe chi liquida. */
+const rifProforma = d => d && !d.pa && d.proformaFatta && String(d.proformaNumero || '').trim()
   ? 'Rif. proforma n. ' + String(d.proformaNumero).trim() + (d.proformaData ? ' del ' + fdate(d.proformaData) : '') : '';
 
 /* --------------------------------------------------------------------------
