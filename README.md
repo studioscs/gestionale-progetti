@@ -1569,6 +1569,14 @@ data non si sa in che anno cadranno. Nel report c'è anche la tabella
 «Competenza dell'anno — data prevista da inserire». Nel riepilogo del report c'è anche la riga
 «Fatturato totale dell'anno (emesso + da emettere entro il 31/12)».
 
+
+**Perché il totale dell'anno non coincide con l'Anno fiscale.** Sotto la tabella
+un riquadro spiega la differenza fra il totale dell'anno qui (per **data della
+fattura**) e la **competenza** dello stesso anno nell'Anno fiscale, voce per
+voce: più gli scaglioni di altre competenze fatturati (o da fatturare)
+quest'anno, meno quelli di questa competenza fatturati in anni passati o che si
+fattureranno dopo. La somma delle voci è esattamente la differenza.
+
 ### Raggruppate per commessa
 
 In ogni tabella della pagina Fatturazione (proforma emesse, fatture emesse,

@@ -3821,6 +3821,26 @@ function launchOpts(){
     await p.evaluate(async x=>{ S.pfResp=''; S.pfCli=''; for(const id of [x.a,x.b]){ await SB.from('commessa_fatture').delete().eq('project_id',id);
       await SB.from('projects').delete().eq('id',id);} await loadAll(true); },x);
   });
+  await t('fatturato per anno: la differenza con la competenza dell anno è spiegata e torna',async()=>{
+    const r=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; const y=today().getFullYear();
+      const {data}=await SB.from('projects').insert({codice:'RA_1',name:'RA_1_RACCORDO',status:'attivo',client:'Raccordo'}).select().single();
+      await SB.from('commessa_fatture').insert([
+        {project_id:data.id,descrizione:'Comp prec fatt quest anno',imponibile:1111,stato:'emessa',numero_fattura:'RA-1/FE',data_fattura:y+'-03-01',anno_competenza:y-1,isa_tipo:'C05'},
+        {project_id:data.id,descrizione:'Comp anno fatt prima',imponibile:2222,stato:'incassata',numero_fattura:'RA-2/FE',data_fattura:(y-1)+'-05-01',anno_competenza:y,isa_tipo:'C05'},
+        {project_id:data.id,descrizione:'Comp anno dopo',imponibile:3333,stato:'da_emettere',data_prevista:(y+1)+'-06-30',anno_competenza:y,isa_tipo:'C05'}]);
+      await loadAll(true); go('fatturare');
+      const box=el('fatt-anni').textContent;
+      const d=fatturatoPerAnno().anni.find(x=>x.anno===y), na=numeriAnno(y);
+      const comp=r2(na.compEntro.concat(na.compDopo,na.compSenza).reduce((a,f)=>a+impFattura(f),0));
+      const num=t=>Number(t.replace(/\./g,'').replace(',','.'));
+      const voci=[...el('fatt-anni').querySelectorAll('li b')].map(b=>(b.textContent[0]==='+'?1:-1)*num(b.textContent.slice(2).replace(' €','')));
+      const out={box, tot:d.totale, comp, somma:r2(voci.reduce((a,x)=>a+x,0))};
+      await SB.from('commessa_fatture').delete().eq('project_id',data.id); await SB.from('projects').delete().eq('id',data.id); await loadAll(true);
+      return out; });
+    must(/Perché il \d{4} qui/.test(r.box),'manca la spiegazione della differenza');
+    must(/1\.111,00/.test(r.box)&&/2\.222,00/.test(r.box)&&/3\.333,00/.test(r.box),'mancano i gruppi: '+r.box.slice(-400));
+    must(Math.abs((r.tot-r.comp)-r.somma)<0.01,'i conti non tornano: '+JSON.stringify({tot:r.tot,comp:r.comp,somma:r.somma}));
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });

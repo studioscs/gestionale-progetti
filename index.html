@@ -1700,7 +1700,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.05';
+const VERSIONE = '2026.11.30.06';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -8629,7 +8629,37 @@ function tabellaFatturatoPerAnno() {
     + '<th style="text-align:right">Totale lordo</th></tr></thead><tbody>'
     + d.anni.map(r => tr(r.anno + (r.anno === y0 ? ' <span style="font-weight:400;color:var(--mut);font-size:11px">entro il 31/12</span>' : ''), r)).join('')
     + (d.senzaData.nPrev ? tr('Senza data prevista', d.senzaData) : '')
-    + '</tbody></table></div></div>';
+    + '</tbody></table></div>' + raccordoAnni(y0) + '</div>';
+}
+/* PERCHE' IL TOTALE DELL'ANNO QUI NON E' QUELLO DELL'ANNO FISCALE
+   Qui conta l'anno della fattura (o in cui si prevede di emetterla), nella
+   competenza l'anno a cui il lavoro appartiene. La differenza si spiega
+   sempre con quattro gruppi di scaglioni, e la si scrive sotto la tabella:
+   + di altre competenze fatturati (o da fatturare) quest'anno;
+   - di questa competenza fatturati in altri anni o che si fattureranno dopo. */
+function raccordoAnni(y) {
+  const vive = S.fatture.filter(f => f.stato !== 'annullata' && byId(S.projects, f.project_id));
+  const perData = f => ISA_FATTURATE.indexOf(f.stato) >= 0 ? annoDi4(f.data_fattura)
+    : fattAperta(f) ? (siFatturaEntro(f, y) ? y : annoDi4(f.data_prevista)) : null;
+  const somma = arr => r2(arr.reduce((a, f) => a + impFattura(f), 0));
+  const qui = vive.filter(f => perData(f) === y), comp = vive.filter(f => annoCompScaglione(f) === y);
+  const diff = r2(somma(qui) - somma(comp));
+  if (!qui.length && !comp.length) return '';
+  const gruppi = (arr, chiave) => { const m = {}; arr.forEach(f => { const k = chiave(f) || 0; (m[k] = m[k] || []).push(f); });
+    return Object.keys(m).sort().map(k => ({ k: Number(k), arr: m[k] })); };
+  const n = a => a.length + (a.length === 1 ? ' scaglione' : ' scaglioni');
+  const piu = gruppi(qui.filter(f => annoCompScaglione(f) !== y), annoCompScaglione)
+    .map(g => '<li><b>+ ' + feuro(somma(g.arr)) + '</b> di ' + (g.k ? 'competenza ' + g.k : 'competenza non indicata') + ' '
+      + (g.arr.every(f => !fattAperta(f)) ? 'fatturati' : 'fatturati o da fatturare') + ' nel ' + y + ' (' + n(g.arr) + ')</li>');
+  const meno = gruppi(comp.filter(f => perData(f) !== y), perData)
+    .map(g => '<li><b>− ' + feuro(somma(g.arr)) + '</b> di competenza ' + y + ' '
+      + (!g.k ? 'ancora senza data prevista' : g.k < y ? 'fatturati nel ' + g.k : 'che si fattureranno nel ' + g.k) + ' (' + n(g.arr) + ')</li>');
+  if (!piu.length && !meno.length) return '<div class="hint" style="margin-top:6px">Il ' + y + ' qui coincide con la competenza '
+    + y + ' dell’Anno fiscale.</div>';
+  return '<div class="ibox" style="margin-top:8px;font-size:12px;line-height:1.55"><b>Perché il ' + y + ' qui (' + feuro(somma(qui))
+    + ') non è la competenza ' + y + ' dell’Anno fiscale (' + feuro(somma(comp)) + ')</b>: qui conta l’anno della fattura, '
+    + 'lì l’anno a cui appartiene il lavoro. La differenza di ' + feuro(diff) + ' è fatta da:'
+    + '<ul style="margin:4px 0 0 18px">' + piu.concat(meno).join('') + '</ul></div>';
 }
 
 /* L'ANNO FISCALE IN TESTA ALLA FATTURAZIONE
