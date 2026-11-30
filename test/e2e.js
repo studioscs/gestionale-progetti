@@ -3788,6 +3788,31 @@ function launchOpts(){
     await p.evaluate(async pid=>{ S.vistaFasi='dettaglio'; for(const f of fasiOf(pid)){ await SB.from('tasks').delete().eq('commessa_fase_id',f.id);
       await SB.from('commessa_fasi').delete().eq('id',f.id);} await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
   });
+  await t('pagina Proforma: voce nel menu, filtri per responsabile e cliente',async()=>{
+    const x=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; const u=S.profs[0].id;
+      const mk=async(c,cl,own)=>{ const {data}=await SB.from('projects').insert({codice:c,name:c+'_PF',status:'attivo',client:cl,owner_id:own}).select().single(); return data.id; };
+      const a=await mk('PF_A','Cliente Alfa',u), b=await mk('PF_B','Cliente Beta',null);
+      await SB.from('commessa_fatture').insert(__conIsa([{project_id:a,descrizione:'Pf alfa',imponibile:1000,stato:'da_emettere',proforma_numero:'2026/801',proforma_data:'2026-11-01'},
+        {project_id:b,descrizione:'Pf beta',imponibile:2000,stato:'da_emettere',proforma_numero:'2026/802',proforma_data:'2026-11-02'},
+        {project_id:b,descrizione:'Senza proforma',imponibile:500,stato:'da_emettere'}]));
+      await loadAll(true); S.pfResp=''; S.pfCli=''; return {a,b,u}; });
+    must(await p.locator('#side .sn[data-page="proforme"]').count()===1,'manca la voce Proforma nel menu');
+    await p.click('#side .sn[data-page="proforme"]'); await p.waitForTimeout(300);
+    let t2=await p.evaluate(()=>el('page').textContent);
+    must(/2026\/801/.test(t2)&&/2026\/802/.test(t2)&&!/Senza proforma/.test(t2),'elenco proforma sbagliato');
+    await p.selectOption('#pf-resp',x.u); await p.waitForTimeout(200);
+    t2=await p.evaluate(()=>el('page').textContent);
+    must(/2026\/801/.test(t2)&&!/2026\/802/.test(t2),'filtro responsabile sbagliato');
+    await p.selectOption('#pf-resp',''); await p.waitForTimeout(200);
+    await p.selectOption('#pf-cli','Cliente Beta'); await p.waitForTimeout(200);
+    t2=await p.evaluate(()=>el('page').textContent);
+    must(/2026\/802/.test(t2)&&!/2026\/801/.test(t2),'filtro cliente sbagliato');
+    await p.selectOption('#pf-cli',''); await p.selectOption('#pf-resp','_gruppi'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>document.querySelectorAll('#page .riga-resp').length>=2),'raggruppamento per responsabile mancante');
+    must(await p.evaluate(()=>S.fatture.some(f=>f.descrizione==='Senza proforma')),'dopo il filtro i dati non sono tornati tutti');
+    await p.evaluate(async x=>{ S.pfResp=''; S.pfCli=''; for(const id of [x.a,x.b]){ await SB.from('commessa_fatture').delete().eq('project_id',id);
+      await SB.from('projects').delete().eq('id',id);} await loadAll(true); },x);
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });

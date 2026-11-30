@@ -1398,6 +1398,17 @@ dal committente, in una colonna che resta vuota quando la fattura è intestata
 a lui, cioè quasi sempre (migrazione
 [`sql/043_intestatario_fattura.sql`](sql/043_intestatario_fattura.sql)).
 
+### La pagina Proforma
+
+Nel menu a sinistra, fra **Fatturazione** e **Preventivi**, c'è **📄 Proforma**:
+le sole proforma mandate e non ancora diventate fattura (con *Anche già
+fatturate* si vedono anche quelle), con in testa quante sono, quanto c'è da
+incassare, quante sono state sollecitate e quante già fatturate. Si filtrano con
+due tendine: **responsabile** della commessa (anche *Raggruppa per
+responsabile*, o *Solo senza responsabile*) e **cliente** (l'intestatario della
+proforma). Righe e pulsanti sono quelli di Fatturazione: solleciti, riapri la
+proforma, fattura XML; un clic sulla riga apre lo scaglione.
+
 ### L'elenco delle proforma emesse
 
 In testa a **Fatturazione**, subito sotto i numeri di sintesi, il riquadro

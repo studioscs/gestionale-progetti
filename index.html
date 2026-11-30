@@ -543,6 +543,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <button class="sn on" data-page="oggi"><span class="snic">&#9788;</span>Oggi<span class="snb" id="b-oggi">0</span></button>
       <button class="sn" data-page="scadenzario"><span class="snic">&#9200;</span>Scadenzario<span class="snb" id="b-scad">0</span></button>
       <button class="sn" data-page="fatturare"><span class="snic">&#128181;</span>Fatturazione<span class="snb" id="b-fatt">0</span></button>
+      <button class="sn" data-page="proforme"><span class="snic">&#128196;</span>Proforma</button>
       <button class="sn" data-page="preventivi" id="sn-prev"><span class="snic">&#128221;</span>Preventivi</button>
     </div>
     <div class="ssec">
@@ -1699,7 +1700,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.01';
+const VERSIONE = '2026.11.30.02';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1744,7 +1745,7 @@ const ERR_SOLA_LETTURA = { message: 'Il tuo account è in sola lettura: puoi con
 /* --------------------------------- STORE --------------------------------- */
 const S = {
   me: null, prof: null,
-  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
+  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
   time: [], files: [],
   page: 'oggi', projId: null, tab: 'avanzamento',
   openGrp: new Set(), chat: {}, chatTask: {}, msgRecenti: [], fatture: [], clienti: [], costi: [], enti: [], sal: [], varianti: [], loaded: false, pollTimer: null,
@@ -4113,7 +4114,7 @@ async function doLogout() {
 const TITLES = { oggi:'Oggi', scadenzario:'Scadenzario', fatturare:'Fatturazione', clienti:'Anagrafica clienti', projects:'Progetti', pratiche:'Pratiche & Enti',
                  tasks:'Attività', kanban:'Kanban', timeline:'Timeline', time:'Ore e costi esterni',
                  files:'File Commesse', users:'Gestione Utenti', project:'Commessa',
-                 costi:'Costi generali dello studio', preventivi:'Preventivi', studio:'Dati dello studio',
+                 costi:'Costi generali dello studio', preventivi:'Preventivi', studio:'Dati dello studio', proforme:'Proforma',
                  chat:'Chat', redditivita:'Redditività' };
 
 /* IL CASSETTO DEL MENU (solo su telefono)
@@ -4159,7 +4160,7 @@ function render() {
     oggi:rOggi, scadenzario:rScadenzario, fatturare:rFatturare,
     clienti:rClienti, projects:rProjects, project:rProject,
     pratiche:rPratiche, tasks:rTasks, kanban:rKanban, timeline:rTimeline,
-    time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio
+    time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme
   };
   (P[S.page] || rOggi)();
   updBadges();
@@ -7987,6 +7988,53 @@ function preparaInstalla() {
   window.addEventListener('appinstalled', () => { PROMPT_INSTALL = null; mostraInstalla(); toast('App installata', 'success'); });
   ['sn-install', 'a-install'].forEach(id => { const b = el(id); if (b) b.onclick = installaApp; });
   mostraInstalla();
+}
+
+/* ===========================================================================
+   PAGINA: PROFORMA
+   Le sole proforma, in una voce del menu accanto a Fatturazione e Preventivi:
+   quelle mandate e non ancora diventate fattura (con un clic anche quelle gia'
+   fatturate), con i totali in testa. Si filtrano per responsabile della
+   commessa (anche raggruppate per responsabile) e per cliente. L'elenco e'
+   quello di Fatturazione: stesse righe, stessi pulsanti (solleciti, riapri la
+   proforma, fattura XML).
+   =========================================================================== */
+function rProforme() {
+  el('crumb').textContent = 'Le proforma mandate ai committenti, in attesa di pagamento.';
+  const v = S.pfResp || '';
+  const tiene = f => { if (!v || v === '_gruppi') return true; const r = respCommessa(f.project_id);
+    return v === '_nessuno' ? !r : r === v; };
+  const tutte = proformeEmesse(true).filter(tiene);
+  const clienti = Array.from(new Set(tutte.map(intestatarioDi))).sort((a, b) => a.localeCompare(b, 'it'));
+  if (S.pfCli && clienti.indexOf(S.pfCli) < 0) S.pfCli = '';
+  const resp = Array.from(new Set(proformeEmesse(true).map(f => respCommessa(f.project_id)).filter(Boolean).concat(v && v[0] !== '_' ? [v] : [])))
+    .sort((a, b) => nomeResp(a).localeCompare(nomeResp(b), 'it'));
+  const o = (val, l, cur) => '<option value="' + esc(val) + '"' + (cur === val ? ' selected' : '') + '>' + esc(l) + '</option>';
+  el('top-act').innerHTML = '<select class="sel" id="pf-resp" title="Responsabile della commessa">'
+      + o('', '👤 Tutti i responsabili', v) + o('_gruppi', '👤 Raggruppa per responsabile', v)
+      + resp.map(id => o(id, 'Solo ' + nomeResp(id), v)).join('') + o('_nessuno', 'Solo senza responsabile', v) + '</select>'
+    + '<select class="sel" id="pf-cli" title="Cliente (intestatario della proforma)">' + o('', '🏢 Tutti i clienti', S.pfCli || '')
+      + clienti.map(c => o(c, c, S.pfCli || '')).join('') + '</select>';
+  el('pf-resp').onchange = e => { S.pfResp = e.target.value; render(); };
+  el('pf-cli').onchange = e => { S.pfCli = e.target.value; render(); };
+  const scelte = tutte.filter(f => !S.pfCli || intestatarioDi(f) === S.pfCli);
+  const aperte = scelte.filter(f => fattAperta(f));
+  const somma = (arr, fn) => r2(arr.reduce((a, f) => a + fn(f), 0));
+  const kp = '<div class="kgrid">'
+    + kpi('Proforma in attesa', aperte.length, feuro(somma(aperte, impFattura)) + ' imponibile', aperte.length ? 100 : 0, 'var(--blue)')
+    + kpi('Da incassare', feuro(somma(aperte, f => daIncassareDi(f, true))), 'quello che i committenti devono versare', aperte.length ? 100 : 0, 'var(--ora)')
+    + kpi('Sollecitate', aperte.filter(f => f.sollecito_1).length, 'con almeno un sollecito', 60, 'var(--red)')
+    + kpi('Già fatturate', scelte.length - aperte.length, 'proforma diventate fattura', 60, 'var(--grn)')
+    + '</div>';
+  /* l'elenco e' quello di Fatturazione, sulle sole proforma scelte */
+  const prima = { fatture: S.fatture, fzResp: S.fzResp }, ids = new Set(scelte.map(f => f.id));
+  let elenco = '';
+  try {
+    S.fatture = S.fatture.filter(f => ids.has(f.id)); S.fzResp = v === '_gruppi' ? '_gruppi' : '';
+    elenco = riquadroProforme();
+  } finally { S.fatture = prima.fatture; S.fzResp = prima.fzResp; }
+  el('page').innerHTML = kp + (elenco || '<div class="card"><div class="empty"><i>📄</i><p>Nessuna proforma'
+    + (v || S.pfCli ? ' con questi filtri' : '') + '.</p></div></div>');
 }
 
 /* ===========================================================================
