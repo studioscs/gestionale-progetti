@@ -43,6 +43,9 @@ function launchOpts(){
   p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
   p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));
   await p.goto('file://'+__dirname+'/app-test.html');
+  /* I test delle fasi lavorano sulla vista dettagliata (caselle di selezione,
+     piano della fase); la vista semplice ha i suoi test in fondo. */
+  await p.evaluate(()=>{ S.vistaFasi='dettaglio'; });
   /* Tipologia ISA e anno sono obbligatori: gli scaglioni che i test creano
      direttamente nel database li portano, come quelli salvati dal modulo. */
   await p.evaluate(()=>{ window.__conIsa=x=>{ const d={isa_tipo:'C05',anno_competenza:today().getFullYear()};
@@ -3732,6 +3735,58 @@ function launchOpts(){
     must(pos.n>=0&&pos.n<pos.a&&pos.s>=0&&pos.s<pos.b,'raggruppamento sbagliato: '+JSON.stringify(pos));
     await p.selectOption('#p-resp',''); 
     await p.evaluate(async x=>{ for(const id of [x.a,x.b]) await SB.from('projects').delete().eq('id',id); S.presp=''; await loadAll(true); },x);
+  });
+  await t('fasi: importare da più percorsi in una commessa libera, vista semplice, completare e informare il cliente',async()=>{
+    const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      const {data}=await SB.from('projects').insert({codice:'FS_01',name:'FS_01_LIBERA',status:'attivo',client:'Comune di Prova',template_key:'vuoto',
+        cliente_indirizzo:'Via Roma 1',cliente_cap:'62019',cliente_comune:'Recanati',referente_email:'uff@comune.it'}).select().single();
+      await generaStruttura(data.id,'vuoto',[],'2026-03-02'); await loadAll(true); S.vistaFasi='semplice'; goProject(data.id,'avanzamento'); return data.id; });
+    await p.waitForTimeout(300);
+    must(await p.isVisible('[data-act="importafasi"]'),'manca Importa fasi');
+    await p.click('[data-act="importafasi"]'); await p.waitForSelector('#m-impfasi.show',{timeout:3000});
+    await p.evaluate(()=>{ document.querySelector('[data-impfase="pubblico|avvio"]').click(); document.querySelector('[data-impfase="pubblico|dl"]').click();
+      document.querySelector('[data-impfase="interno|avvio"]').click(); });
+    await p.click('#mif-ok'); await p.waitForTimeout(1200);
+    const g=await p.evaluate(pid=>fasiOf(pid).map(f=>({k:f.fase_key,n:f.nome,a:tasksFase(f.id).length,tk:tasksFase(f.id).every(t=>!t.template_key)})),pid);
+    must(g.length===4,'fasi dopo l importazione: '+JSON.stringify(g));
+    must(g.some(f=>f.k==='dl'&&f.a>0),'la fase a condizione (Direzione lavori) non è stata importata');
+    must(g.some(f=>f.k==='avvio_pubblico'&&/— Opera pubblica$/.test(f.n)),'due fasi «avvio» si sono mescolate: '+JSON.stringify(g));
+    must(g.every(f=>!/^\d+\./.test(f.n)),'i nomi portano ancora il numero del percorso');
+    must(g.every(f=>f.tk),'le attività importate non valgono come aggiunte a mano');
+    /* importare di nuovo le stesse non duplica */
+    await p.click('[data-act="importafasi"]'); await p.waitForSelector('#m-impfasi.show',{timeout:3000});
+    await p.evaluate(()=>document.querySelector('[data-impfase="pubblico|dl"]').click());
+    await p.click('#mif-ok'); await p.waitForTimeout(800);
+    must(await p.evaluate(pid=>fasiOf(pid).length,pid)===4,'reimportando la stessa fase si duplica');
+    /* vista semplice: una riga per fase, attività nascoste */
+    const v=await p.evaluate(()=>({righe:document.querySelectorAll('#page .fs').length, att:document.querySelectorAll('#page .fs-it').length,
+      piano:document.querySelectorAll('#page .pfase').length}));
+    must(v.righe===4&&v.piano===0,'vista semplice: '+JSON.stringify(v));
+    must(await p.evaluate(()=>[...document.querySelectorAll('#page .fs-it')].every(x=>x.offsetParent===null)),'le attività si vedono senza aprire la fase');
+    await p.click('#page .fs-h'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>[...document.querySelectorAll('#page .fs.open .fs-it')].some(x=>x.offsetParent!==null)),'aprendo la fase le attività non compaiono');
+    /* completare una fase: chiude le sue attività e propone l informativa */
+    const fid=await p.evaluate(pid=>fasiOf(pid).find(f=>f.fase_key==='avvio').id,pid);
+    await p.click('[data-completafase="'+fid+'"]'); await p.waitForTimeout(1200);
+    const c=await p.evaluate(fid=>({st:byId(S.fasi,fid).stato,aperte:tasksFase(fid).filter(t=>t.status!=='completato'&&!t.opzionale).length}),fid);
+    must(c.st==='completata'&&c.aperte===0,'fase non completata: '+JSON.stringify(c));
+    must(await p.isVisible('#m-info'),'l informativa non si apre dopo il completamento');
+    const i=await p.evaluate(()=>({dest:el('inf-dest').value,ogg:el('inf-ogg').value,testo:el('inf-testo').value}));
+    must(/Comune di Prova/.test(i.dest)&&/62019 Recanati/.test(i.dest),'destinatario: '+i.dest);
+    must(/Completamento della fase/.test(i.ogg)&&/è stata completata la fase/.test(i.testo)&&/prossima fase/.test(i.testo),'testo: '+i.testo.slice(0,200));
+    await p.fill('#inf-testo','Testo corretto a mano.');
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}).catch(()=>null),p.click('#inf-pdf')]);
+    must(dl&&/^Informativa-FS_01-Sopralluogo/.test(dl.suggestedFilename()),'PDF: '+(dl&&dl.suggestedFilename()));
+    const txt=await testoPdf(await dl.path());
+    must(/Testo corretto a mano/.test(txt)&&/Oggetto/.test(txt),'il PDF non ha il testo corretto');
+    await p.click('#inf-mail'); await p.waitForTimeout(300);
+    must(await p.isVisible('#m-mail')&&await p.inputValue('#mm-a')==='uff@comune.it'&&/Completamento della fase/.test(await p.inputValue('#mm-ogg')),'email non preparata');
+    must(await p.evaluate(()=>allegatoMail().nome).then(n=>/\.pdf$/.test(n)),'manca l allegato');
+    await p.evaluate(()=>closeAll());
+    /* nella vista semplice la fase completata ha «Informa il cliente» */
+    must(await p.isVisible('[data-informa="'+fid+'"]'),'manca Informa il cliente sulla fase completata');
+    await p.evaluate(async pid=>{ S.vistaFasi='dettaglio'; for(const f of fasiOf(pid)){ await SB.from('tasks').delete().eq('commessa_fase_id',f.id);
+      await SB.from('commessa_fasi').delete().eq('id',f.id);} await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
   });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{

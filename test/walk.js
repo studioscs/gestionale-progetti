@@ -43,6 +43,7 @@ const MODALI = ['m-proj','m-task','m-prat','m-time','m-user','m-fatt','m-cli','m
 
   await p.goto('file://' + __dirname + '/app-test.html');
   await p.waitForSelector('#app.show', { timeout: 8000 });
+  await p.evaluate(() => { S.vistaFasi = 'dettaglio'; });
 
   const passi = [];
   const passo = async (nome, fn) => { contesto = nome; passi.push(nome); await fn(); };

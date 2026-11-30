@@ -327,6 +327,30 @@ tbody tr:hover td { background:#f0f4f9; }
 .grp-ck { width:15px; height:15px; flex-shrink:0; cursor:pointer; accent-color:var(--navy); }
 .grp-mini { width:70px; height:5px; background:var(--bord); border-radius:3px; overflow:hidden; flex-shrink:0; }
 
+/* ---------- FASI IN VISTA SEMPLICE ---------- */
+.fs { border-bottom:1px solid var(--bord); }
+.fs:last-child { border-bottom:none; }
+.fs-h { display:flex; align-items:center; gap:10px; padding:11px 14px; cursor:pointer; }
+.fs-h:hover { background:#f7f9fc; }
+.fs-n { width:26px; height:26px; border-radius:50%; background:var(--bg); color:var(--mut); font-weight:700; font-size:12px;
+  display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+.fs.done .fs-n { background:var(--grnlt); color:var(--grn); }
+.fs-t { flex:1; min-width:0; font-weight:600; font-size:14px; }
+.fs-s { display:block; font-weight:400; font-size:11.5px; color:var(--mut); margin-top:1px; }
+.fs-a { display:flex; gap:6px; flex-shrink:0; }
+.fs-b { padding:2px 14px 10px 50px; display:none; }
+.fs.open .fs-b { display:block; }
+.fs-it { display:flex; align-items:center; gap:10px; padding:6px 0; font-size:13px; border-top:1px solid #f0f2f5; }
+.fs-it.ok .fs-it-t { color:var(--mut); text-decoration:line-through; }
+.fs-it-t { flex:1; min-width:0; cursor:pointer; }
+.fs-it-d { font-size:11.5px; color:var(--mut); white-space:nowrap; }
+.fs-it-d.late { color:var(--red); font-weight:600; }
+@media (max-width:760px) {
+  .fs-h { flex-wrap:wrap; }
+  .fs-t { flex:1 1 calc(100% - 40px); }
+  .fs-a { margin-left:36px; }
+  .fs-b { padding-left:14px; }
+}
 .ck { width:19px; height:19px; border:2px solid var(--bord2); border-radius:5px; flex-shrink:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:transparent; font-size:12px; font-weight:700; background:#fff; transition:all .12s; }
 .ck:hover { border-color:var(--grn); background:var(--grnlt); }
 .ck.on { background:var(--grn); border-color:var(--grn); color:#fff; }
@@ -694,6 +718,32 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mh"><h3>Installa l&rsquo;app</h3><button class="mx" data-close="m-install">&#10005;</button></div>
     <div class="mb" id="mi-testo" style="font-size:13.5px;line-height:1.55"></div>
     <div class="mf"><button class="btn" data-close="m-install">Chiudi</button></div>
+  </div>
+</div>
+<!-- Importare fasi da uno o piu' percorsi -->
+<div class="ov" id="m-impfasi">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="mif-t">Importa fasi</h3><button class="mx" data-close="m-impfasi">&#10005;</button></div>
+    <div class="mb" id="mif-body"></div>
+    <div class="mf"><span class="left" id="mif-n" style="font-size:12.5px;color:var(--mut)"></span>
+      <button class="btn" data-close="m-impfasi">Annulla</button>
+      <button class="btn btn-p" id="mif-ok">Importa</button></div>
+  </div>
+</div>
+<!-- Informativa al cliente: fase completata -->
+<div class="ov" id="m-info">
+  <div class="modal">
+    <div class="mh"><h3 id="inf-t">Informativa al cliente</h3><button class="mx" data-close="m-info">&#10005;</button></div>
+    <div class="mb">
+      <div class="fg"><label class="fl">Destinatario</label><textarea class="fc" id="inf-dest" rows="3"></textarea></div>
+      <div class="fg"><label class="fl">Oggetto</label><input class="fc" id="inf-ogg"></div>
+      <div class="fg"><label class="fl">Testo</label><textarea class="fc" id="inf-testo" rows="12"></textarea>
+        <div class="hint">Si può correggere tutto prima di scaricare il PDF o preparare l&rsquo;email.</div></div>
+      <div class="fg"><label class="fl">Firma</label><input class="fc" id="inf-firma"></div>
+    </div>
+    <div class="mf"><button class="btn" data-close="m-info">Chiudi</button>
+      <button class="btn" id="inf-pdf">&#128196; Scarica PDF</button>
+      <button class="btn btn-p" id="inf-mail">&#9993;&#65039; Prepara email</button></div>
   </div>
 </div>
 <!-- Solleciti di pagamento e messa in mora -->
@@ -1649,7 +1699,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.28.02';
+const VERSIONE = '2026.11.30.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1705,6 +1755,7 @@ const S = {
      chiave nuova, e il filtro semplicemente smette di funzionare senza che
      nulla lo segnali. */
   selFasi: [],                   // fasi spuntate per il cambio di stato in blocco
+  vistaFasi: (() => { try { return localStorage.getItem('scs.vistaFasi') || 'semplice'; } catch (e) { return 'semplice'; } })(),
   pq:'',  pst:'', par:'',        // commesse: ricerca, stato, archiviate
   /* Vista dell'elenco commesse: schede o righe. Resta come l'hai lasciata,
      perche' e' una preferenza di chi guarda e non un filtro da rifare ogni volta. */
@@ -4262,7 +4313,7 @@ function checklist(pid) {
   const fasi = fasiOf(pid);
   if (!fasi.length) {
     return '<div class="card"><div class="empty"><i>📐</i><p>Nessuna fase pianificata per questa commessa.</p>'
-      + (canW() ? '<button class="btn btn-p" data-act="genera" style="margin-top:10px">Genera fasi da un template</button>' : '')
+      + (canW() ? '<button class="btn btn-p" data-act="importafasi" style="margin-top:10px">Importa fasi da un percorso</button>' : '')
       + '</div></div>';
   }
   return barraFasi(fasi) + fasi.map(f => {
@@ -4286,6 +4337,7 @@ function checklist(pid) {
         + '<span class="grp-meta">' + done + '/' + obb.length + '</span>'
         + '<div class="grp-mini"><div class="pbf" style="width:' + pct + '%;background:' + col + '"></div></div>'
         + bdg(f.stato, ST_FASE)
+        + (canW() && f.stato === 'completata' ? '<button class="btn btn-xs" data-informa="' + f.id + '" title="Comunica al cliente che la fase è completata: PDF ed email">&#128232;</button>' : '')
         + (canW() ? '<button class="btn btn-xs" data-fase="' + f.id + '">⚙</button>' : '')
       + '</div>'
       + '<div class="grp-b">'
@@ -7058,7 +7110,7 @@ function emlBozza(m) {
 /* Il PDF come file, invece che come download */
 async function pdfBlob(doc) {
   const pm = await caricaPdfMake();
-  return new Promise(ok => pm.createPdf(pdfDefinizione(doc)).getBlob(ok));
+  return new Promise(ok => pm.createPdf(doc.lettera ? pdfLettera(doc) : pdfDefinizione(doc)).getBlob(ok));
 }
 const blobBase64 = blob => new Promise((ok, ko) => {
   const r = new FileReader();
@@ -7115,6 +7167,8 @@ async function dopoInvio() {
       const { error } = await SB.from('preventivi').update({ stato: 'inviato' }).eq('id', x.id);
       if (error) sbErr(error, 'stato del preventivo');
     }
+  } else if (MAIL.tipo === 'fase') {
+    toast('Informativa pronta: inviala dalla posta.', 'success');
   } else if (MAIL.tipo === 'soll' && el('mm-inviato').checked && MAIL.passo) {
     /* il sollecito appena mandato si segna da solo, con la data di oggi */
     const campo = 'sollecito_' + MAIL.passo;
@@ -7126,6 +7180,7 @@ async function dopoInvio() {
 }
 /* Il documento da allegare e il nome del file */
 function allegatoMail() {
+  if (MAIL.tipo === 'fase') return INFO ? { doc: docInformativa(), nome: nomeInformativa() } : null;
   if (MAIL.tipo === 'soll') { const f = byId(S.fatture, MAIL.id); return f ? docSollecito(f) : null; }
   const x = byId(S.preventivi, MAIL.id);
   return x ? { doc: docPreventivo(x), nome: nomeFilePdf('Preventivo', numeroPreventivo(x)) } : null;
@@ -7932,6 +7987,233 @@ function preparaInstalla() {
   window.addEventListener('appinstalled', () => { PROMPT_INSTALL = null; mostraInstalla(); toast('App installata', 'success'); });
   ['sn-install', 'a-install'].forEach(id => { const b = el(id); if (b) b.onclick = installaApp; });
   mostraInstalla();
+}
+
+/* ===========================================================================
+   LE FASI IN VISTA SEMPLICE
+   Una riga per fase: nome, quante attivita' sono fatte, lo stato e un
+   pulsante per completarla. Le attivita' si vedono solo aprendo la fase, e
+   solo con la casella e il titolo. Date, ore, pratiche collegate, assegnazioni
+   e descrizioni stanno nella vista «Dettagliata». La scelta resta ricordata
+   sul dispositivo.
+   =========================================================================== */
+function fasiSemplici(pid) {
+  const fasi = fasiOf(pid);
+  if (!fasi.length) return checklist(pid);
+  return '<div class="card" style="padding:0">' + fasi.map((f, i) => {
+    const list = tasksFase(f.id), obb = list.filter(t => !t.opzionale);
+    const done = obb.filter(t => t.status === 'completato').length;
+    const open = S.openGrp.has(f.id), chiusa = f.stato === 'completata', na = f.stato === 'non_applicabile';
+    const azioni = !canW() || na ? '' : chiusa
+      ? '<button class="btn btn-xs btn-p" data-informa="' + f.id + '" title="Comunica al cliente che la fase è completata">&#128232; Informa il cliente</button>'
+        + '<button class="btn btn-xs" data-riaprifase="' + f.id + '" title="Riapri la fase">&#8634;</button>'
+      : '<button class="btn btn-xs btn-p" data-completafase="' + f.id + '" title="Segna completata la fase e le sue attività ancora aperte">&#10003; Completa</button>';
+    return '<div class="fs' + (open ? ' open' : '') + (chiusa ? ' done' : '') + '">'
+      + '<div class="fs-h" data-grp="' + f.id + '">'
+        + '<span class="fs-n">' + (chiusa ? '&#10003;' : (i + 1)) + '</span>'
+        + '<span class="fs-t">' + esc(String(f.nome).replace(/^\s*\d+\.\s*/, '')) + '<span class="fs-s">' + (obb.length ? done + ' di ' + obb.length + ' attività' : 'nessuna attività')
+          + (chiusa && f.data_completamento ? ' · completata il ' + fdate(f.data_completamento) : '') + '</span></span>'
+        + bdg(f.stato, ST_FASE)
+        + '<span class="fs-a">' + azioni + '</span>'
+      + '</div>'
+      + ('<div class="fs-b">' + (list.length ? list.map(t => '<div class="fs-it' + (t.status === 'completato' ? ' ok' : '') + '">'
+            + '<span class="ck ' + (t.status === 'completato' ? 'on' : '') + '" data-ck="' + t.id + '" title="Spunta / riapri">&#10003;</span>'
+            + '<span class="fs-it-t" data-ed="' + t.id + '">' + esc(t.title) + (t.opzionale ? ' <span style="color:var(--mut2)">(facoltativa)</span>' : '') + '</span>'
+            + (t.due_date && t.status !== 'completato' ? '<span class="fs-it-d' + (isLate(t.due_date) ? ' late' : '') + '">' + fdate(t.due_date) + '</span>' : '')
+            + '</div>').join('') : '<div class="fs-it" style="color:var(--mut)">Nessuna attività.</div>')
+          + (canW() ? '<div class="fs-it"><button class="btn btn-xs" data-newt="' + f.id + '">＋ attività</button></div>' : '') + '</div>')
+      + '</div>'; }).join('') + '</div>'
+    + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività. Per date, ore, pratiche e '
+    + 'assegnazioni usa la vista <b>Dettagliata</b>.</div>';
+}
+/* Completare una fase: si chiudono anche le sue attivita' aperte (come per
+   la selezione in blocco), poi si propone l'informativa al cliente. */
+async function completaFase(fid) {
+  S.selFasi = [fid];
+  await cambiaStatoFasi('completata');
+  const f = byId(S.fasi, fid);
+  if (f && f.stato === 'completata' && confirm('Fase «' + f.nome + '» completata.\n\nPreparo l’informativa per il cliente (PDF ed email)?'))
+    apriInformativa(fid);
+}
+
+/* ===========================================================================
+   IMPORTARE FASI DA UNO O PIU' PERCORSI
+   Anche in una commessa libera, o in una che ha gia' le sue fasi: si
+   scelgono il percorso (pubblico, privato, CILA, strutture...) e le fasi, e
+   arrivano con le loro attivita' in fondo all'elenco. Una fase con lo stesso
+   nome interno di una gia' presente si aggiunge come fase a se' («Avvio —
+   Opera pubblica»), mai mescolata all'altra. Le attivita' importate valgono
+   come aggiunte a mano: «Aggiorna percorso» non le tocca.
+   =========================================================================== */
+let IMPF = null;
+const nomeBreveTpl = k => String((TEMPLATES[k] || {}).label || k).split(' — ')[0];
+function apriImportaFasi(pid) {
+  const p = byId(S.projects, pid); if (!p || !canW()) return;
+  IMPF = { pid };
+  el('mif-t').textContent = 'Importa fasi — ' + p.name;
+  el('mif-body').innerHTML = '<div class="hint" style="margin:0 0 10px">Scegli le fasi da aggiungere, da uno o più percorsi. '
+    + 'Arrivano in fondo, con le loro attività; quelle che ci sono già non si toccano.</div>'
+    + Object.keys(TEMPLATES).filter(k => k !== 'vuoto').map(k => { const t = TEMPLATES[k];
+      return '<details class="card mb8" style="padding:8px 12px"' + (k === p.template_key ? ' open' : '') + '><summary style="cursor:pointer">'
+        + '<label style="display:inline;cursor:pointer" onclick="event.stopPropagation()"><input type="checkbox" data-imptpl="' + k + '" style="vertical-align:middle;margin-right:6px">'
+        + '<b>' + esc(t.label) + '</b></label> <span style="color:var(--mut);font-size:12px">' + t.fasi.length + ' fasi</span></summary>'
+        + '<div style="margin-top:6px">' + t.fasi.map(f => '<label style="display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 0;cursor:pointer">'
+          + '<input type="checkbox" data-impfase="' + k + '|' + f.k + '"> ' + (f.ic || '') + ' ' + esc(f.nome)
+          + ' <span style="color:var(--mut);font-size:11.5px">' + (f.att || []).length + ' attività</span></label>').join('')
+        + '</div></details>'; }).join('');
+  /* la spunta del percorso spunta tutte le sue fasi */
+  qsa('[data-imptpl]', el('mif-body')).forEach(c => c.onchange = () => {
+    qsa('[data-impfase^="' + c.dataset.imptpl + '|"]', el('mif-body')).forEach(x => x.checked = c.checked); contaImportaFasi(); });
+  contaImportaFasi();
+  openM('m-impfasi');
+}
+function sceltaImportaFasi() {
+  return qsa('[data-impfase]:checked', el('mif-body')).map(c => c.dataset.impfase.split('|'));
+}
+function contaImportaFasi() {
+  const n = sceltaImportaFasi().length;
+  el('mif-n').textContent = n ? n + (n === 1 ? ' fase scelta' : ' fasi scelte') : 'Nessuna fase scelta';
+  el('mif-ok').disabled = !n;
+}
+async function eseguiImportaFasi() {
+  if (!IMPF) return;
+  const pid = IMPF.pid, p = byId(S.projects, pid), scelte = sceltaImportaFasi();
+  if (!scelte.length) return;
+  setLoading('mif-ok', true);
+  try {
+    let ordine = Math.max(0, ...fasiOf(pid).map(f => Number(f.ordine) || 0));
+    const chiavi = new Set(fasiOf(pid).map(f => f.fase_key));
+    let nf = 0, na = 0;
+    for (const tpl of Array.from(new Set(scelte.map(x => x[0])))) {
+      const keys = scelte.filter(x => x[0] === tpl).map(x => x[1]);
+      /* una fase scelta a mano si importa anche se nel percorso e' a condizione
+         (es. Direzione lavori): si aggiunge la sua condizione */
+      const condFasi = (TEMPLATES[tpl].fasi || []).filter(x => keys.indexOf(x.k) >= 0 && x.cond).map(x => x.cond);
+      const plan = pianifica(tpl, Array.from(new Set((p.condizioni || []).concat(condFasi))), todayISO());
+      for (const f of plan.fasi.filter(x => keys.indexOf(x.fase_key) >= 0)) {
+        /* il numero del percorso d'origine («5. Lavori») qui non vale: si toglie */
+        let chiave = f.fase_key, nome = String(f.nome).replace(/^\s*\d+\.\s*/, '');
+        /* c'e' gia' la stessa fase (stesso nome): non si ripete; una diversa
+           con lo stesso nome interno si aggiunge con il nome del percorso */
+        const senzaNum = x => String(x || '').replace(/^\s*\d+\.\s*/, '').trim();
+        if (fasiOf(pid).some(x => senzaNum(x.nome) === nome || senzaNum(x.nome) === nome + ' — ' + nomeBreveTpl(tpl))) continue;
+        if (chiavi.has(chiave)) { chiave = f.fase_key + '_' + tpl; nome = nome + ' — ' + nomeBreveTpl(tpl); }
+        if (chiavi.has(chiave)) continue;                       // gia' importata
+        const { data, error } = await SB.from('commessa_fasi').insert({
+          project_id: pid, fase_key: chiave, nome, icona: f.icona, descrizione: f.desc, ordine: ++ordine,
+          data_inizio: f.data_inizio, data_fine_prevista: f.data_fine_prevista, stato: 'non_avviata' }).select().single();
+        if (error) { sbErr(error, 'importa fase'); return; }
+        chiavi.add(chiave); nf++;
+        const righe = f.att.map(a => rigaAttivita(pid, null, data.id, a));
+        if (righe.length) {
+          const { error: e2 } = await SB.from('tasks').insert(righe);
+          if (e2) { sbErr(e2, 'attività della fase importata'); return; }
+          na += righe.length;
+        }
+      }
+    }
+    closeM('m-impfasi'); IMPF = null;
+    await loadAll(true); render();
+    toast(nf ? 'Importate ' + nf + (nf === 1 ? ' fase' : ' fasi') + ' con ' + na + ' attività' : 'Le fasi scelte c’erano già', nf ? 'success' : 'info');
+  } finally { setLoading('mif-ok', false); }
+}
+
+/* ===========================================================================
+   INFORMATIVA AL CLIENTE: FASE COMPLETATA
+   Una lettera su carta intestata dello studio che comunica al committente il
+   completamento di una fase: si prepara gia' scritta (commessa, fase, data,
+   attivita' svolte, fase successiva), si corregge, e si scarica in PDF o si
+   manda per email con il PDF allegato.
+   =========================================================================== */
+let INFO = null;
+function apriInformativa(fid) {
+  const f = byId(S.fasi, fid); if (!f) return;
+  const p = byId(S.projects, f.project_id) || {};
+  const c = p.cliente_id ? byId(S.clienti, p.cliente_id) || {} : {};
+  const fasi = fasiOf(f.project_id), next = fasi[fasi.findIndex(x => x.id === f.id) + 1];
+  const fatte = tasksFase(f.id).filter(t => t.status === 'completato' && !t.opzionale && !/^Procura speciale/.test(t.title));
+  const cliente = p.client || c.denominazione || '';
+  const ind = c.indirizzo || p.cliente_indirizzo || '', cap = c.cap || p.cliente_cap || '',
+        com = c.comune || p.cliente_comune || '', prov = c.provincia || p.cliente_prov || '';
+  INFO = { fid, pid: f.project_id };
+  el('inf-t').textContent = 'Informativa al cliente — ' + f.nome;
+  el('inf-dest').value = [cliente, ind, [cap, com].filter(Boolean).join(' ') + (prov ? ' (' + prov + ')' : '')]
+    .filter(x => String(x).trim()).join('\n');
+  el('inf-ogg').value = (p.codice ? p.codice + ' — ' : '') + 'Completamento della fase «' + f.nome + '»';
+  el('inf-testo').value = 'Gentile ' + (cliente || 'Cliente') + ',\n\n'
+    + 'con la presente La informiamo che, nell’ambito dell’incarico «' + (p.name || '') + '», '
+    + 'è stata completata la fase «' + f.nome + '»' + (f.data_completamento ? ' in data ' + fdate(f.data_completamento) : '') + '.\n'
+    + (fatte.length ? '\nNell’ambito di questa fase sono state svolte le seguenti attività:\n'
+        + fatte.slice(0, 15).map(t => '- ' + t.title).join('\n') + (fatte.length > 15 ? '\n- …' : '') + '\n' : '')
+    + (next ? '\nLa prossima fase prevista è «' + next.nome + '»'
+        + (next.data_fine_prevista ? ', con conclusione prevista entro il ' + fdate(next.data_fine_prevista) : '') + '.\n' : '')
+    + '\nRestiamo a disposizione per ogni chiarimento.\n\nCordiali saluti';
+  el('inf-firma').value = (p.owner_id && un(p.owner_id) !== '-' ? un(p.owner_id) + ' — ' : '') + (STUDIO.denominazione || '');
+  leggiInformativa();
+  openM('m-info');
+}
+function leggiInformativa() {
+  if (!INFO) return;
+  Object.assign(INFO, { dest: el('inf-dest').value.trim(), oggetto: el('inf-ogg').value.trim(),
+    testo: el('inf-testo').value.replace(/\s+$/, ''), firma: el('inf-firma').value.trim() });
+}
+function docInformativa() {
+  return { lettera: true, destinatario: INFO.dest, oggetto: INFO.oggetto, testo: INFO.testo, firma: INFO.firma,
+           data: todayISO() };
+}
+function nomeInformativa() {
+  const f = byId(S.fasi, INFO.fid) || {}, p = byId(S.projects, INFO.pid) || {};
+  return 'Informativa-' + String((p.codice || 'commessa') + '-' + (f.nome || 'fase')).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\w-]+/g, '_').slice(0, 60) + '.pdf';
+}
+async function scaricaInformativa() {
+  leggiInformativa();
+  try { const blob = await pdfBlob(docInformativa()); scaricaBlob(nomeInformativa(), blob); toast('PDF scaricato: ' + nomeInformativa(), 'success'); }
+  catch (e) { toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
+}
+function apriInvioInformativa() {
+  if (!INFO) return;
+  const p = byId(S.projects, INFO.pid) || {};
+  const dest = destinatariSollecito({ project_id: INFO.pid });
+  MAIL = { tipo: 'fase', id: INFO.fid };
+  el('mm-t').textContent = 'Informativa al cliente — ' + (p.client || p.name || '');
+  el('mm-a').value = dest.a; el('mm-cc').value = dest.cc;
+  el('mm-ogg').value = INFO.oggetto;
+  el('mm-testo').value = INFO.testo.split('\n')[0] + '\n\nin allegato la comunicazione relativa a: ' + INFO.oggetto + '.\n\n'
+    + 'Restiamo a disposizione per ogni chiarimento.\n\nCordiali saluti\n' + INFO.firma;
+  el('mm-inviato-box').style.display = 'none';
+  el('mm-allegato').textContent = nomeInformativa();
+  mostraInvio();
+  if (!dest.a) toast('Il committente non ha un’email: scrivila nel campo «A».', 'warning');
+}
+/* La lettera in PDF: carta intestata, destinatario, luogo e data, oggetto,
+   testo, firma. */
+function pdfLettera(doc) {
+  const grigio = '#5b6673';
+  const via = [STUDIO.indirizzo, STUDIO.civico].filter(Boolean).join(' ') + ', ' + STUDIO.cap + ' ' + STUDIO.comune + ' (' + STUDIO.provincia + ')';
+  const recapiti = [STUDIO.telefono ? 'Tel. ' + STUDIO.telefono : '', STUDIO.email || '', STUDIO.pecPropria ? 'PEC ' + STUDIO.pecPropria : '']
+    .filter(Boolean).join(' · ');
+  return {
+    pageSize: 'A4', pageMargins: [56, 50, 56, 60],
+    info: { title: doc.oggetto || 'Informativa' },
+    footer: () => ({ text: STUDIO.piePagina || '', fontSize: 7.5, color: grigio, alignment: 'center', margin: [40, 20, 40, 0] }),
+    content: [
+      { columns: [{ image: LOGO_STUDIO, width: 95 },
+        { stack: [{ text: STUDIO.denominazione || '', bold: true, fontSize: 10.5 },
+          { text: via, fontSize: 8.5, color: grigio }, { text: 'P.IVA ' + (STUDIO.piva || ''), fontSize: 8.5, color: grigio },
+          { text: recapiti, fontSize: 8.5, color: grigio }], margin: [12, 6, 0, 0] }] },
+      { canvas: [{ type: 'line', x1: 0, y1: 6, x2: 483, y2: 6, lineWidth: 1.2, lineColor: '#1f3a5f' }], margin: [0, 4, 0, 18] },
+      { columns: [{ width: '*', text: '' },
+        { width: 230, stack: [{ text: 'Spett.le', fontSize: 9.5, color: grigio }, { text: doc.destinatario || '', fontSize: 10.5 }] }] },
+      { text: (STUDIO.comune || '') + ', ' + fdate(doc.data || todayISO()), margin: [0, 22, 0, 14], fontSize: 10.5 },
+      { text: [{ text: 'Oggetto: ', bold: true }, { text: doc.oggetto || '', bold: true }], margin: [0, 0, 0, 14], fontSize: 10.5 },
+      { text: doc.testo || '', fontSize: 10.5, lineHeight: 1.3, alignment: 'justify' },
+      { columns: [{ width: '*', text: '' }, { width: 230, stack: [{ text: doc.firma || '', fontSize: 10.5, alignment: 'center' },
+        { text: '______________________________', alignment: 'center', margin: [0, 26, 0, 0], color: grigio }] }],
+        margin: [0, 30, 0, 0] }
+    ],
+    defaultStyle: { fontSize: 10.5 }
+  };
 }
 let SOLL = null;
 function apriSolleciti(fid) {
@@ -11215,12 +11497,17 @@ function rProject() {
         + (t[2] !== null ? '<span class="n">' + t[2] + '</span>' : '') + '</button>').join('') + '</div>';
 
   if (S.tab === 'avanzamento') {
-    body += (canW() ? '<div class="spread mb8"><div class="row" style="font-size:12px;color:var(--mut)">'
-        + 'Clicca la casella per spuntare. Nessun salvataggio richiesto.</div>'
-        + '<div class="row"><button class="btn btn-xs" data-act="expand">Espandi tutto</button>'
-        + '<button class="btn btn-xs" data-act="collapse">Comprimi</button>'
-        + '<button class="btn btn-xs" data-act="genera">＋ Aggiungi fasi da template</button></div></div>' : '')
-      + checklist(p.id);
+    const semplice = S.vistaFasi !== 'dettaglio';
+    const vista = '<div class="seg" title="Semplice: una riga per fase. Dettagliata: date, ore, pratiche e attività">'
+      + '<button class="' + (semplice ? 'on' : '') + '" data-vistafasi="semplice">Semplice</button>'
+      + '<button class="' + (semplice ? '' : 'on') + '" data-vistafasi="dettaglio">Dettagliata</button></div>';
+    body += '<div class="spread mb8" style="flex-wrap:wrap;gap:8px"><div class="row" style="gap:8px">' + vista
+        + (semplice ? '' : '<span style="font-size:12px;color:var(--mut)">Clicca la casella per spuntare.</span>') + '</div>'
+        + '<div class="row">' + (semplice ? '' : '<button class="btn btn-xs" data-act="expand">Espandi tutto</button>'
+        + '<button class="btn btn-xs" data-act="collapse">Comprimi</button>')
+        + (canW() ? '<button class="btn btn-xs" data-act="importafasi" title="Aggiungi fasi e attività da uno o più percorsi: pubblico, privato, CILA, strutture...">＋ Importa fasi</button>' : '')
+        + '</div></div>'
+      + (semplice ? fasiSemplici(p.id) : checklist(p.id));
   } else if (S.tab === 'pratiche') {
     body += pratichePanel(p.id);
   } else if (S.tab === 'fatture') {
@@ -15217,6 +15504,10 @@ document.addEventListener('DOMContentLoaded', () => {
     apriStampa(schedaCliente(c), nomeFilePdf('Scheda-cliente', c.denominazione)); };
   el('mno-save').onclick = salvaNoteCommessa;
   el('mso-save').onclick = salvaSolleciti;
+  el('mif-ok').onclick = eseguiImportaFasi;
+  el('mif-body').addEventListener('change', contaImportaFasi);
+  el('inf-pdf').onclick = scaricaInformativa;
+  el('inf-mail').onclick = () => { leggiInformativa(); closeM('m-info'); apriInvioInformativa(); };
   el('mso-mail').onclick = () => { const id = SOLL; closeM('m-soll'); apriInvioSollecito(id); };
   ['mso-1', 'mso-2', 'mso-3'].forEach(id => el(id).addEventListener('input', aggiornaPassiSolleciti));
   el('m-soll').addEventListener('click', e => { const b = e.target.closest('[data-sollinoggi]'); if (!b || b.disabled) return;
@@ -15528,6 +15819,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (i >= 0) S.selFasi.splice(i, 1); else S.selFasi.push(id);
       return render(); }
     if ((n = f('data-fasistato'))) { e.stopPropagation(); return cambiaStatoFasi(n.dataset.fasistato); }
+    if ((n = f('data-vistafasi'))) { e.stopPropagation(); S.vistaFasi = n.dataset.vistafasi;
+      try { localStorage.setItem('scs.vistaFasi', S.vistaFasi); } catch (x) {} return render(); }
+    if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
+    if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }
+    if ((n = f('data-informa'))) { e.stopPropagation(); return apriInformativa(n.dataset.informa); }
     if ((n = f('data-selnessuna'))) { e.stopPropagation(); S.selFasi = []; return render(); }
     if ((n = f('data-fase')))  { e.stopPropagation(); return openFase(n.dataset.fase); }
     if ((n = f('data-psave'))) { e.stopPropagation(); return salvaPiano(n.dataset.psave); }
@@ -15607,6 +15903,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'newtask')  return openTask(null, S.projId);
       if (a === 'ore')      return openOre(S.projId);
       if (a === 'genera')   return rigenera(S.projId);
+      if (a === 'importafasi') return apriImportaFasi(S.projId);
       if (a === 'ripristina') return archiviaProj(S.projId, false);
       if (a === 'prreset')  { S.prQ=''; S.prBucket='aperte'; S.prProj=''; S.prEnte=''; S.prResp=''; return render(); }
       if (a === 'pftutte')  { S.pfTutte = !S.pfTutte; return render(); }

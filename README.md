@@ -680,6 +680,36 @@ non sa che il SAL è chiuso, che la fase autorizzativa è conclusa, che l'accont
 alla firma dell'incarico non è mai stato emesso. È lì che uno studio perde soldi,
 non nella compilazione della fattura.
 
+### Le fasi: vista semplice, importare, completare, informare il cliente
+
+Nella scheda **Avanzamento** della commessa ci sono due viste (pulsante in alto,
+la scelta resta ricordata sul dispositivo):
+
+- **Semplice** (quella di partenza): una riga per fase con il numero, il nome,
+  «3 di 5 attività», lo stato e il pulsante **✓ Completa**. Toccando la fase si
+  vedono solo le sue attività, con la casella per spuntarle e la scadenza.
+- **Dettagliata**: com'era prima — date, ore stimate ed effettive, pratiche
+  collegate, assegnazioni, selezione di più fasi per cambiarne lo stato.
+
+**Completa** chiude la fase e le sue attività ancora aperte (come la selezione
+in blocco) e propone subito l'**informativa al cliente**.
+
+**＋ Importa fasi** (anche nella commessa libera, senza fasi): si scelgono le
+fasi da uno o più percorsi — opera pubblica, edilizia privata, CILA, strutture,
+vincoli, sismica, DL e CSE — e arrivano in fondo con le loro attività. Una fase
+già presente con lo stesso nome non si ripete; una diversa con lo stesso nome
+interno si aggiunge con il nome del percorso («Avvio e programmazione — Opera
+pubblica»). Le fasi «a condizione» (es. Direzione lavori) si importano se
+scelte. Le attività importate valgono come aggiunte a mano: «Aggiorna percorso»
+non le tocca.
+
+**📨 Informa il cliente** (sulle fasi completate, in entrambe le viste): apre
+una lettera già scritta — destinatario con indirizzo, oggetto «Completamento
+della fase …», testo con la data, le attività svolte e la fase successiva,
+firma del responsabile — che si corregge e poi si **scarica in PDF** su carta
+intestata dello studio o si manda con **Prepara email** (email del committente,
+copia al responsabile, PDF allegato).
+
 ### Scaglioni agganciati alle fasi
 
 Nella scheda **Fatturazione** di ogni commessa definisci gli scaglioni (acconto
