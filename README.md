@@ -1433,6 +1433,11 @@ filtri. Si filtra anche per responsabile e cliente. La serie si legge dal
 numero (…/FE, …/PA); un numero senza serie va fra i privati, o fra la PA se la
 commessa è di un ente pubblico. La pagina Fatturazione resta com'è.
 
+Su ogni riga il pulsante **📄 PDF** riscarica la fattura in PDF come **copia di
+cortesia** (numero, data, scadenza, dati della fattura elettronica: codice
+ufficio o SDI, CIG, CUP, atto). I dati del committente sono quelli attuali della
+commessa e dell'anagrafica; l'originale resta l'XML trasmesso allo SdI.
+
 Anche in **Proforma** c'è la tendina dell'**anno** (della proforma).
 
 ### L'elenco delle proforma emesse

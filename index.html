@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.02';
+const VERSIONE = '2026.12.01.03';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -7280,15 +7280,23 @@ function destinatariSollecito(f) {
 }
 /* Il PDF allegato: la proforma com'e' stata mandata, oppure la copia di
    cortesia della fattura (l'originale e' l'XML passato dallo SdI). */
-function docSollecito(f) {
+/* LA COPIA DI CORTESIA DI UNA FATTURA EMESSA (o incassata), in PDF: numero,
+   data, scadenza dalla data della fattura, dati della fattura elettronica
+   (codice ufficio o SDI, CIG, CUP, atto). I dati del committente sono quelli
+   di oggi della commessa e dell'anagrafica. */
+function docFatturaEmessa(f) {
   const d = datiFattura(f);
   const doc = docProforma(d);
-  if (f.stato === 'emessa') Object.assign(doc, { tipo: 'Fattura - copia di cortesia', numero: f.numero_fattura,
-    data: f.data_fattura || doc.data,
+  Object.assign(doc, { tipo: 'Fattura - copia di cortesia', numero: f.numero_fattura,
+    data: f.data_fattura || doc.data, riferimenti: riferimentiFattura(d),
     /* la scadenza corre dalla data della fattura, non da oggi */
     scadenza: f.data_fattura ? iso(addD(pd(f.data_fattura), Number(d.giorni) || 30)) : doc.scadenza,
     avviso: 'Copia di cortesia priva di valore fiscale: l’originale è la fattura elettronica trasmessa tramite il Sistema di Interscambio.' });
-  return { doc, nome: nomeFilePdf(f.stato === 'emessa' ? 'Fattura' : 'Proforma', f.stato === 'emessa' ? f.numero_fattura : f.proforma_numero) };
+  return { doc, nome: nomeFilePdf('Fattura', f.numero_fattura) };
+}
+function docSollecito(f) {
+  if (f.stato === 'emessa') return docFatturaEmessa(f);
+  return { doc: docProforma(datiFattura(f)), nome: nomeFilePdf('Proforma', f.proforma_numero) };
 }
 function apriInvioSollecito(fid) {
   const f = byId(S.fatture, fid); if (!f || !sollecitabile(f)) return;
@@ -8084,7 +8092,8 @@ function rFattureEmesse() {
       + '<td style="white-space:nowrap">' + bdgFatt(f)
         + (f.stato === 'incassata' && f.data_incasso ? '<div style="font-size:11px;color:var(--mut)">il ' + fdate(f.data_incasso) + '</div>' : '')
         + chipSolleciti(f) + '</td>'
-      + '<td class="ac" style="white-space:nowrap">' + (f.stato === 'emessa' ? bottoneSolleciti(f)
+      + '<td class="ac" style="white-space:nowrap"><button class="btn btn-xs ro-ok" data-fepdf="' + f.id
+        + '" title="Scarica il PDF della fattura (copia di cortesia)">&#128196; PDF</button> ' + (f.stato === 'emessa' ? bottoneSolleciti(f)
         + (canW() ? '<button class="btn btn-xs btn-p" data-incassa="' + f.id + '" title="Segna incassata">&#10003; Incassata</button>' : '') : '')
       + '</td></tr>'; };
   const blocco = (k, titolo) => { const arr = ordina(mostrate.filter(f => serieDellaFattura(f) === k));
@@ -16081,6 +16090,8 @@ document.addEventListener('DOMContentLoaded', () => {
       try { localStorage.setItem('scs.vistaFasi', S.vistaFasi); } catch (x) {} return render(); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }
+    if ((n = f('data-fepdf'))) { e.stopPropagation(); const x = byId(S.fatture, n.dataset.fepdf);
+      if (x) { const a = docFatturaEmessa(x); scaricaPdf(a.doc, a.nome); } return; }
     if ((n = f('data-fekpi'))) { e.stopPropagation(); S.feKpi = S.feKpi === n.dataset.fekpi ? '' : n.dataset.fekpi; return render(); }
     if ((n = f('data-pfkpi'))) { e.stopPropagation(); S.pfKpi = S.pfKpi === n.dataset.pfkpi ? '' : n.dataset.pfkpi; return render(); }
     if ((n = f('data-informa'))) { e.stopPropagation(); return apriInformativa(n.dataset.informa); }

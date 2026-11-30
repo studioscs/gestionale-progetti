@@ -3875,6 +3875,12 @@ function launchOpts(){
     must(g.fe.indexOf('909/FE')>=0&&g.fe.indexOf('910/FE')>g.fe.indexOf('909/FE'),'privati non in ordine di numero');
     must(g.fe.indexOf('908/FE')<0,'compare una fattura dell anno prima');
     must(g.pa.indexOf('901/PA')>=0&&g.fe.indexOf('901/PA')<0,'la fattura PA non sta nel blocco PA');
+    const fid9=await p.evaluate(()=>S.fatture.find(f=>f.numero_fattura==='909/FE').id);
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null),p.click('[data-fepdf="'+fid9+'"]')]);
+    must(dl&&/^Fattura-909_FE\.pdf$/.test(dl.suggestedFilename()),'PDF della fattura: '+(dl&&dl.suggestedFilename()));
+    const tpdf=await testoPdf(await dl.path());
+    must(/Fattura - copia di cortesia 909\/FE/.test(tpdf)&&/Privato Uno/.test(tpdf),'il PDF non è la fattura giusta: '+tpdf.slice(0,150));
+    must(await p.evaluate(()=>!document.querySelector('.ov.show')),'il PDF ha aperto una finestra');
     await p.click('#page .kpi[data-fekpi="aperte"]'); await p.waitForTimeout(200);
     let t2=await p.evaluate(()=>el('page').textContent);
     must(/910\/FE/.test(t2)&&!/909\/FE/.test(t2),'il filtro Da incassare non funziona');
