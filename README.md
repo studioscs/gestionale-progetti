@@ -1603,7 +1603,11 @@ debitori, sopra la tabella del fatturato per anno.
 Nella finestra di **revisione** (quella da cui si fanno proforma e XML) c'è
 **👀 Anteprima PDF fattura**: la fattura come uscirà — numero, data, cliente,
 voci, cassa, IVA o split payment, totali — con la scritta **BOZZA** di traverso
-e l'avviso che non ha valore fiscale. Serve a rileggerla o farla vedere prima
+e l'avviso che non ha valore fiscale. Sotto i dati del destinatario porta i
+**dati della fattura elettronica**: per un ente pubblico codice univoco ufficio,
+CIG, CUP, atto di affidamento (tipo, numero, data) e scissione dei pagamenti;
+per un privato il codice destinatario SDI (o la PEC). Gli stessi dati dell'ente
+compaiono anche sulla proforma a un ente pubblico. Serve a rileggerla o farla vedere prima
 di generare l'XML; non registra niente. I pulsanti in fondo alla finestra stanno
 su due righe (strumenti sopra, documenti sotto), così nessuno sporge.
 

@@ -3885,6 +3885,24 @@ function launchOpts(){
     await p.evaluate(async x=>{ S.feAnno=0; for(const id of [x.a,x.b]){ await SB.from('commessa_fatture').delete().eq('project_id',id);
       await SB.from('projects').delete().eq('id',id);} await loadAll(true); },x);
   });
+  await t('bozza PDF della fattura a un ente: codice ufficio, CIG, CUP, atto e scissione',async()=>{
+    const fid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      const {data}=await SB.from('projects').insert({codice:'BZ_PA',name:'BZ_PA_SCUOLA',status:'attivo',client:'Comune di Bozza',ente_pubblico:true,split_payment:true,
+        cliente_piva:'00000000001',cliente_indirizzo:'Piazza Roma 1',cliente_cap:'62019',cliente_comune:'Recanati',cliente_prov:'MC',codice_ufficio:'UFE7XY',
+        cig:'B828EB7D9F',cup:'B78E19000020002',rif_incarico:'Det.953',rif_incarico_data:'2025-09-19',rif_incarico_tipo:'ordine'}).select().single();
+      const r=await SB.from('commessa_fatture').insert(__conIsa({project_id:data.id,descrizione:'Direzione esecuzione',imponibile:21260.45,stato:'da_emettere'})).select().single();
+      await loadAll(true); return r.data.id; });
+    await p.evaluate(fid=>{ closeAll(); go('fatturare'); },fid); await p.waitForTimeout(300);
+    await p.evaluate(fid=>document.querySelector('[data-fproforma="'+fid+'"]').click(),fid);
+    await p.waitForSelector('#m-rev.show',{timeout:4000}); await p.waitForTimeout(300);
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null),p.click('#rev-bozza')]);
+    must(dl,'nessuna bozza scaricata');
+    const txt=(await testoPdf(await dl.path())).replace(/\s+/g,' ');
+    for(const x of ['UFE7XY','B828EB7D9F','B78E19000020002','Det.953','19/09/2025','Scissione dei pagamenti'])
+      must(txt.indexOf(x)>=0,'nella bozza manca '+x);
+    await p.evaluate(async fid=>{ closeAll(); const f=byId(S.fatture,fid); await SB.from('commessa_fatture').delete().eq('id',fid);
+      await SB.from('projects').delete().eq('id',f.project_id); await loadAll(true); },fid);
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });

@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.01';
+const VERSIONE = '2026.12.01.02';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5788,6 +5788,15 @@ function pdfDefinizione(doc) {
           ] }
       ], margin: [0, 0, 0, 14] },
     { columns: [{ stack: da, width: '*' }, { stack: a, width: '*' }], columnGap: 20, margin: [0, 0, 0, 14] },
+    /* I dati della fattura elettronica (codice ufficio, CIG, CUP, atto di
+       affidamento...): nella bozza della fattura e nella proforma a un ente */
+    (doc.riferimenti || []).filter(r => String(r[1] || '').trim()).length
+      ? { table: { widths: (doc.riferimenti.filter(r => String(r[1] || '').trim()).map(() => '*')),
+          body: [doc.riferimenti.filter(r => String(r[1] || '').trim()).map(r => ({ text: r[0], style: 'th' })),
+                 doc.riferimenti.filter(r => String(r[1] || '').trim()).map(r => ({ text: String(r[1]), bold: true }))] },
+          layout: { hLineWidth: () => 0.3, vLineWidth: () => 0, hLineColor: () => '#c9d0d8', fillColor: r => r === 0 ? fondo : null,
+                    paddingTop: () => 3, paddingBottom: () => 3 }, margin: [0, 0, 0, 12] }
+      : '',
     { table: { headerRows: 1, dontBreakRows: true, widths: ['*', 54, 26, 56, 50, 50, 58], body: corpo },
       layout: { hLineWidth: (i, n) => i === 1 || i === n.table.body.length - 1 ? 0.8 : 0.3,
                 vLineWidth: () => 0, hLineColor: () => '#c9d0d8',
@@ -5816,7 +5825,7 @@ function pdfDefinizione(doc) {
   return {
     pageSize: 'A4', pageMargins: [36, 36, 36, 44],
     /* la bozza della fattura porta la scritta BOZZA di traverso su ogni pagina */
-    watermark: doc.filigrana ? { text: doc.filigrana, color: '#c0392b', opacity: 0.12, bold: true } : undefined,
+    watermark: doc.filigrana ? { text: doc.filigrana, color: '#c0392b', opacity: 0.08, bold: true } : undefined,
     info: { title: nomeDoc + ' del ' + quando, author: STUDIO.denominazione },
     defaultStyle: { fontSize: 8.5, lineHeight: 1.15 },
     styles: { etichetta: { fontSize: 7.5, color: '#2f6fb2', bold: true },
@@ -10699,6 +10708,17 @@ function prossimaProforma(anno, escludi) {
    spese anticipate, cassa, IVA, IBAN - ma in PDF e senza valore fiscale. Si
    manda al committente; quando paga, dallo stesso scaglione si genera l'XML.
    Il sistema di fatturazione non cambia: la proforma ci si mette davanti. */
+/* I dati della fattura elettronica da mostrare sul PDF */
+const TIPI_ATTO = { ordine: 'Ordine / determina', contratto: 'Contratto', convenzione: 'Convenzione' };
+function riferimentiFattura(d) {
+  /* la data si aggiunge solo se il numero dell'atto non la porta gia' («Det.953 del 19.09.25») */
+  const atto = [TIPI_ATTO[d.rifTipo] || '', d.rifDoc || '',
+    d.rifData && !/\bdel\b|\d{1,2}[./-]\d{1,2}[./-]\d{2,4}/i.test(d.rifDoc || '') ? 'del ' + fdate(d.rifData) : ''].filter(Boolean).join(' ');
+  return (d.pa ? [['CODICE UNIVOCO UFFICIO', d.destinatario], ['CIG', d.cig], ['CUP', d.cup], ['ATTO DI AFFIDAMENTO', d.rifDoc ? atto : ''],
+                  ['IVA', d.split ? 'Scissione dei pagamenti (art. 17-ter DPR 633/72)' : '']]
+               : [['CODICE DESTINATARIO SDI', d.destinatario], ['PEC', d.destinatario ? '' : d.pec]])
+    .map(r => [r[0], String(r[1] || '').trim()]);
+}
 function docProforma(d) {
   const soloSpese = !(Number(d.imponibile) > 0) && totSpese(speseNelFile(d)) > 0;
   const voci = soloSpese ? [] : (d.righe && d.righe.length)
@@ -10713,6 +10733,7 @@ function docProforma(d) {
     opz: { aliquotaCassa: Number(d.aliquotaCassa) || 0, aliquotaIva: Number(d.aliquotaIva) || 0,
            cassaSoggettaIva: !!d.cassaSoggettaIva, ritenuta: d.ritenuta, split: !!d.split },
     note: d.causale, iban: d.iban,
+    riferimenti: d.pa ? riferimentiFattura(d) : [],
     scadenza: iso(addD(pd(quando), Number(d.giorni) || 30)),
     avviso: 'Documento privo di valore fiscale ai sensi dell’art. 21 del DPR 633/72. '
           + 'La fattura elettronica sarà emessa al ricevimento del pagamento.'
@@ -10728,6 +10749,7 @@ async function bozzaFatturaPdf() {
   const doc = docProforma(d);
   const quando = d.data || todayISO();
   Object.assign(doc, { tipo: 'Fattura', numero: d.numero || '(numero da assegnare)', data: quando,
+    riferimenti: riferimentiFattura(d),
     scadenza: iso(addD(pd(quando), Number(d.giorni) || 30)), filigrana: 'BOZZA',
     avviso: 'BOZZA della fattura, per controllo: non ha valore fiscale. La fattura è quella elettronica '
           + 'trasmessa tramite il Sistema di Interscambio.' });
