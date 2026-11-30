@@ -1700,7 +1700,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.04';
+const VERSIONE = '2026.11.30.05';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -4711,6 +4711,7 @@ function rScadenzario() {
 /* Lo stato di uno scaglione. Con la proforma gia' mandata «Da emettere» si
    leggeva come se fosse la proforma a non essere stata emessa: e' la
    FATTURA che resta da emettere. */
+const testoStatoFatt = f => fattAperta(f) && f.proforma_numero ? 'Fattura da emettere' : (ST_FATT[f.stato] || [f.stato])[0];
 const bdgFatt = f => fattAperta(f) && f.proforma_numero
   ? '<span class="bdg bgr" title="La proforma è stata mandata: manca la fattura">Fattura da emettere</span>'
   : bdg(f.stato, ST_FATT);
@@ -6043,7 +6044,7 @@ function schedaCommessa(pid) {
       { titolo: 'Note sui contratti', testo: p.note_contratti || '' },
       { titolo: 'Fatturazione', tabella: { col: ['Scaglione', 'Stato', 'Fattura', 'Imponibile', 'Totale'], dx: [3, 4], largo: 0,
           righe: ff.map(f => { const c = contiScaglione(f);
-            return [descScaglione(f), (ST_FATT[f.stato] || [f.stato])[0],
+            return [descScaglione(f), testoStatoFatt(f),
               f.numero_fattura ? f.numero_fattura + (f.data_fattura ? ' del ' + fdate(f.data_fattura) : '') : (f.data_prevista ? 'prevista ' + fdate(f.data_prevista) : ''),
               feuro(c.imponibile), feuro(c.totale)]; }),
           tot: ff.length ? [['Fatturato (emesse e incassate), imponibile', feuro(somma(f => ['emessa', 'incassata'].indexOf(f.stato) >= 0))],
@@ -9028,7 +9029,7 @@ function riquadroNumeri() {
     + gruppiCommessa(el_, x => x.f.project_id).map(g => rigaGruppoCommessa(g, 3, g.voci.length, r2(g.voci.reduce((a, x) => a + impFattura(x.f), 0)))
         + g.voci.map(x => '<tr data-fatt="' + x.f.id + '" style="cursor:pointer"><td style="padding-left:22px">' + esc(descScaglione(x.f))
           + (x.f.numero_fattura ? ' <b>' + esc(x.f.numero_fattura) + '</b>' : '') + '</td>'
-          + '<td>' + bdg(x.f.stato, ST_FATT) + '</td>'
+          + '<td>' + bdgFatt(x.f) + '</td>'
           + '<td style="font-size:12px;color:var(--red)">' + x.p.map(esc).join('<br>') + '</td></tr>').join('')).join('')
     + '</tbody></table></div></div>';
 }
@@ -9610,7 +9611,7 @@ function reportSenzaIsa(anno) {
       titolo: nomeConCodice(g.p) + (g.p.client ? ' — ' + g.p.client : ''),
       tabella: { col: ['Scaglione', 'Servizio', 'Stato', 'Documento', 'Imponibile'], dx: [4], largo: 0, totCol: 4,
         righe: g.voci.map(v => { const f = byId(S.fatture, v.fid) || {};
-          return [descScaglione(f), v.cosa && v.cosa !== f.descrizione ? v.cosa : '', (ST_FATT[f.stato] || [f.stato])[0], doc(f), feuro(v.importo)]; }),
+          return [descScaglione(f), v.cosa && v.cosa !== f.descrizione ? v.cosa : '', testoStatoFatt(f), doc(f), feuro(v.importo)]; }),
         tot: [['Totale senza tipologia', feuro(r2(g.voci.reduce((a, v) => a + v.importo, 0)))]] } }))
       : [{ titolo: 'Tutto classificato', testo: 'Nessuno scaglione di competenza ' + anno + ' è senza tipologia ISA.' }]
   };

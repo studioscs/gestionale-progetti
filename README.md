@@ -1416,7 +1416,8 @@ secondo clic, o *Mostra tutte*, torna all'elenco completo. Si combinano con
 responsabile e cliente.
 
 Lo stato di uno scaglione con la proforma già mandata si legge **«Fattura da
-emettere»** (in Proforma, in Fatturazione, nella ricerca e nella commessa):
+emettere»** (in Proforma, in Fatturazione, nella ricerca, nella commessa, nella scheda
+commessa stampata e nel report ISA):
 «Da emettere» da solo sembrava riferito alla proforma.
 
 ### L'elenco delle proforma emesse
