@@ -1226,6 +1226,22 @@ function launchOpts(){
     must(/^\d{4}\/001$/.test(n),'numero di proforma non proposto: '+n);
     must(!(await p.isDisabled('#rev-pdf')),'il pulsante Proforma PDF è spento');
   });
+  await t('dalla revisione si scarica la bozza PDF della fattura, senza registrare niente',async()=>{
+    const fid=await p.evaluate(()=>REV.fattId);
+    const prima=await p.evaluate(id=>JSON.stringify(byId(S.fatture,id)),fid);
+    must(await p.isVisible('#rev-bozza'),'manca Anteprima PDF fattura');
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null),p.click('#rev-bozza')]);
+    must(dl&&/^Bozza-fattura-/.test(dl.suggestedFilename()),'bozza: '+(dl&&dl.suggestedFilename()));
+    const txt=await testoPdf(await dl.path());
+    must(/Fattura /.test(txt)&&!/Fattura proforma/.test(txt),'la bozza non è intestata come fattura');
+    must(/BOZZA della fattura/.test(txt)&&/Immobiliare Vitelli/.test(txt),'la bozza non dice che è una bozza o manca il committente');
+    must(await p.evaluate(id=>JSON.stringify(byId(S.fatture,id)),fid)===prima,'la bozza ha cambiato lo scaglione');
+    must(await p.isVisible('#m-rev'),'la bozza ha chiuso la revisione');
+    /* i pulsanti in fondo stanno dentro la finestra */
+    const fuori=await p.evaluate(()=>{ const m=document.querySelector('#m-rev .modal').getBoundingClientRect();
+      return [...document.querySelectorAll('#m-rev .mf button')].filter(b=>{ const r=b.getBoundingClientRect(); return r.width&&(r.left<m.left-1||r.right>m.right+1); }).map(b=>b.textContent); });
+    must(!fuori.length,'pulsanti fuori dalla finestra: '+fuori.join(', '));
+  });
   await t('la proforma si scarica, e dice quello che dirà la fattura',async()=>{
     const fid=await p.evaluate(()=>REV.fattId);
     const atteso=await p.evaluate(()=>{ const d=docProforma(REV); return contiDocumento(d.voci,d.spese,d.opz); });
@@ -3837,7 +3853,7 @@ function launchOpts(){
       const out={box, tot:d.totale, comp, somma:r2(voci.reduce((a,x)=>a+x,0))};
       await SB.from('commessa_fatture').delete().eq('project_id',data.id); await SB.from('projects').delete().eq('id',data.id); await loadAll(true);
       return out; });
-    must(/Perché il \d{4} qui/.test(r.box),'manca la spiegazione della differenza');
+    must(/Due conti diversi/.test(r.box)&&/PER COMPETENZA/.test(r.box)&&/PER DATA DELLA FATTURA/.test(r.box),'manca la spiegazione della differenza');
     must(/1\.111,00/.test(r.box)&&/2\.222,00/.test(r.box)&&/3\.333,00/.test(r.box),'mancano i gruppi: '+r.box.slice(-400));
     must(Math.abs((r.tot-r.comp)-r.somma)<0.01,'i conti non tornano: '+JSON.stringify({tot:r.tot,comp:r.comp,somma:r.somma}));
   });
@@ -5255,7 +5271,7 @@ function launchOpts(){
     const h=await p.evaluate(()=>window.__STAMPA||'');
     must(new RegExp('Fatturato '+y+' fino a oggi').test(h)&&new RegExp('Incassato '+y).test(h),'nel report mancano fatturato e incassato dell anno');
     const tit=['divisa per stato','· 1. Incassate','· 2. Fatture emesse','· 3. Proforme emesse','· 4. Previste — da emettere entro','· 5. Previste — si fattureranno dal '+(y+1),'· 6. Previste — DATA PREVISTA DA INSERIRE'];
-    const pos=tit.map(x=>h.indexOf('Competenza '+y+' '+(x[0]==='d'?'— ':'')+x));
+    const pos=tit.map(x=>x[0]==='d'?h.indexOf('Competenza '+y+' — PER COMPETENZA'):h.indexOf('Competenza '+y+' '+x));
     must(pos.every((x,i)=>x>=0&&(!i||x>pos[i-1])),'sotto-elenchi della competenza mancanti o fuori ordine: '+pos.join());
     must(/Saldo previsto anno prossimo/.test(h.slice(pos[5],pos[6])),'lo scaglione non è fra le previste dal '+(y+1));
     /* ogni sotto-elenco tiene solo il suo stato, e insieme fanno tutta la competenza */

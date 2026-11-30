@@ -1577,6 +1577,21 @@ voce: più gli scaglioni di altre competenze fatturati (o da fatturare)
 quest'anno, meno quelli di questa competenza fatturati in anni passati o che si
 fattureranno dopo. La somma delle voci è esattamente la differenza.
 
+Per non confondere i due conti, ogni tabella porta la sua etichetta colorata:
+**PER COMPETENZA** (viola: Anno fiscale, ISA, competenza nella lista debitori) e
+**PER DATA DELLA FATTURA** (verde acqua: Fatturato per anno). Il riquadro della
+differenza è giallo, e la stessa spiegazione compare nella stampa della lista
+debitori, sopra la tabella del fatturato per anno.
+
+### Anteprima PDF della fattura
+
+Nella finestra di **revisione** (quella da cui si fanno proforma e XML) c'è
+**👀 Anteprima PDF fattura**: la fattura come uscirà — numero, data, cliente,
+voci, cassa, IVA o split payment, totali — con la scritta **BOZZA** di traverso
+e l'avviso che non ha valore fiscale. Serve a rileggerla o farla vedere prima
+di generare l'XML; non registra niente. I pulsanti in fondo alla finestra stanno
+su due righe (strumenti sopra, documenti sotto), così nessuno sporge.
+
 ### Raggruppate per commessa
 
 In ogni tabella della pagina Fatturazione (proforma emesse, fatture emesse,

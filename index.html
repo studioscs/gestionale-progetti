@@ -351,6 +351,9 @@ tbody tr:hover td { background:#f0f4f9; }
   .fs-a { margin-left:36px; }
   .fs-b { padding-left:14px; }
 }
+.tagconto { display:inline-block; font-size:9.5px; font-weight:700; letter-spacing:.06em; padding:2px 7px; border-radius:10px; vertical-align:middle; white-space:nowrap; }
+.tc-comp { background:#EDE7F6; color:#4527A0; border:1px solid #B39DDB; }
+.tc-data { background:#E0F2F1; color:#00695C; border:1px solid #80CBC4; }
 .ck { width:19px; height:19px; border:2px solid var(--bord2); border-radius:5px; flex-shrink:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:transparent; font-size:12px; font-weight:700; background:#fff; transition:all .12s; }
 .ck:hover { border-color:var(--grn); background:var(--grnlt); }
 .ck.on { background:var(--grn); border-color:var(--grn); color:#fff; }
@@ -877,16 +880,21 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <div id="rev-body"></div>
       <div id="rev-tot"></div>
     </div>
-    <div class="mf">
-      <span class="left row">
-        <button class="btn" id="rev-reset">Ripristina i dati della commessa</button>
-        <button class="btn" id="rev-ant">&#128065; Anteprima XML</button>
-        <button class="btn ro-ok" id="rev-goproj" type="button" title="Apri la commessa di questa fattura">&#128193; Commessa</button>
-        <button class="btn" id="rev-anag" type="button" title="Correggi i dati del cliente: valgono per tutte le fatture">&#9999;&#65039; Anagrafica</button>
-      </span>
-      <button class="btn" data-close="m-rev">Annulla</button>
-      <button class="btn" id="rev-pdf" title="PDF da mandare al committente prima della fattura">&#128196; Proforma PDF</button>
-      <button class="btn btn-p" id="rev-go">&#128229; Genera XML</button>
+    <!-- Due righe: sopra gli strumenti, sotto quello che si produce. In una
+         riga sola i pulsanti non ci stavano e uno sporgeva dalla finestra. -->
+    <div class="mf" style="flex-direction:column;align-items:stretch;gap:8px">
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="btn btn-sm" id="rev-reset">&#8634; Dati della commessa</button>
+        <button class="btn btn-sm ro-ok" id="rev-goproj" type="button" title="Apri la commessa di questa fattura">&#128193; Commessa</button>
+        <button class="btn btn-sm" id="rev-anag" type="button" title="Correggi i dati del cliente: valgono per tutte le fatture">&#9999;&#65039; Anagrafica</button>
+        <button class="btn btn-sm" id="rev-ant">&#128065; Anteprima XML</button>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;justify-content:flex-end">
+        <button class="btn" data-close="m-rev">Annulla</button>
+        <button class="btn ro-ok" id="rev-bozza" type="button" title="Anteprima in PDF della fattura come uscirà, con la scritta BOZZA: non si registra niente">&#128064; Anteprima PDF fattura</button>
+        <button class="btn" id="rev-pdf" title="PDF da mandare al committente prima della fattura">&#128196; Proforma PDF</button>
+        <button class="btn btn-p" id="rev-go">&#128229; Genera XML</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1700,7 +1708,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.06';
+const VERSIONE = '2026.11.30.08';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5806,6 +5814,8 @@ function pdfDefinizione(doc) {
 
   return {
     pageSize: 'A4', pageMargins: [36, 36, 36, 44],
+    /* la bozza della fattura porta la scritta BOZZA di traverso su ogni pagina */
+    watermark: doc.filigrana ? { text: doc.filigrana, color: '#c0392b', opacity: 0.12, bold: true } : undefined,
     info: { title: nomeDoc + ' del ' + quando, author: STUDIO.denominazione },
     defaultStyle: { fontSize: 8.5, lineHeight: 1.15 },
     styles: { etichetta: { fontSize: 7.5, color: '#2f6fb2', bold: true },
@@ -8622,8 +8632,8 @@ function tabellaFatturatoPerAnno() {
     + '<td style="text-align:right">' + feuro(r.previsto) + (r.nPrev ? ' <span style="color:var(--mut);font-size:11px">(' + r.nPrev + ')</span>' : '') + '</td>'
     + '<td style="text-align:right"><b>' + feuro(r.totale) + '</b></td>'
     + '<td style="text-align:right;color:var(--mut)">' + feuro(r.lordo) + '</td></tr>';
-  return '<div style="margin-top:14px" id="fatt-anni"><div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Fatturato per anno '
-    + '<span style="font-weight:400;color:var(--mut)">— per data della fattura: già emesso più quello che si prevede di emettere</span></div>'
+  return '<div style="margin-top:14px" id="fatt-anni"><div style="font-size:12.5px;font-weight:700;margin-bottom:6px">Fatturato per anno ' + TAG_DATAFATT
+    + ' <span style="font-weight:400;color:var(--mut)">— l’anno della fattura: già emesso più quello che si prevede di emettere, di qualunque competenza</span></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Anno</th><th style="text-align:right">Già fatturato</th>'
     + '<th style="text-align:right">Da fatturare (previsto)</th><th style="text-align:right">Totale imponibile</th>'
     + '<th style="text-align:right">Totale lordo</th></tr></thead><tbody>'
@@ -8631,35 +8641,43 @@ function tabellaFatturatoPerAnno() {
     + (d.senzaData.nPrev ? tr('Senza data prevista', d.senzaData) : '')
     + '</tbody></table></div>' + raccordoAnni(y0) + '</div>';
 }
+/* Le due etichette che dicono come si conta: stessi colori ovunque */
+const TAG_COMPETENZA = '<span class="tagconto tc-comp" title="Conta l’anno a cui appartiene il lavoro, in qualunque anno si fatturi">PER COMPETENZA</span>';
+const TAG_DATAFATT = '<span class="tagconto tc-data" title="Conta l’anno della fattura (o in cui si prevede di emetterla), di qualunque competenza">PER DATA DELLA FATTURA</span>';
 /* PERCHE' IL TOTALE DELL'ANNO QUI NON E' QUELLO DELL'ANNO FISCALE
    Qui conta l'anno della fattura (o in cui si prevede di emetterla), nella
    competenza l'anno a cui il lavoro appartiene. La differenza si spiega
    sempre con quattro gruppi di scaglioni, e la si scrive sotto la tabella:
    + di altre competenze fatturati (o da fatturare) quest'anno;
    - di questa competenza fatturati in altri anni o che si fattureranno dopo. */
-function raccordoAnni(y) {
+function datiRaccordo(y) {
   const vive = S.fatture.filter(f => f.stato !== 'annullata' && byId(S.projects, f.project_id));
   const perData = f => ISA_FATTURATE.indexOf(f.stato) >= 0 ? annoDi4(f.data_fattura)
     : fattAperta(f) ? (siFatturaEntro(f, y) ? y : annoDi4(f.data_prevista)) : null;
   const somma = arr => r2(arr.reduce((a, f) => a + impFattura(f), 0));
   const qui = vive.filter(f => perData(f) === y), comp = vive.filter(f => annoCompScaglione(f) === y);
-  const diff = r2(somma(qui) - somma(comp));
-  if (!qui.length && !comp.length) return '';
   const gruppi = (arr, chiave) => { const m = {}; arr.forEach(f => { const k = chiave(f) || 0; (m[k] = m[k] || []).push(f); });
     return Object.keys(m).sort().map(k => ({ k: Number(k), arr: m[k] })); };
   const n = a => a.length + (a.length === 1 ? ' scaglione' : ' scaglioni');
-  const piu = gruppi(qui.filter(f => annoCompScaglione(f) !== y), annoCompScaglione)
-    .map(g => '<li><b>+ ' + feuro(somma(g.arr)) + '</b> di ' + (g.k ? 'competenza ' + g.k : 'competenza non indicata') + ' '
-      + (g.arr.every(f => !fattAperta(f)) ? 'fatturati' : 'fatturati o da fatturare') + ' nel ' + y + ' (' + n(g.arr) + ')</li>');
-  const meno = gruppi(comp.filter(f => perData(f) !== y), perData)
-    .map(g => '<li><b>− ' + feuro(somma(g.arr)) + '</b> di competenza ' + y + ' '
-      + (!g.k ? 'ancora senza data prevista' : g.k < y ? 'fatturati nel ' + g.k : 'che si fattureranno nel ' + g.k) + ' (' + n(g.arr) + ')</li>');
-  if (!piu.length && !meno.length) return '<div class="hint" style="margin-top:6px">Il ' + y + ' qui coincide con la competenza '
+  const voci = gruppi(qui.filter(f => annoCompScaglione(f) !== y), annoCompScaglione)
+    .map(g => ({ segno: '+', importo: somma(g.arr), testo: 'di ' + (g.k ? 'competenza ' + g.k : 'competenza non indicata') + ' '
+      + (g.arr.every(f => !fattAperta(f)) ? 'fatturati' : 'fatturati o da fatturare') + ' nel ' + y + ' (' + n(g.arr) + ')' }))
+    .concat(gruppi(comp.filter(f => perData(f) !== y), perData)
+    .map(g => ({ segno: '−', importo: somma(g.arr), testo: 'di competenza ' + y + ' '
+      + (!g.k ? 'ancora senza data prevista' : g.k < y ? 'fatturati nel ' + g.k : 'che si fattureranno nel ' + g.k) + ' (' + n(g.arr) + ')' })));
+  return { vuoto: !qui.length && !comp.length, qui: somma(qui), comp: somma(comp), diff: r2(somma(qui) - somma(comp)), voci };
+}
+function raccordoAnni(y) {
+  const r = datiRaccordo(y);
+  if (r.vuoto) return '';
+  if (!r.voci.length) return '<div class="hint" style="margin-top:6px">Il ' + y + ' per data della fattura coincide con la competenza '
     + y + ' dell’Anno fiscale.</div>';
-  return '<div class="ibox" style="margin-top:8px;font-size:12px;line-height:1.55"><b>Perché il ' + y + ' qui (' + feuro(somma(qui))
-    + ') non è la competenza ' + y + ' dell’Anno fiscale (' + feuro(somma(comp)) + ')</b>: qui conta l’anno della fattura, '
-    + 'lì l’anno a cui appartiene il lavoro. La differenza di ' + feuro(diff) + ' è fatta da:'
-    + '<ul style="margin:4px 0 0 18px">' + piu.concat(meno).join('') + '</ul></div>';
+  return '<div class="wbox" style="margin-top:8px;font-size:12.5px;line-height:1.6;border-left:4px solid var(--ora)">'
+    + '<b>&#9888;&#65039; Due conti diversi, due totali diversi.</b> '
+    + TAG_DATAFATT + ' ' + y + ': <b>' + feuro(r.qui) + '</b> &nbsp;·&nbsp; ' + TAG_COMPETENZA + ' ' + y + ' (Anno fiscale): <b>'
+    + feuro(r.comp) + '</b>. La differenza di <b>' + feuro(r.diff) + '</b> è fatta da:'
+    + '<ul style="margin:4px 0 0 18px">' + r.voci.map(v => '<li><b>' + v.segno + ' ' + feuro(v.importo) + '</b> ' + esc(v.testo) + '</li>').join('')
+    + '</ul></div>';
 }
 
 /* L'ANNO FISCALE IN TESTA ALLA FATTURAZIONE
@@ -8705,8 +8723,8 @@ function riquadroAnnoFiscale() {
   const sel = gruppi[S.afFiltro] ? S.afFiltro : null;
   const casella = (k, html) => html.replace('<div class="kpi">', '<div class="kpi" data-annofilt="' + k + '" style="cursor:pointer'
     + (sel === k ? ';outline:2px solid var(--navy);outline-offset:-2px' : '') + '" title="Clic: elenca gli scaglioni">');
-  return '<div class="card mb16"><div class="card-h"><span class="card-t">&#128197; Anno fiscale ' + y
-      + ' <span style="font-weight:400;color:var(--mut);font-size:12px">— per anno di competenza (proforma e richieste comprese), importi imponibili · clic su una casella per vedere gli scaglioni</span></span>'
+  return '<div class="card mb16"><div class="card-h"><span class="card-t">&#128197; Anno fiscale ' + y + ' ' + TAG_COMPETENZA
+      + ' <span style="font-weight:400;color:var(--mut);font-size:12px">— l’anno a cui appartiene il lavoro (proforma e richieste comprese), importi imponibili · clic su una casella per vedere gli scaglioni</span></span>'
       + '<span class="row" style="gap:6px"><button class="btn btn-xs" data-act="annofisc-" title="Anno prima">&#9664;</button>'
       + '<b style="font-size:13px">' + feuro(totY) + '</b>'
       + '<button class="btn btn-xs" data-act="annofisc+" title="Anno dopo">&#9654;</button></span></div>'
@@ -8901,7 +8919,11 @@ function reportIncassi(saldo) {
           righe: d.daSaldare.map(x => [x.anno, x.num, x.chi + (x.det ? '\n' + x.det : ''), feuro(x.importo)]),
           tot: d.daSaldare.length ? [['Totale da saldare', feuro(d.totSaldare)]] : null,
           vuoto: 'Niente da pagare: costi generali ed esterni sono saldati.' } },
-      { titolo: 'Fatturato per anno — per data della fattura: già emesso più quello che si prevede di emettere',
+      ...(() => { const r = datiRaccordo(y); return r.vuoto || !r.voci.length ? [] : [{
+        titolo: 'Attenzione: fatturato ' + y + ' per data della fattura (' + feuro(r.qui) + ') e competenza ' + y + ' (' + feuro(r.comp)
+          + ') sono due conti diversi — differenza ' + feuro(r.diff),
+        campi: r.voci.map(v => [v.segno + ' ' + feuro(v.importo), v.testo]) }]; })(),
+      { titolo: 'Fatturato per anno — PER DATA DELLA FATTURA: già emesso più quello che si prevede di emettere',
         tabella: { col: ['Anno', 'Già fatturato', 'Da fatturare (previsto)', 'Totale imponibile', 'Totale lordo'],
           dx: [1, 2, 3, 4], largo: 0,
           righe: fpa.anni.map(r => [String(r.anno) + (r.anno === y ? ' (entro il 31/12)' : ''), feuro(r.fatturato), feuro(r.previsto),
@@ -8913,7 +8935,7 @@ function reportIncassi(saldo) {
          Un titolo con il riepilogo, poi un sotto-elenco per ciascuno stato:
          incassate, fatture da incassare, proforme mandate e, a parte, le
          previste (entro il 31/12, dall'anno dopo, senza data). */
-      { titolo: 'Competenza ' + y + ' — divisa per stato', campi: compParti.map(x => [x.nome, totTesto(x.voci)])
+      { titolo: 'Competenza ' + y + ' — PER COMPETENZA (anno a cui appartiene il lavoro), divisa per stato', campi: compParti.map(x => [x.nome, totTesto(x.voci)])
           .concat([['Totale competenza ' + y, totTesto(compTutte)]]) }
     ].concat(compParti.map(x => ({ titolo: x.titolo, sotto: true, tabella: { col: colComp, dx: [4, 5], largo: 2, totCol: 4,
           righe: ordina(x.voci).map(rigaComp),
@@ -10603,6 +10625,21 @@ function docProforma(d) {
     avviso: 'Documento privo di valore fiscale ai sensi dell’art. 21 del DPR 633/72. '
           + 'La fattura elettronica sarà emessa al ricevimento del pagamento.'
   };
+}
+/* LA BOZZA DELLA FATTURA IN PDF
+   La fattura come uscira', con numero, data, cliente, voci e totali scritti
+   nella revisione, per rileggerla o farla vedere prima di generare l'XML.
+   Porta BOZZA di traverso e l'avviso che non vale come fattura: la fattura
+   vera e' l'XML trasmesso allo SdI. Non registra niente. */
+async function bozzaFatturaPdf() {
+  const d = REV; if (!d) return;
+  const doc = docProforma(d);
+  const quando = d.data || todayISO();
+  Object.assign(doc, { tipo: 'Fattura', numero: d.numero || '(numero da assegnare)', data: quando,
+    scadenza: iso(addD(pd(quando), Number(d.giorni) || 30)), filigrana: 'BOZZA',
+    avviso: 'BOZZA della fattura, per controllo: non ha valore fiscale. La fattura è quella elettronica '
+          + 'trasmessa tramite il Sistema di Interscambio.' });
+  await scaricaPdf(doc, nomeFilePdf('Bozza-fattura', d.numero || 'senza-numero'));
 }
 async function generaProforma() {
   const d = REV; if (!d) return;
@@ -15786,6 +15823,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* Revisione della fattura */
   el('rev-go').onclick    = generaDaRevisione;
   el('rev-pdf').onclick   = generaProforma;
+  el('rev-bozza').onclick = bozzaFatturaPdf;
 
   /* Preventivi */
   el('pv-body').addEventListener('input',  pvInput);
