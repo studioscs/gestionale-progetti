@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.03';
+const VERSIONE = '2026.12.01.04';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5242,9 +5242,15 @@ function datiFatturaCommessa(f) {
     /* la proforma e' stata davvero fatta (non e' solo il numero proposto) */
     proformaFatta : !!f.proforma_numero,
     imponibile  : r2(impFattura(f)),
-    /* L'oggetto e' la dicitura dell'incarico se c'e', altrimenti la descrizione
-       dello scaglione: e' quello che l'ente rilegge per liquidare. */
-    oggetto     : p.oggetto_servizio || f.descrizione || '',
+    /* L'oggetto e' la descrizione dello scaglione, come la si legge e la si
+       corregge in Fatturazione: ogni acconto ha la sua («..._1 ACCONTO»,
+       «..._2 ACCONTO»). Prima vinceva la dicitura dell'incarico scritta nella
+       commessa, uguale per tutti gli scaglioni, e la descrizione corretta
+       nello scaglione in fattura non arrivava mai. La dicitura dell'incarico
+       resta a portata di mano in revisione (oggettoIncarico) e fa da riserva
+       se lo scaglione non ha descrizione. */
+    oggetto     : (f.descrizione || '').trim() || p.oggetto_servizio || '',
+    oggettoIncarico: (p.oggetto_servizio || '').trim(),
     descrizione : f.descrizione || 'Prestazioni professionali',
     commessa    : p.name || '',
     codice      : p.codice || '',
@@ -10876,8 +10882,12 @@ function disegnaRevisione() {
 
     + '<div class="fg"><label class="fl">Oggetto del servizio</label>'
       + '<textarea class="fc" data-rev="oggetto" rows="3">' + esc(d.oggetto || '') + '</textarea>'
-      + '<div class="hint">È la <b>prima riga della fattura</b>, quella senza importi. '
-      + 'I caratteri non ammessi dallo schema vengono convertiti da soli.</div></div>'
+      + '<div class="hint">È la <b>prima riga della fattura</b>, quella senza importi: arriva dalla '
+      + '<b>descrizione dello scaglione</b>. I caratteri non ammessi dallo schema vengono convertiti da soli.'
+      + (d.oggettoIncarico && latin(d.oggettoIncarico) !== latin(d.oggetto || '')
+        ? ' <button type="button" class="btn btn-sm" id="rev-ogg-inc" style="margin-left:4px" '
+          + 'title="' + esc(d.oggettoIncarico) + '">Usa la dicitura dell’incarico</button>' : '')
+      + '</div></div>'
 
     + speseRevisione(d)
 
@@ -15995,6 +16005,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const k = e.target.dataset.rev; if (k) revCambia(k, e.target.value); };
   el('rev-body').addEventListener('click', e => {
+    if (e.target.id === 'rev-ogg-inc') {
+      revCambia('oggetto', REV.oggettoIncarico);
+      disegnaRevisione();
+      return;
+    }
     if (e.target.id !== 'rev-pa-fix') return;
     REV.pa = true; REV.split = true;
     if (/^[A-Z0-9]{7}$/.test(String(REV.destinatario || ''))) REV.destinatario = '';   /* il codice SDI dei privati non vale per la PA */

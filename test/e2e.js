@@ -703,6 +703,27 @@ function launchOpts(){
     must(/Rilievo e restituzione grafica/.test(txt)&&/Pratica edilizia/.test(txt),
       'i servizi non compaiono sotto lo scaglione');
   });
+  await t('la prima riga della fattura è la descrizione dello scaglione, la dicitura dell incarico è a un clic',async()=>{
+    /* Caso reale, Porto Sant'Elpidio scuola Collodi: tre acconti con la loro
+       descrizione («..._1 ACCONTO», «..._2 ACCONTO») e in fattura usciva
+       sempre l'oggetto dell'incarico della commessa. */
+    const g=await p.evaluate(async()=>{
+      const f=S.fatture.find(x=>fattAperta(x))||S.fatture[0], pr=byId(S.projects,f.project_id);
+      const prima={ogg:pr.oggetto_servizio,desc:f.descrizione};
+      pr.oggetto_servizio='DICITURA DELL INCARICO NELLA COMMESSA';
+      f.descrizione='Variante in corso d opera_2 ACCONTO';
+      openRevisione(f.id); await new Promise(r=>setTimeout(r,400));
+      const ta=()=>document.querySelector('[data-rev="oggetto"]');
+      const r={aperta:el('m-rev').classList.contains('show'), val:ta()&&ta().value, bott:!!el('rev-ogg-inc'), xml:''};
+      if(el('rev-ogg-inc')){ el('rev-ogg-inc').click(); await new Promise(r=>setTimeout(r,200));
+        r.dopo=ta()&&ta().value; r.rev=REV.oggetto; r.bottDopo=!!el('rev-ogg-inc'); }
+      closeM('m-rev'); pr.oggetto_servizio=prima.ogg; f.descrizione=prima.desc;
+      return r; });
+    must(g.aperta,'la revisione non si apre');
+    must(g.val==='Variante in corso d opera_2 ACCONTO','in revisione l oggetto è: '+g.val);
+    must(g.bott,'manca il tasto per usare la dicitura dell incarico');
+    must(g.dopo==='DICITURA DELL INCARICO NELLA COMMESSA'&&g.rev===g.dopo&&!g.bottDopo,'il tasto non mette la dicitura: '+JSON.stringify(g));
+  });
   await t('nelle note della fattura va solo quello che si scrive nella casella',async()=>{
     /* Caso reale, commessa VIVIANA ZOPPI: nelle note compariva sempre
        l'oggetto dell'incarico più il riferimento alla commessa, messi lì da

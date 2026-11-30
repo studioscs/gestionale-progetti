@@ -2177,11 +2177,16 @@ ordine, max 20 caratteri): non è un capriccio, è lo schema — CIG e CUP viagg
 dentro il blocco del documento correlato, che senza il riferimento al documento
 non è valido. Senza, i codici non si possono proprio trasmettere.
 
-**L'oggetto del servizio** si incolla dal disciplinare d'incarico: è la dicitura
-che l'ente si aspetta di rileggere identica in fattura per liquidarla senza
-chiedere chiarimenti. Finisce nella causale del documento e nella descrizione
-della riga. Se supera i 200 caratteri ammessi da ciascuna causale viene spezzato
-su più elementi invece di essere troncato.
+**L'oggetto del servizio** della commessa si incolla dal disciplinare
+d'incarico: è la dicitura che l'ente si aspetta di rileggere in fattura.
+
+**La prima riga della fattura è però la descrizione dello scaglione**, come la si
+legge e la si corregge in Fatturazione: ogni acconto ha la sua («…_1 ACCONTO»,
+«…_2 ACCONTO»). Prima vinceva sempre la dicitura dell'incarico, uguale per tutti
+gli scaglioni, e la descrizione corretta nello scaglione non arrivava all'XML.
+Nella finestra di revisione, sotto «Oggetto del servizio», il tasto **Usa la
+dicitura dell'incarico** la rimette con un clic quando serve; se lo scaglione
+non ha descrizione la si usa da sola.
 
 > **Il copia-incolla da Word è gestito.** I campi di testo della FatturaPA
 > accettano solo Latin-1: lettere accentate sì, ma virgolette curve (`’` `“` `”`),

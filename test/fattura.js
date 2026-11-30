@@ -174,12 +174,17 @@ ctx.S.projects.push({id:'pa1', name:'Consolidamento scuola primaria', client:'Co
   rif_incarico:'DET-2026-118', rif_incarico_data:'2026-03-04', rif_incarico_tipo:'ordine',
   oggetto_servizio:'Progettazione esecutiva e coordinamento della sicurezza in fase di progettazione per il consolidamento sismico della scuola primaria “B. Gigli” — CUP J51B22000350001'});
 
-const dPA=ctx.datiFattura({project_id:'pa1',descrizione:'Acconto 30%',imponibile:24000,
+const dPA=ctx.datiFattura({project_id:'pa1',descrizione:'Acconto 30% — consolidamento sismico della scuola primaria “B. Gigli”',imponibile:24000,
   numero_fattura:'2026/020',data_fattura:'2026-08-03'});
 t('riconosce la commessa pubblica',dPA.pa===true,dPA.pa);
 t('destinatario = codice univoco ufficio',dPA.destinatario==='UFY9MB',dPA.destinatario);
 t('CIG e CUP separati',dPA.cig==='ZAB12CD345'&&dPA.cup==='J51B22000350001',[dPA.cig,dPA.cup]);
-t('oggetto preso dall incarico',/scuola primaria/.test(dPA.oggetto),dPA.oggetto);
+/* La prima riga e' la descrizione dello scaglione, come la si corregge in
+   Fatturazione; la dicitura dell'incarico resta a disposizione in revisione. */
+t('oggetto preso dalla descrizione dello scaglione',/^Acconto 30% — consolidamento/.test(dPA.oggetto),dPA.oggetto);
+t('dicitura dell incarico a disposizione',/^Progettazione esecutiva/.test(dPA.oggettoIncarico),dPA.oggettoIncarico);
+{ const senzaDesc=ctx.datiFattura({project_id:'pa1',descrizione:'',imponibile:100});
+  t('scaglione senza descrizione: vale la dicitura dell incarico',/^Progettazione esecutiva/.test(senzaDesc.oggetto),senzaDesc.oggetto); }
 t('split payment attivo',dPA.split===true,dPA.split);
 
 const cPA=ctx.calcolaDa(dPA);
