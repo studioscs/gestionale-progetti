@@ -715,10 +715,25 @@ function launchOpts(){
       openRevisione(f.id); await new Promise(r=>setTimeout(r,400));
       const ta=()=>document.querySelector('[data-rev="oggetto"]');
       const r={aperta:el('m-rev').classList.contains('show'), val:ta()&&ta().value, bott:!!el('rev-ogg-inc'), xml:''};
-      if(el('rev-ogg-inc')){ el('rev-ogg-inc').click(); await new Promise(r=>setTimeout(r,200));
-        r.dopo=ta()&&ta().value; r.rev=REV.oggetto; r.bottDopo=!!el('rev-ogg-inc'); }
+      if(el('rev-ogg-inc')){ el('rev-ogg-inc').click(); await new Promise(r=>setTimeout(r,300));
+        r.dopo=ta()&&ta().value; r.rev=REV.oggetto; r.bottDopo=!!el('rev-ogg-inc');
+        r.dbDopoBottone=(__DB.commessa_fatture.find(x=>x.id===f.id)||{}).descrizione; }
+      /* corretta a mano: torna sullo scaglione uscendo dal campo */
+      ta().value='Variante in corso d opera_2 ACCONTO corretta';
+      ta().dispatchEvent(new Event('input',{bubbles:true})); ta().dispatchEvent(new Event('change',{bubbles:true}));
+      await new Promise(r=>setTimeout(r,300));
+      r.db=(__DB.commessa_fatture.find(x=>x.id===f.id)||{}).descrizione; r.locale=f.descrizione;
+      /* vuota: lo scaglione tiene la sua */
+      ta().value=''; ta().dispatchEvent(new Event('input',{bubbles:true})); ta().dispatchEvent(new Event('change',{bubbles:true}));
+      await new Promise(r=>setTimeout(r,300));
+      r.dbVuota=(__DB.commessa_fatture.find(x=>x.id===f.id)||{}).descrizione;
       closeM('m-rev'); pr.oggetto_servizio=prima.ogg; f.descrizione=prima.desc;
+      const fdb=__DB.commessa_fatture.find(x=>x.id===f.id); if(fdb) fdb.descrizione=prima.desc;
+      const pdb=__DB.projects.find(x=>x.id===pr.id); if(pdb) pdb.oggetto_servizio=prima.ogg;
       return r; });
+    must(g.dbDopoBottone==='DICITURA DELL INCARICO NELLA COMMESSA','il tasto non aggiorna lo scaglione: '+g.dbDopoBottone);
+    must(g.db==='Variante in corso d opera_2 ACCONTO corretta'&&g.locale===g.db,'la correzione non torna sullo scaglione: '+JSON.stringify(g));
+    must(g.dbVuota==='Variante in corso d opera_2 ACCONTO corretta','svuotando il campo lo scaglione ha perso la descrizione: '+g.dbVuota);
     must(g.aperta,'la revisione non si apre');
     must(g.val==='Variante in corso d opera_2 ACCONTO','in revisione l oggetto è: '+g.val);
     must(g.bott,'manca il tasto per usare la dicitura dell incarico');

@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.04';
+const VERSIONE = '2026.12.01.05';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -10882,8 +10882,8 @@ function disegnaRevisione() {
 
     + '<div class="fg"><label class="fl">Oggetto del servizio</label>'
       + '<textarea class="fc" data-rev="oggetto" rows="3">' + esc(d.oggetto || '') + '</textarea>'
-      + '<div class="hint">È la <b>prima riga della fattura</b>, quella senza importi: arriva dalla '
-      + '<b>descrizione dello scaglione</b>. I caratteri non ammessi dallo schema vengono convertiti da soli.'
+      + '<div class="hint">È la <b>prima riga della fattura</b> ed è la <b>descrizione dello scaglione</b>: '
+      + 'se la cambi qui, cambia anche nell’elenco degli scaglioni. I caratteri non ammessi dallo schema vengono convertiti da soli.'
       + (d.oggettoIncarico && latin(d.oggettoIncarico) !== latin(d.oggetto || '')
         ? ' <button type="button" class="btn btn-sm" id="rev-ogg-inc" style="margin-left:4px" '
           + 'title="' + esc(d.oggettoIncarico) + '">Usa la dicitura dell’incarico</button>' : '')
@@ -11133,6 +11133,24 @@ async function generaDaRevisione() {
   closeM('m-rev');
   await loadAll(true); render();
   toast('File ' + r.nome + ' scaricato: importalo in FatturaElettronica APP', 'success');
+}
+
+/* L'OGGETTO DELLA FATTURA E LA DESCRIZIONE DELLO SCAGLIONE SONO LA STESSA COSA
+   La prima riga della fattura arriva dalla descrizione dello scaglione; se la
+   si corregge in revisione, la correzione torna sullo scaglione appena si
+   esce dal campo, cosi' quello che si legge in Fatturazione e quello che va
+   in fattura non si separano mai. Vuoto non si salva: lo scaglione senza
+   descrizione non si riconoscerebbe piu' nell'elenco. */
+async function salvaOggettoSulloScaglione() {
+  const f = byId(S.fatture, REV && REV.fattId);
+  if (!f || !canW()) return;
+  const v = String(REV.oggetto || '').trim();
+  if (!v || v === String(f.descrizione || '').trim()) return;
+  const { error } = await SB.from('commessa_fatture').update({ descrizione: v }).eq('id', f.id);
+  if (error) return sbErr(error, 'descrizione dello scaglione');
+  f.descrizione = v;
+  REV.descrizione = v;
+  toast('Descrizione dello scaglione aggiornata', 'success');
 }
 
 function anteprimaXml() {
@@ -16003,11 +16021,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.type === 'change') revSpesa(e.target.dataset.revspesa, e.target.checked);
       return;
     }
-    const k = e.target.dataset.rev; if (k) revCambia(k, e.target.value); };
+    const k = e.target.dataset.rev; if (k) revCambia(k, e.target.value);
+    if (k === 'oggetto' && e.type === 'change') salvaOggettoSulloScaglione(); };
   el('rev-body').addEventListener('click', e => {
     if (e.target.id === 'rev-ogg-inc') {
       revCambia('oggetto', REV.oggettoIncarico);
       disegnaRevisione();
+      salvaOggettoSulloScaglione();
       return;
     }
     if (e.target.id !== 'rev-pa-fix') return;

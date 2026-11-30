@@ -2184,9 +2184,12 @@ d'incarico: è la dicitura che l'ente si aspetta di rileggere in fattura.
 legge e la si corregge in Fatturazione: ogni acconto ha la sua («…_1 ACCONTO»,
 «…_2 ACCONTO»). Prima vinceva sempre la dicitura dell'incarico, uguale per tutti
 gli scaglioni, e la descrizione corretta nello scaglione non arrivava all'XML.
-Nella finestra di revisione, sotto «Oggetto del servizio», il tasto **Usa la
-dicitura dell'incarico** la rimette con un clic quando serve; se lo scaglione
-non ha descrizione la si usa da sola.
+Le due cose sono **la stessa**: se in revisione si corregge «Oggetto del
+servizio», appena si esce dal campo la correzione diventa la descrizione dello
+scaglione, e nell'elenco si legge quello che va in fattura (un campo svuotato non
+cancella la descrizione). Il tasto **Usa la dicitura dell'incarico** rimette con
+un clic quella della commessa, anche sullo scaglione; se lo scaglione non ha
+descrizione la si usa da sola.
 
 > **Il copia-incolla da Word è gestito.** I campi di testo della FatturaPA
 > accettano solo Latin-1: lettere accentate sì, ma virgolette curve (`’` `“` `”`),
