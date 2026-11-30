@@ -3792,7 +3792,7 @@ function launchOpts(){
     const x=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; const u=S.profs[0].id;
       const mk=async(c,cl,own)=>{ const {data}=await SB.from('projects').insert({codice:c,name:c+'_PF',status:'attivo',client:cl,owner_id:own}).select().single(); return data.id; };
       const a=await mk('PF_A','Cliente Alfa',u), b=await mk('PF_B','Cliente Beta',null);
-      await SB.from('commessa_fatture').insert(__conIsa([{project_id:a,descrizione:'Pf alfa',imponibile:1000,stato:'da_emettere',proforma_numero:'2026/801',proforma_data:'2026-11-01'},
+      await SB.from('commessa_fatture').insert(__conIsa([{project_id:a,descrizione:'Pf alfa',imponibile:1000,stato:'da_emettere',proforma_numero:'2026/801',proforma_data:'2026-11-01',sollecito_1:'2026-11-20'},
         {project_id:b,descrizione:'Pf beta',imponibile:2000,stato:'da_emettere',proforma_numero:'2026/802',proforma_data:'2026-11-02'},
         {project_id:b,descrizione:'Senza proforma',imponibile:500,stato:'da_emettere'}]));
       await loadAll(true); S.pfResp=''; S.pfCli=''; return {a,b,u}; });
@@ -3800,6 +3800,14 @@ function launchOpts(){
     await p.click('#side .sn[data-page="proforme"]'); await p.waitForTimeout(300);
     let t2=await p.evaluate(()=>el('page').textContent);
     must(/2026\/801/.test(t2)&&/2026\/802/.test(t2)&&!/Senza proforma/.test(t2),'elenco proforma sbagliato');
+    must(/Fattura da emettere/.test(t2),'lo stato della proforma mandata non dice «Fattura da emettere»');
+    /* i riquadri in testa filtrano */
+    await p.click('#page [data-pfkpi="sollecitate"]'); await p.waitForTimeout(200);
+    t2=await p.evaluate(()=>el('page').textContent);
+    must(/2026\/801/.test(t2)&&!/2026\/802/.test(t2),'il riquadro Sollecitate non filtra');
+    await p.click('#page .kpi[data-pfkpi="sollecitate"]'); await p.waitForTimeout(200);
+    t2=await p.evaluate(()=>el('page').textContent);
+    must(/2026\/801/.test(t2)&&/2026\/802/.test(t2),'secondo clic: non tornano tutte');
     await p.selectOption('#pf-resp',x.u); await p.waitForTimeout(200);
     t2=await p.evaluate(()=>el('page').textContent);
     must(/2026\/801/.test(t2)&&!/2026\/802/.test(t2),'filtro responsabile sbagliato');

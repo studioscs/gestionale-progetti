@@ -1700,7 +1700,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.02';
+const VERSIONE = '2026.11.30.04';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1745,7 +1745,7 @@ const ERR_SOLA_LETTURA = { message: 'Il tuo account è in sola lettura: puoi con
 /* --------------------------------- STORE --------------------------------- */
 const S = {
   me: null, prof: null,
-  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
+  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', pfKpi: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
   time: [], files: [],
   page: 'oggi', projId: null, tab: 'avanzamento',
   openGrp: new Set(), chat: {}, chatTask: {}, msgRecenti: [], fatture: [], clienti: [], costi: [], enti: [], sal: [], varianti: [], loaded: false, pollTimer: null,
@@ -4708,6 +4708,12 @@ function rScadenzario() {
    traccia di cosa e quando fatturare; l'XML e' un ponte verso FatturaElettronica
    APP, che importa file in formato FatturaPA.
    =========================================================================== */
+/* Lo stato di uno scaglione. Con la proforma gia' mandata «Da emettere» si
+   leggeva come se fosse la proforma a non essere stata emessa: e' la
+   FATTURA che resta da emettere. */
+const bdgFatt = f => fattAperta(f) && f.proforma_numero
+  ? '<span class="bdg bgr" title="La proforma è stata mandata: manca la fattura">Fattura da emettere</span>'
+  : bdg(f.stato, ST_FATT);
 const ST_FATT = {
   da_emettere:['Da emettere','bgr'], pronta:['Da emettere','bgr'],   // pronta: solo dati di prima della 045
   emessa:['Emessa','bb'], incassata:['Incassata','bg'], annullata:['Annullata','bgr']
@@ -7416,7 +7422,7 @@ function contabilitaPanel(p) {
       + '<td style="text-align:right"><b>' + (Number(x.percentuale || 0)).toFixed(2) + '%</b></td>'
       + '<td style="text-align:right">' + feuro(r2(compenso * Number(x.percentuale || 0) / 100)) + '</td>'
       + '<td style="text-align:right">' + (f
-          ? '<b>' + feuro(f.imponibile) + '</b><div style="font-size:11px;color:var(--mut)">' + bdg(f.stato, ST_FATT) + '</div>'
+          ? '<b>' + feuro(f.imponibile) + '</b><div style="font-size:11px;color:var(--mut)">' + bdgFatt(f) + '</div>'
           : '<span style="color:var(--mut2)">—</span>') + '</td></tr>';
   }).join('');
 
@@ -7834,7 +7840,7 @@ function fatturePanel(pid) {
             + fdate(String(f.richiesta_at).split('T')[0]) + '</div>'
             + (f.richiesta_note ? '<div style="font-size:11px;color:var(--mut)">' + esc(f.richiesta_note) + '</div>' : '')
           : '') + '</td>'
-      + '<td>' + bdg(f.stato, ST_FATT) + rifProformaHtml(f) + chipSolleciti(f) + '</td>'
+      + '<td>' + bdgFatt(f) + rifProformaHtml(f) + chipSolleciti(f) + '</td>'
       + '<td style="text-align:right"><b>' + feuro(c.imponibile) + '</b>'
         + (f.percentuale ? '<div style="font-size:11px;color:var(--mut)">' + f.percentuale + '%</div>' : '') + '</td>'
       + '<td style="text-align:right;font-size:12px;color:var(--mut)">' + cellaTotale(c) + '</td>'
@@ -8020,19 +8026,40 @@ function rProforme() {
   const scelte = tutte.filter(f => !S.pfCli || intestatarioDi(f) === S.pfCli);
   const aperte = scelte.filter(f => fattAperta(f));
   const somma = (arr, fn) => r2(arr.reduce((a, f) => a + fn(f), 0));
+  /* I RIQUADRI IN TESTA SONO FILTRI: un clic mostra solo quelle, un altro
+     clic sullo stesso torna a tutte. Scadute = oltre i giorni di pagamento
+     dalla data della proforma. */
+  const gg = Number((STUDIO.pagamento || {}).giorni) || 30;
+  const scaduta = f => { const d = f.proforma_data || String(f.proforma_at || '').slice(0, 10);
+    return !!d && iso(addD(pd(d), gg)) < todayISO(); };
+  const gruppi = {
+    attesa: { arr: aperte, t: 'in attesa' },
+    scadute: { arr: aperte.filter(scaduta), t: 'scadute (oltre ' + gg + ' giorni)' },
+    sollecitate: { arr: aperte.filter(f => f.sollecito_1), t: 'sollecitate' },
+    fatturate: { arr: scelte.filter(f => !fattAperta(f)), t: 'già fatturate' } };
+  if (S.pfKpi && !gruppi[S.pfKpi]) S.pfKpi = '';
+  const casella = (k, html) => html.replace('<div class="kpi">', '<div class="kpi" data-pfkpi="' + k + '" style="cursor:pointer'
+    + (S.pfKpi === k ? ';outline:2px solid var(--navy);outline-offset:-2px' : '') + '" title="Clic: mostra solo queste (di nuovo: tutte)">');
+  const sc = gruppi.scadute.arr;
   const kp = '<div class="kgrid">'
-    + kpi('Proforma in attesa', aperte.length, feuro(somma(aperte, impFattura)) + ' imponibile', aperte.length ? 100 : 0, 'var(--blue)')
-    + kpi('Da incassare', feuro(somma(aperte, f => daIncassareDi(f, true))), 'quello che i committenti devono versare', aperte.length ? 100 : 0, 'var(--ora)')
-    + kpi('Sollecitate', aperte.filter(f => f.sollecito_1).length, 'con almeno un sollecito', 60, 'var(--red)')
-    + kpi('Già fatturate', scelte.length - aperte.length, 'proforma diventate fattura', 60, 'var(--grn)')
-    + '</div>';
+    + casella('attesa', kpi('Proforma in attesa', aperte.length, feuro(somma(aperte, impFattura)) + ' imponibile · '
+        + feuro(somma(aperte, f => daIncassareDi(f, true))) + ' da incassare', aperte.length ? 100 : 0, 'var(--blue)'))
+    + casella('scadute', kpi('Scadute', sc.length, feuro(somma(sc, f => daIncassareDi(f, true))) + ' da incassare · oltre ' + gg + ' giorni',
+        sc.length ? 100 : 0, sc.length ? 'var(--ora)' : 'var(--grn)'))
+    + casella('sollecitate', kpi('Sollecitate', gruppi.sollecitate.arr.length, 'con almeno un sollecito', 60, 'var(--red)'))
+    + casella('fatturate', kpi('Già fatturate', gruppi.fatturate.arr.length, 'proforma diventate fattura', 60, 'var(--grn)'))
+    + '</div>'
+    + (S.pfKpi ? '<div class="ibox mb16 spread" style="font-size:12.5px"><span>Solo le proforma <b>' + gruppi[S.pfKpi].t + '</b>.</span>'
+        + '<button class="btn btn-xs" data-pfkpi="' + S.pfKpi + '">Mostra tutte</button></div>' : '');
+  const mostrate = S.pfKpi ? gruppi[S.pfKpi].arr : scelte;
   /* l'elenco e' quello di Fatturazione, sulle sole proforma scelte */
-  const prima = { fatture: S.fatture, fzResp: S.fzResp }, ids = new Set(scelte.map(f => f.id));
+  const prima = { fatture: S.fatture, fzResp: S.fzResp, pfTutte: S.pfTutte }, ids = new Set(mostrate.map(f => f.id));
   let elenco = '';
   try {
     S.fatture = S.fatture.filter(f => ids.has(f.id)); S.fzResp = v === '_gruppi' ? '_gruppi' : '';
+    if (S.pfKpi === 'fatturate') S.pfTutte = true;
     elenco = riquadroProforme();
-  } finally { S.fatture = prima.fatture; S.fzResp = prima.fzResp; }
+  } finally { S.fatture = prima.fatture; S.fzResp = prima.fzResp; S.pfTutte = prima.pfTutte; }
   el('page').innerHTML = kp + (elenco || '<div class="card"><div class="empty"><i>📄</i><p>Nessuna proforma'
     + (v || S.pfCli ? ' con questi filtri' : '') + '.</p></div></div>');
 }
@@ -8435,8 +8462,8 @@ function riquadroProforme() {
             + '<td style="font-size:12px">' + esc(intestatarioDi(f))
               + (f.intestatario && f.intestatario.cliente ? ' <span title="Intestatario diverso dal committente">&#128100;</span>' : '') + '</td>'
             + '<td style="font-size:12px">' + esc(descScaglione(f)) + '</td>'
-            + '<td style="text-align:right">' + cellaTotale(c) + '</td>'
-            + '<td>' + bdg(f.stato, ST_FATT) + (f.numero_fattura && !fattAperta(f)
+            + '<td style="text-align:right;white-space:nowrap">' + cellaTotale(c) + '</td>'
+            + '<td style="white-space:nowrap">' + bdgFatt(f) + (f.numero_fattura && !fattAperta(f)
                 ? '<div style="font-size:11px;color:var(--mut);margin-top:3px">fattura ' + esc(f.numero_fattura) + '</div>' : '')
               + chipSolleciti(f) + '</td>'
             /* da qui si sollecita, si riprende la proforma e - pagata - si fa la fattura */
@@ -8713,7 +8740,7 @@ function elencoAnnoFiscale(titolo, arr, o) {
             + voci.map(f => '<tr data-fatt="' + f.id + '" style="cursor:pointer">'
               + '<td style="padding-left:22px">' + esc(descScaglione(f)) + '</td>'
               + '<td style="font-size:12px">' + (annoCompScaglione(f) || '—') + '</td>'
-              + '<td style="font-size:12px">' + bdg(f.stato, ST_FATT) + ' <span style="' + (senzaDataPrevista(f)
+              + '<td style="font-size:12px">' + bdgFatt(f) + ' <span style="' + (senzaDataPrevista(f)
                   ? 'color:var(--red);font-weight:600' : f.proforma_numero && fattAperta(f) ? 'color:var(--grn);font-weight:700'
                   : 'color:var(--mut)') + '">' + (f.proforma_numero && fattAperta(f) ? '&#10003; ' : '') + esc(quandoScaglione(f)) + '</span></td>'
               + '<td style="text-align:right"><b>' + feuro(impFattura(f)) + '</b></td>'
@@ -9120,7 +9147,7 @@ function rFatturareTutto() {
     return '<tr data-fatt="' + f.id + '" style="cursor:pointer">'
       + '<td style="padding-left:22px">' + esc(descScaglione(f))
         + (fa ? '<div style="font-size:11px;color:var(--mut)">' + esc(fa.nome) + ' — ' + (ST_FASE[fa.stato] || [''])[0] + '</div>' : '') + '</td>'
-      + '<td>' + bdg(f.stato, ST_FATT)
+      + '<td>' + bdgFatt(f)
         + (fattRichiesta(f) ? '<div style="font-size:11px;color:var(--ora);font-weight:600;margin-top:3px">'
             + '📣 ' + esc(un(f.richiesta_da)) + ' · ' + fdate(String(f.richiesta_at).split('T')[0]) + '</div>'
             + (f.richiesta_note ? '<div style="font-size:11px;color:var(--mut);white-space:normal;max-width:280px">'
@@ -9291,7 +9318,7 @@ function risultatiCercaFatt() {
               + (f.intestatario && f.intestatario.cliente ? ' <span title="Intestatario diverso dal committente">&#128100;</span>' : '') + '</div></td>'
           + '<td style="font-size:12px">' + esc(descScaglione(f)) + '</td>'
           + '<td style="text-align:right">' + cellaTotale(c) + '</td>'
-          + '<td>' + bdg(f.stato, ST_FATT) + '</td>'
+          + '<td>' + bdgFatt(f) + '</td>'
           + '<td class="ac" style="white-space:nowrap">' + (canW() ? '<button class="btn btn-xs" data-fproforma="' + f.id + '" title="Proforma PDF">&#128196;</button> '
             + '<button class="btn btn-xs" data-fxml="' + f.id + '" title="Genera XML FatturaPA">&#128229;</button>' : '') + '</td></tr>'; }).join('')
     + '</tbody></table></div>'
@@ -15871,6 +15898,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try { localStorage.setItem('scs.vistaFasi', S.vistaFasi); } catch (x) {} return render(); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }
+    if ((n = f('data-pfkpi'))) { e.stopPropagation(); S.pfKpi = S.pfKpi === n.dataset.pfkpi ? '' : n.dataset.pfkpi; return render(); }
     if ((n = f('data-informa'))) { e.stopPropagation(); return apriInformativa(n.dataset.informa); }
     if ((n = f('data-selnessuna'))) { e.stopPropagation(); S.selFasi = []; return render(); }
     if ((n = f('data-fase')))  { e.stopPropagation(); return openFase(n.dataset.fase); }

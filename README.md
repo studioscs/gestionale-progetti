@@ -1409,6 +1409,16 @@ responsabile*, o *Solo senza responsabile*) e **cliente** (l'intestatario della
 proforma). Righe e pulsanti sono quelli di Fatturazione: solleciti, riapri la
 proforma, fattura XML; un clic sulla riga apre lo scaglione.
 
+I **riquadri in testa sono filtri**: un clic su *Proforma in attesa*,
+*Scadute* (oltre i giorni di pagamento dalla data della proforma, quelli dei
+Dati dello studio), *Sollecitate* o *Già fatturate* mostra solo quelle; un
+secondo clic, o *Mostra tutte*, torna all'elenco completo. Si combinano con
+responsabile e cliente.
+
+Lo stato di uno scaglione con la proforma già mandata si legge **«Fattura da
+emettere»** (in Proforma, in Fatturazione, nella ricerca e nella commessa):
+«Da emettere» da solo sembrava riferito alla proforma.
+
 ### L'elenco delle proforma emesse
 
 In testa a **Fatturazione**, subito sotto i numeri di sintesi, il riquadro
