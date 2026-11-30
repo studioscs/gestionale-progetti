@@ -1420,6 +1420,21 @@ emettere»** (in Proforma, in Fatturazione, nella ricerca, nella commessa, nella
 commessa stampata e nel report ISA):
 «Da emettere» da solo sembrava riferito alla proforma.
 
+### La pagina Fatture emesse
+
+Nel menu, dopo **Proforma**, c'è **🧾 Fatture emesse**: le fatture di un **anno
+solare** (per data della fattura, tendina *Anno*), in due elenchi — **Privati,
+serie FE** e **Pubblica amministrazione, serie PA** — ciascuno in **ordine di
+numero**, con data, intestatario, commessa e scaglione, imponibile, totale e
+stato (incassata con la data, oppure emessa con solleciti e pulsante
+*Incassata*). In testa: quante fatture e l'imponibile dell'anno, quante privati
+e quante PA, quante da incassare e quante incassate; queste due caselle sono
+filtri. Si filtra anche per responsabile e cliente. La serie si legge dal
+numero (…/FE, …/PA); un numero senza serie va fra i privati, o fra la PA se la
+commessa è di un ente pubblico. La pagina Fatturazione resta com'è.
+
+Anche in **Proforma** c'è la tendina dell'**anno** (della proforma).
+
 ### L'elenco delle proforma emesse
 
 In testa a **Fatturazione**, subito sotto i numeri di sintesi, il riquadro

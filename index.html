@@ -547,6 +547,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <button class="sn" data-page="scadenzario"><span class="snic">&#9200;</span>Scadenzario<span class="snb" id="b-scad">0</span></button>
       <button class="sn" data-page="fatturare"><span class="snic">&#128181;</span>Fatturazione<span class="snb" id="b-fatt">0</span></button>
       <button class="sn" data-page="proforme"><span class="snic">&#128196;</span>Proforma</button>
+      <button class="sn" data-page="fattureemesse"><span class="snic">&#129534;</span>Fatture emesse</button>
       <button class="sn" data-page="preventivi" id="sn-prev"><span class="snic">&#128221;</span>Preventivi</button>
     </div>
     <div class="ssec">
@@ -1708,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.11.30.08';
+const VERSIONE = '2026.12.01.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1753,7 +1754,7 @@ const ERR_SOLA_LETTURA = { message: 'Il tuo account è in sola lettura: puoi con
 /* --------------------------------- STORE --------------------------------- */
 const S = {
   me: null, prof: null,
-  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', pfKpi: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
+  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', pfKpi: '', pfAnno: '', feAnno: 0, feResp: '', feCli: '', feKpi: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
   time: [], files: [],
   page: 'oggi', projId: null, tab: 'avanzamento',
   openGrp: new Set(), chat: {}, chatTask: {}, msgRecenti: [], fatture: [], clienti: [], costi: [], enti: [], sal: [], varianti: [], loaded: false, pollTimer: null,
@@ -4122,7 +4123,7 @@ async function doLogout() {
 const TITLES = { oggi:'Oggi', scadenzario:'Scadenzario', fatturare:'Fatturazione', clienti:'Anagrafica clienti', projects:'Progetti', pratiche:'Pratiche & Enti',
                  tasks:'Attività', kanban:'Kanban', timeline:'Timeline', time:'Ore e costi esterni',
                  files:'File Commesse', users:'Gestione Utenti', project:'Commessa',
-                 costi:'Costi generali dello studio', preventivi:'Preventivi', studio:'Dati dello studio', proforme:'Proforma',
+                 costi:'Costi generali dello studio', preventivi:'Preventivi', studio:'Dati dello studio', proforme:'Proforma', fattureemesse:'Fatture emesse',
                  chat:'Chat', redditivita:'Redditività' };
 
 /* IL CASSETTO DEL MENU (solo su telefono)
@@ -4168,7 +4169,7 @@ function render() {
     oggi:rOggi, scadenzario:rScadenzario, fatturare:rFatturare,
     clienti:rClienti, projects:rProjects, project:rProject,
     pratiche:rPratiche, tasks:rTasks, kanban:rKanban, timeline:rTimeline,
-    time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme
+    time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme, fattureemesse:rFattureEmesse
   };
   (P[S.page] || rOggi)();
   updBadges();
@@ -8008,6 +8009,92 @@ function preparaInstalla() {
 }
 
 /* ===========================================================================
+   PAGINA: FATTURE EMESSE
+   L'elenco delle fatture emesse (e incassate) di un anno solare, per data
+   della fattura, in due blocchi: privati (serie FE) e pubblica
+   amministrazione (serie PA), ciascuno in ordine di numero. In testa i
+   totali, che si cliccano come filtri (da incassare, incassate). Si filtra
+   per responsabile e per cliente. La pagina Fatturazione resta com'e', con
+   tutto il resto.
+   =========================================================================== */
+const serieDellaFattura = f => /\/\s*PA\b/i.test(f.numero_fattura || '') ? 'PA' : /\/\s*FE\b/i.test(f.numero_fattura || '') ? 'FE'
+  : ((byId(S.projects, f.project_id) || {}).ente_pubblico ? 'PA' : 'FE');
+function rFattureEmesse() {
+  el('crumb').textContent = 'Le fatture dell’anno solare, per numero: privati e pubblica amministrazione.';
+  const y0 = today().getFullYear();
+  const tutte = S.fatture.filter(f => ISA_FATTURATE.indexOf(f.stato) >= 0);
+  const anni = Array.from(new Set(tutte.map(f => annoDi4(f.data_fattura)).filter(Boolean).concat([y0]))).sort((a, b) => b - a);
+  const y = Number(S.feAnno) || y0;
+  const v = S.feResp || '';
+  const tiene = f => { if (!v || v === '_gruppi') return true; const r = respCommessa(f.project_id); return v === '_nessuno' ? !r : r === v; };
+  const dellAnno = tutte.filter(f => annoDi4(f.data_fattura) === y).filter(tiene);
+  const clienti = Array.from(new Set(dellAnno.map(intestatarioDi))).sort((a, b) => a.localeCompare(b, 'it'));
+  if (S.feCli && clienti.indexOf(S.feCli) < 0) S.feCli = '';
+  const resp = Array.from(new Set(tutte.map(f => respCommessa(f.project_id)).filter(Boolean).concat(v && v[0] !== '_' ? [v] : [])))
+    .sort((a, b) => nomeResp(a).localeCompare(nomeResp(b), 'it'));
+  const o = (val, l, cur) => '<option value="' + esc(val) + '"' + (cur === val ? ' selected' : '') + '>' + esc(l) + '</option>';
+  el('top-act').innerHTML = '<select class="sel" id="fe-anno" title="Anno della fattura">'
+      + anni.map(a => o(String(a), 'Anno ' + a, String(y))).join('') + '</select>'
+    + '<select class="sel" id="fe-resp" title="Responsabile della commessa">' + o('', '👤 Tutti i responsabili', v)
+      + resp.map(id => o(id, 'Solo ' + nomeResp(id), v)).join('') + o('_nessuno', 'Solo senza responsabile', v) + '</select>'
+    + '<select class="sel" id="fe-cli" title="Cliente (intestatario della fattura)">' + o('', '🏢 Tutti i clienti', S.feCli || '')
+      + clienti.map(c => o(c, c, S.feCli || '')).join('') + '</select>';
+  el('fe-anno').onchange = e => { S.feAnno = Number(e.target.value); S.feCli = ''; render(); };
+  el('fe-resp').onchange = e => { S.feResp = e.target.value; render(); };
+  el('fe-cli').onchange = e => { S.feCli = e.target.value; render(); };
+  const scelte = dellAnno.filter(f => !S.feCli || intestatarioDi(f) === S.feCli);
+  const aperte = scelte.filter(f => f.stato === 'emessa'), incassate = scelte.filter(f => f.stato === 'incassata');
+  const somma = (arr, fn) => r2(arr.reduce((a, f) => a + fn(f), 0));
+  const gruppi = { aperte: { arr: aperte, t: 'da incassare' }, incassate: { arr: incassate, t: 'incassate' } };
+  if (S.feKpi && !gruppi[S.feKpi]) S.feKpi = '';
+  const casella = (k, html) => html.replace('<div class="kpi">', '<div class="kpi" data-fekpi="' + k + '" style="cursor:pointer'
+    + (S.feKpi === k ? ';outline:2px solid var(--navy);outline-offset:-2px' : '') + '" title="Clic: mostra solo queste (di nuovo: tutte)">');
+  const perSerie = k => scelte.filter(f => serieDellaFattura(f) === k);
+  const kp = '<div class="kgrid">'
+    + kpi('Fatture ' + y, scelte.length, feuro(somma(scelte, impFattura)) + ' imponibile · ' + TAG_DATAFATT, 100, 'var(--navy)')
+    + kpi('Privati (FE) · PA', perSerie('FE').length + ' · ' + perSerie('PA').length,
+        feuro(somma(perSerie('FE'), impFattura)) + ' · ' + feuro(somma(perSerie('PA'), impFattura)) + ' imponibile', 100, 'var(--blue)')
+    + casella('aperte', kpi('Da incassare', aperte.length, feuro(somma(aperte, f => daIncassareDi(f, false))) + ' da incassare',
+        aperte.length ? 100 : 0, aperte.length ? 'var(--ora)' : 'var(--grn)'))
+    + casella('incassate', kpi('Incassate', incassate.length, feuro(somma(incassate, impFattura)) + ' imponibile', 100, 'var(--grn)'))
+    + '</div>'
+    + (S.feKpi ? '<div class="ibox mb16 spread" style="font-size:12.5px"><span>Solo le fatture <b>' + gruppi[S.feKpi].t + '</b>.</span>'
+        + '<button class="btn btn-xs" data-fekpi="' + S.feKpi + '">Mostra tutte</button></div>' : '');
+  const mostrate = S.feKpi ? gruppi[S.feKpi].arr : scelte;
+  const numero = f => (contatoreDi(f.numero_fattura, y) || { n: 1e9 }).n;
+  const ordina = arr => arr.slice().sort((a, b) => numero(a) - numero(b)
+    || String(a.data_fattura || '').localeCompare(String(b.data_fattura || '')));
+  const riga = f => { const c = contiScaglione(f), p = byId(S.projects, f.project_id) || {};
+    return '<tr data-fatt="' + f.id + '" style="cursor:pointer">'
+      + '<td style="white-space:nowrap"><b>' + esc(f.numero_fattura || '—') + '</b></td>'
+      + '<td style="font-size:12px;white-space:nowrap">' + fdate(f.data_fattura) + '</td>'
+      + '<td style="font-size:12px">' + esc(intestatarioDi(f)) + '</td>'
+      + '<td style="font-size:12px">' + esc(p.codice || '') + (p.codice ? ' · ' : '') + esc(descScaglione(f)) + '</td>'
+      + '<td style="text-align:right;white-space:nowrap"><b>' + feuro(c.imponibile) + '</b></td>'
+      + '<td style="text-align:right;white-space:nowrap;font-size:12px;color:var(--mut)">' + cellaTotale(c) + '</td>'
+      + '<td style="white-space:nowrap">' + bdgFatt(f)
+        + (f.stato === 'incassata' && f.data_incasso ? '<div style="font-size:11px;color:var(--mut)">il ' + fdate(f.data_incasso) + '</div>' : '')
+        + chipSolleciti(f) + '</td>'
+      + '<td class="ac" style="white-space:nowrap">' + (f.stato === 'emessa' ? bottoneSolleciti(f)
+        + (canW() ? '<button class="btn btn-xs btn-p" data-incassa="' + f.id + '" title="Segna incassata">&#10003; Incassata</button>' : '') : '')
+      + '</td></tr>'; };
+  const blocco = (k, titolo) => { const arr = ordina(mostrate.filter(f => serieDellaFattura(f) === k));
+    return '<div class="card mb16"><div class="card-h"><span class="card-t">' + titolo + ' <span class="chip">' + arr.length + '</span></span>'
+      + '<span style="font-size:12.5px">imponibile <b>' + feuro(somma(arr, impFattura)) + '</b> · totale '
+      + feuro(somma(arr, f => contiScaglione(f).totale)) + '</span></div>'
+      + (arr.length ? '<div class="tw"><table class="tsm"><thead><tr><th>N. fattura</th><th>Data</th><th>Intestatario</th><th>Commessa / scaglione</th>'
+        + '<th style="text-align:right">Imponibile</th><th style="text-align:right">Totale</th><th>Stato</th><th></th></tr></thead><tbody>'
+        + arr.map(riga).join('') + '</tbody><tfoot><tr style="border-top:2px solid var(--bord)"><td colspan="4"><b>Totale</b> — '
+        + arr.length + (arr.length === 1 ? ' fattura' : ' fatture') + '</td><td style="text-align:right"><b>' + feuro(somma(arr, impFattura))
+        + '</b></td><td style="text-align:right">' + feuro(somma(arr, f => contiScaglione(f).totale)) + '</td><td colspan="2"></td></tr></tfoot></table></div>'
+        : '<div class="hint" style="margin:0">Nessuna fattura.</div>') + '</div>'; };
+  const senzaData = tutte.filter(f => !f.data_fattura).length;
+  el('page').innerHTML = kp + blocco('FE', '&#128100; Privati — serie FE') + blocco('PA', '&#127963;&#65039; Pubblica amministrazione — serie PA')
+    + (senzaData ? '<div class="wbox">' + senzaData + (senzaData === 1 ? ' fattura emessa non ha' : ' fatture emesse non hanno')
+      + ' la data: non compaiono in nessun anno. Le trovi in Fatturazione → «Numeri e date delle fatture da verificare».</div>' : '');
+}
+
+/* ===========================================================================
    PAGINA: PROFORMA
    Le sole proforma, in una voce del menu accanto a Fatturazione e Preventivi:
    quelle mandate e non ancora diventate fattura (con un clic anche quelle gia'
@@ -8021,7 +8108,9 @@ function rProforme() {
   const v = S.pfResp || '';
   const tiene = f => { if (!v || v === '_gruppi') return true; const r = respCommessa(f.project_id);
     return v === '_nessuno' ? !r : r === v; };
-  const tutte = proformeEmesse(true).filter(tiene);
+  const annoPf = f => annoDi4(f.proforma_data || String(f.proforma_at || '').slice(0, 10));
+  const anniPf = Array.from(new Set(proformeEmesse(true).map(annoPf).filter(Boolean))).sort((a, b) => b - a);
+  const tutte = proformeEmesse(true).filter(tiene).filter(f => !S.pfAnno || annoPf(f) === Number(S.pfAnno));
   const clienti = Array.from(new Set(tutte.map(intestatarioDi))).sort((a, b) => a.localeCompare(b, 'it'));
   if (S.pfCli && clienti.indexOf(S.pfCli) < 0) S.pfCli = '';
   const resp = Array.from(new Set(proformeEmesse(true).map(f => respCommessa(f.project_id)).filter(Boolean).concat(v && v[0] !== '_' ? [v] : [])))
@@ -8031,7 +8120,10 @@ function rProforme() {
       + o('', '👤 Tutti i responsabili', v) + o('_gruppi', '👤 Raggruppa per responsabile', v)
       + resp.map(id => o(id, 'Solo ' + nomeResp(id), v)).join('') + o('_nessuno', 'Solo senza responsabile', v) + '</select>'
     + '<select class="sel" id="pf-cli" title="Cliente (intestatario della proforma)">' + o('', '🏢 Tutti i clienti', S.pfCli || '')
-      + clienti.map(c => o(c, c, S.pfCli || '')).join('') + '</select>';
+      + clienti.map(c => o(c, c, S.pfCli || '')).join('') + '</select>'
+    + '<select class="sel" id="pf-anno" title="Anno della proforma">' + o('', '📅 Tutti gli anni', String(S.pfAnno || ''))
+      + anniPf.map(a => o(String(a), String(a), String(S.pfAnno || ''))).join('') + '</select>';
+  el('pf-anno').onchange = e => { S.pfAnno = e.target.value; render(); };
   el('pf-resp').onchange = e => { S.pfResp = e.target.value; render(); };
   el('pf-cli').onchange = e => { S.pfCli = e.target.value; render(); };
   const scelte = tutte.filter(f => !S.pfCli || intestatarioDi(f) === S.pfCli);
@@ -15967,6 +16059,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try { localStorage.setItem('scs.vistaFasi', S.vistaFasi); } catch (x) {} return render(); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }
+    if ((n = f('data-fekpi'))) { e.stopPropagation(); S.feKpi = S.feKpi === n.dataset.fekpi ? '' : n.dataset.fekpi; return render(); }
     if ((n = f('data-pfkpi'))) { e.stopPropagation(); S.pfKpi = S.pfKpi === n.dataset.pfkpi ? '' : n.dataset.pfkpi; return render(); }
     if ((n = f('data-informa'))) { e.stopPropagation(); return apriInformativa(n.dataset.informa); }
     if ((n = f('data-selnessuna'))) { e.stopPropagation(); S.selFasi = []; return render(); }

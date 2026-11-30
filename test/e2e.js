@@ -3857,6 +3857,34 @@ function launchOpts(){
     must(/1\.111,00/.test(r.box)&&/2\.222,00/.test(r.box)&&/3\.333,00/.test(r.box),'mancano i gruppi: '+r.box.slice(-400));
     must(Math.abs((r.tot-r.comp)-r.somma)<0.01,'i conti non tornano: '+JSON.stringify({tot:r.tot,comp:r.comp,somma:r.somma}));
   });
+  await t('pagina Fatture emesse: per anno, privati e PA, in ordine di numero',async()=>{
+    const x=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; const y=today().getFullYear();
+      const {data:a}=await SB.from('projects').insert({codice:'FE_A',name:'FE_A_PRIVATO',status:'attivo',client:'Privato Uno'}).select().single();
+      const {data:b}=await SB.from('projects').insert({codice:'FE_B',name:'FE_B_ENTE',status:'attivo',client:'Comune Uno',ente_pubblico:true}).select().single();
+      await SB.from('commessa_fatture').insert(__conIsa([
+        {project_id:a.id,descrizione:'Fe dieci',imponibile:100,stato:'emessa',numero_fattura:'910/FE',data_fattura:y+'-02-01'},
+        {project_id:a.id,descrizione:'Fe nove',imponibile:100,stato:'incassata',numero_fattura:'909/FE',data_fattura:y+'-03-01',data_incasso:y+'-03-10'},
+        {project_id:b.id,descrizione:'Pa uno',imponibile:200,stato:'emessa',numero_fattura:'901/PA',data_fattura:y+'-04-01'},
+        {project_id:a.id,descrizione:'Fe anno prima',imponibile:50,stato:'incassata',numero_fattura:'908/FE',data_fattura:(y-1)+'-04-01'}]));
+      await loadAll(true); S.feAnno=0; S.feKpi=''; return {a:a.id,b:b.id,y}; });
+    must(await p.locator('#side .sn[data-page="fattureemesse"]').count()===1,'manca la voce Fatture emesse');
+    await p.click('#side .sn[data-page="fattureemesse"]'); await p.waitForTimeout(300);
+    const g=await p.evaluate(()=>{ const c=[...document.querySelectorAll('#page .card')];
+      const fe=c.find(x=>/serie FE/.test(x.textContent)), pa=c.find(x=>/serie PA/.test(x.textContent));
+      return {fe:fe?fe.textContent:'', pa:pa?pa.textContent:''}; });
+    must(g.fe.indexOf('909/FE')>=0&&g.fe.indexOf('910/FE')>g.fe.indexOf('909/FE'),'privati non in ordine di numero');
+    must(g.fe.indexOf('908/FE')<0,'compare una fattura dell anno prima');
+    must(g.pa.indexOf('901/PA')>=0&&g.fe.indexOf('901/PA')<0,'la fattura PA non sta nel blocco PA');
+    await p.click('#page .kpi[data-fekpi="aperte"]'); await p.waitForTimeout(200);
+    let t2=await p.evaluate(()=>el('page').textContent);
+    must(/910\/FE/.test(t2)&&!/909\/FE/.test(t2),'il filtro Da incassare non funziona');
+    await p.click('#page .kpi[data-fekpi="aperte"]'); await p.waitForTimeout(200);
+    await p.selectOption('#fe-anno',String(x.y-1)); await p.waitForTimeout(200);
+    t2=await p.evaluate(()=>el('page').textContent);
+    must(/908\/FE/.test(t2)&&!/910\/FE/.test(t2),'cambiando anno non cambia l elenco');
+    await p.evaluate(async x=>{ S.feAnno=0; for(const id of [x.a,x.b]){ await SB.from('commessa_fatture').delete().eq('project_id',id);
+      await SB.from('projects').delete().eq('id',id);} await loadAll(true); },x);
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });
