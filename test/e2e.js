@@ -3948,6 +3948,28 @@ function launchOpts(){
     await p.evaluate(async fid=>{ closeAll(); const f=byId(S.fatture,fid); await SB.from('commessa_fatture').delete().eq('id',fid);
       await SB.from('projects').delete().eq('id',f.project_id); await loadAll(true); },fid);
   });
+  await t('competenza dopo l anno della fattura: segnalata e non si salva',async()=>{
+    const y=await p.evaluate(()=>today().getFullYear());
+    const fid=await p.evaluate(async y=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      const {data}=await SB.from('projects').insert({codice:'CP_1',name:'CP_1_COMPETENZA',status:'attivo',client:'Competenza'}).select().single();
+      const r=await SB.from('commessa_fatture').insert({project_id:data.id,descrizione:'Fattura vecchia',imponibile:500,stato:'incassata',
+        numero_fattura:'CP-1/FE',data_fattura:(y-2)+'-05-01',data_incasso:(y-2)+'-05-02',anno_competenza:y,isa_tipo:'C05'}).select().single();
+      await loadAll(true); return r.data.id; },y);
+    must(await p.evaluate(fid=>problemiNumeri().some(x=>x.f.id===fid&&x.p.some(t=>/successiva all’anno della fattura/.test(t))),fid),
+      'la competenza dopo l anno della fattura non è segnalata');
+    /* il riquadro del totale dice quando è stato fatturato */
+    await p.evaluate(()=>{ S.afFiltro=null; go('fatturare'); }); await p.waitForTimeout(200);
+    must(new RegExp('fatturato nel '+(y-2)).test(await p.evaluate(()=>document.querySelector('[data-annofilt="tutto"]').textContent)),
+      'il totale di competenza non dice in che anno è stato fatturato');
+    await p.evaluate(fid=>openFatt(fid),fid); await p.waitForSelector('#m-fatt.show',{timeout:3000});
+    await p.click('#fa-save2'); await p.waitForTimeout(400);
+    must(await p.isVisible('#m-fatt'),'si è salvata una competenza successiva alla fattura');
+    must(/non può essere/.test(await p.evaluate(()=>[...document.querySelectorAll('#tc .toast')].map(x=>x.textContent).join(' '))),'manca il messaggio');
+    await p.evaluate(()=>{ el('fa-anno').innerHTML=isaOpzAnni(today().getFullYear()-2); }); await p.click('#fa-save2'); await p.waitForTimeout(700);
+    must(await p.evaluate(fid=>byId(S.fatture,fid).anno_competenza===today().getFullYear()-2,fid),'con l anno giusto non si salva');
+    await p.evaluate(async fid=>{ const f=byId(S.fatture,fid); await SB.from('commessa_fatture').delete().eq('id',fid);
+      await SB.from('projects').delete().eq('id',f.project_id); await loadAll(true); },fid);
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });

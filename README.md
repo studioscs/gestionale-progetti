@@ -1602,6 +1602,15 @@ voce: più gli scaglioni di altre competenze fatturati (o da fatturare)
 quest'anno, meno quelli di questa competenza fatturati in anni passati o che si
 fattureranno dopo. La somma delle voci è esattamente la differenza.
 
+Il riquadro **Totale di competenza** dice anche **quando** quel lavoro è stato
+o sarà fatturato: «fatturato nel 2025», «fatturato nel 2026», «da fatturare nel
+2026», «da fatturare dal 2027», «senza data prevista», ciascuno con il suo
+importo.
+
+**Una fattura emessa non può essere di competenza di un anno dopo** la sua data:
+lo scaglione (anche le singole voci) non si salva, e se capita nei dati
+l'elenco «Numeri e date delle fatture da verificare» lo segnala.
+
 Per non confondere i due conti, ogni tabella porta la sua etichetta colorata:
 **PER COMPETENZA** (viola: Anno fiscale, ISA, competenza nella lista debitori) e
 **PER DATA DELLA FATTURA** (verde acqua: Fatturato per anno). Il riquadro della

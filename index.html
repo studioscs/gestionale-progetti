@@ -8849,7 +8849,18 @@ function riquadroAnnoFiscale() {
       + '<button class="btn btn-xs" data-act="annofisc+" title="Anno dopo">&#9654;</button></span></div>'
     + '<div class="kgrid" style="margin-bottom:0">'
     + casella('tutto', kpi('Totale di competenza ' + y, feuro(totY),
-          'già fatturato ' + feuro(giaFatt) + ' + da fatturare ' + feuro(r2(somma(daFatt) + somma(dopo) + somma(senza))) + ' · ' + nn(tutto),
+          /* quando e' stato o sara' fatturato: per anno della fattura */
+          (() => { const perAnno = {}; incassate.concat(emesse).forEach(f => { const a = annoDi4(f.data_fattura) || 0;
+              perAnno[a] = r2((perAnno[a] || 0) + impFattura(f)); });
+            const anniF = Object.keys(perAnno).map(Number).sort((a, b) => a - b);
+            const riga = (l, v) => '<div style="display:flex;justify-content:space-between;gap:8px"><span>' + l + '</span><b>' + feuro(v) + '</b></div>';
+            return 'già fatturato ' + feuro(giaFatt) + ' + da fatturare ' + feuro(r2(somma(daFatt) + somma(dopo) + somma(senza)))
+              + '<div style="margin-top:4px;line-height:1.5;border-top:1px solid var(--bord);padding-top:4px">'
+              + anniF.map(a => riga('fatturato ' + (a ? 'nel ' + a : 'senza data'), perAnno[a])).join('')
+              + (daFatt.length ? riga('da fatturare nel ' + y, somma(daFatt)) : '')
+              + (dopo.length ? riga('da fatturare dal ' + (y + 1), somma(dopo)) : '')
+              + (senza.length ? riga('senza data prevista', somma(senza)) : '')
+              + '<div style="color:var(--mut)">' + nn(tutto) + '</div></div>'; })(),
           tutto.length ? 100 : 0, 'var(--navy)'))
     + casella('entro', kpi('Di competenza ' + y + ' · da fatturare nel ' + y, feuro(somma(daFatt)),
           nn(daFatt) + ' · da fatturare e incassare', pc(somma(daFatt)), 'var(--ora)'))
@@ -9185,6 +9196,9 @@ function problemiNumeri() {
     if (FATT_ISSUED.indexOf(f.stato) >= 0 && !f.numero_fattura) p.push('fattura senza numero');
     if (f.data_incasso && f.data_fattura && f.data_incasso < f.data_fattura) p.push('incassata (' + fdate(f.data_incasso) + ') prima della data della fattura (' + fdate(f.data_fattura) + ')');
     if (f.data_fattura && f.data_fattura > todayISO()) p.push('data della fattura nel futuro (' + fdate(f.data_fattura) + ')');
+    /* una fattura gia' emessa non puo' essere di competenza di un anno dopo */
+    if (FATT_ISSUED.indexOf(f.stato) >= 0 && f.data_fattura && Number(f.anno_competenza) > annoDi4(f.data_fattura))
+      p.push('competenza ' + f.anno_competenza + ' successiva all’anno della fattura (' + annoDi4(f.data_fattura) + ')');
     if (p.length) out.push({ f, p });
   });
   return out;
@@ -10441,6 +10455,17 @@ async function saveFatt() {
   if (manca.length) {
     el(manca[0] === 'la tipologia ISA' ? 'fa-isa' : 'fa-anno').focus();
     return toast('Scegli in alto ' + manca.join(' e ') + ': senza non si salva.', 'error');
+  }
+  /* Una fattura emessa in un anno non puo' essere di competenza di un anno
+     dopo: il lavoro fatturato e' gia' stato fatto (o anticipato) */
+  {
+    const st = el('fa-stato2').value, aF = annoDi4(el('fa-data').value), aC = Number(el('fa-anno').value);
+    const aVoci = FATT_RIGHE.filter(r => !r.art15).map(r => Number(r.anno_competenza) || 0);
+    if (FATT_ISSUED.indexOf(st) >= 0 && aF && (aC > aF || aVoci.some(a => a > aF))) {
+      el('fa-anno').focus();
+      return toast('La fattura è del ' + aF + ': l’anno di competenza (anche delle voci) non può essere il ' + Math.max(aC, ...aVoci)
+        + '. Metti il ' + aF + ' o un anno prima.', 'error');
+    }
   }
   const id = el('fa-id2').value;
   /* Un numero di fattura vale solo per una fattura emessa, e per una sola */
