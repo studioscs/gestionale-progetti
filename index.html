@@ -727,6 +727,15 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mf"><button class="btn" data-close="m-install">Chiudi</button></div>
   </div>
 </div>
+<!-- Copiare la descrizione dello scaglione dall'incarico e dal preventivo -->
+<div class="ov" id="m-copiadesc" style="z-index:1200">
+  <div class="modal">
+    <div class="mh"><h3>Copia dall&rsquo;incarico</h3><button class="mx" data-close="m-copiadesc">&#10005;</button></div>
+    <div class="mb" id="mcd-body"></div>
+    <div class="mf"><button class="btn" data-close="m-copiadesc">Annulla</button>
+      <button class="btn btn-p" id="mcd-ok">Copia nella descrizione</button></div>
+  </div>
+</div>
 <!-- Importare fasi da uno o piu' percorsi -->
 <div class="ov" id="m-impfasi">
   <div class="modal modal-lg">
@@ -1241,7 +1250,9 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mh"><h3 id="mfa-t">Scaglione di fatturazione</h3><button class="mx" data-close="m-fatt">&#10005;</button></div>
     <div class="mb">
       <div id="fa-anagr"></div>
-      <div class="fg"><label class="fl">Descrizione *</label><input class="fc" id="fa-desc" placeholder="Es. Acconto 30% alla sottoscrizione dell'incarico"></div>
+      <div class="fg"><label class="fl spread" style="display:flex">Descrizione *
+          <button class="btn btn-xs" id="fa-copiadesc" type="button" style="display:none;text-transform:none;letter-spacing:0" title="Copia l’oggetto o le voci dell’incarico e del preventivo">&#128203; Copia dall&rsquo;incarico</button></label>
+        <input class="fc" id="fa-desc" placeholder="Es. Acconto 30% alla sottoscrizione dell'incarico"></div>
       <div class="fg2">
         <div class="fg"><label class="fl">Tipologia ISA *
           <span style="font-weight:400;color:var(--mut)">&mdash; quadro C</span></label>
@@ -1711,7 +1722,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.10';
+const VERSIONE = '2026.12.01.11';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -8128,6 +8139,89 @@ function preparaInstalla() {
 }
 
 /* ===========================================================================
+   COPIARE LA DESCRIZIONE DALL'INCARICO
+   Nello scaglione, accanto a «Descrizione», il pulsante «Copia dall'incarico»
+   propone quello che e' gia' scritto per la commessa: l'oggetto del servizio,
+   l'oggetto di ogni atto del contratto e, se l'atto viene da un preventivo, il
+   suo oggetto e le sue voci A, B, C... con l'importo. Si spunta quello che
+   serve e finisce nella descrizione; a richiesta le voci scelte entrano anche
+   fra i servizi dello scaglione, con il loro importo.
+   =========================================================================== */
+function fontiDescrizione(pid) {
+  const p = byId(S.projects, pid); if (!p) return [];
+  const out = [];
+  const pulisci = t => String(t || '').replace(/\s+/g, ' ').trim();
+  if (pulisci(p.oggetto_servizio)) out.push({ tit: 'Oggetto del servizio della commessa', voci: [{ testo: pulisci(p.oggetto_servizio) }] });
+  const atti = contrattiOf(pid).filter(c => c.stato !== 'annullato');
+  const prevUsati = new Set();
+  atti.forEach(c => {
+    const pv = (c.preventivo_id && byId(S.preventivi || [], c.preventivo_id))
+      || (S.preventivi || []).find(x => x.project_id === pid && String(c.riferimento || '').indexOf('Preventivo n. ' + numeroPreventivo(x) + ' ') === 0);
+    const voci = [];
+    if (pulisci(c.oggetto)) voci.push({ testo: pulisci(c.oggetto) });
+    if (pv) {
+      prevUsati.add(pv.id);
+      const ogg = pulisci(compilaTesto(pv.oggetto, pv));
+      if (ogg) voci.push({ testo: ogg, nota: 'oggetto del preventivo' });
+      (pv.voci || []).filter(v => pulisci(v.descrizione)).forEach((v, i) => {
+        const c1 = contiDocumento([v]).righe[0];
+        voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0 }); });
+    } else {
+      /* senza il preventivo (chi non lo vede, o atto scritto a mano): le voci dalle note dell'atto */
+      String(c.note || '').split('\n').forEach(r => { const m = r.match(/^\s*([A-Z]{1,2})\.\s+(.*?)\s+—\s+([\d.]+,\d{2})\s*€\s*$/);
+        if (m) voci.push({ lettera: m[1], testo: pulisci(m[2]), importo: Number(m[3].replace(/\./g, '').replace(',', '.')) }); });
+    }
+    if (voci.length) out.push({ tit: (c.tipo === 'incarico' ? 'Incarico' : 'Integrazione n. ' + (c.numero || '')) + (c.riferimento ? ' — ' + c.riferimento : ''), voci });
+  });
+  /* preventivi della commessa non ancora entrati nel contratto */
+  (S.preventivi || []).filter(x => x.project_id === pid && !prevUsati.has(x.id)).forEach(pv => {
+    const voci = [];
+    const ogg = pulisci(compilaTesto(pv.oggetto, pv));
+    if (ogg) voci.push({ testo: ogg, nota: 'oggetto del preventivo' });
+    (pv.voci || []).filter(v => pulisci(v.descrizione)).forEach((v, i) => {
+      const c1 = contiDocumento([v]).righe[0];
+      voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0 }); });
+    if (voci.length) out.push({ tit: 'Preventivo ' + numeroPreventivo(pv) + ' del ' + fdate(pv.data), voci });
+  });
+  return out;
+}
+let COPIADESC = null;
+function apriCopiaDescrizione() {
+  const fonti = fontiDescrizione(FATT_PID);
+  if (!fonti.length) return toast('La commessa non ha ancora un oggetto, un incarico o un preventivo da cui copiare.', 'info');
+  COPIADESC = fonti;
+  const conVoci = fonti.some(g => g.voci.some(v => v.lettera));
+  el('mcd-body').innerHTML = '<div class="hint" style="margin:0 0 10px">Spunta quello da copiare nella descrizione dello scaglione'
+    + (conVoci ? ': l’oggetto, una o più voci del preventivo, o entrambi.' : '.') + '</div>'
+    + fonti.map((g, gi) => '<div class="card mb8" style="padding:10px 12px"><b style="font-size:13px">' + esc(g.tit) + '</b>'
+      + g.voci.map((v, vi) => '<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;font-size:13px;cursor:pointer;border-top:1px solid #f0f2f5">'
+        + '<input type="checkbox" data-cd="' + gi + '|' + vi + '" style="margin-top:3px;flex-shrink:0">'
+        + '<span style="flex:1">' + (v.lettera ? '<b>' + v.lettera + '.</b> ' : '') + esc(v.testo)
+          + (v.nota ? ' <span style="color:var(--mut);font-size:11.5px">(' + v.nota + ')</span>' : '') + '</span>'
+        + (v.importo !== undefined ? '<span style="white-space:nowrap;color:var(--mut);font-size:12px">' + feuro(v.importo) + '</span>' : '')
+        + '</label>').join('') + '</div>').join('')
+    + (conVoci && canW() ? '<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px;cursor:pointer">'
+      + '<input type="checkbox" id="mcd-servizi"><span>Aggiungi le voci scelte anche fra i <b>servizi</b> dello scaglione, con il loro importo</span></label>' : '');
+  openM('m-copiadesc');
+}
+function eseguiCopiaDescrizione() {
+  if (!COPIADESC) return;
+  const scelte = qsa('[data-cd]:checked', el('mcd-body')).map(c => { const [g, v] = c.dataset.cd.split('|').map(Number); return COPIADESC[g].voci[v]; });
+  if (!scelte.length) return toast('Spunta almeno una riga.', 'error');
+  const oggetti = scelte.filter(v => !v.lettera).map(v => v.testo), voci = scelte.filter(v => v.lettera);
+  const testo = oggetti.concat(voci.length ? [voci.map(v => v.testo).join(' · ')] : []).join(' — ');
+  const prima = el('fa-desc').value.trim();
+  el('fa-desc').value = prima && !confirm('Sostituisco la descrizione già scritta?\n\nOK = sostituisci · Annulla = aggiungi in coda') ? prima + ' — ' + testo : testo;
+  if (el('mcd-servizi') && el('mcd-servizi').checked && voci.length) {
+    voci.forEach(v => FATT_RIGHE.push({ descrizione: (v.lettera ? v.lettera + '. ' : '') + v.testo, importo: r2(v.importo || 0),
+      isa_tipo: '', anno_competenza: '', art15: false }));
+    disegnaRigheFatt(); aggiornaCalcolo();
+  }
+  closeM('m-copiadesc'); COPIADESC = null;
+  el('fa-desc').focus();
+}
+
+/* ===========================================================================
    PAGINA: FATTURE EMESSE
    L'elenco delle fatture emesse (e incassate) di un anno solare, per data
    della fattura, in due blocchi: privati (serie FE) e pubblica
@@ -10246,6 +10340,7 @@ function openFatt(id, presetPid) {
   fillSel('fa-fase', fasiOf(pid).map(x => ({v:x.id, l:x.nome})), f ? f.fase_id : '', '- Nessuna: maturazione manuale -');
   el('fa-del2').style.display = (id && isAd()) ? 'inline-flex' : 'none';
   el('fa-dup').style.display  = (id && canW()) ? 'inline-flex' : 'none';
+  el('fa-copiadesc').style.display = canW() && fontiDescrizione(pid).length ? 'inline-flex' : 'none';
   FATT_DUP = null;
   el('fa-xml').style.display  = id ? 'inline-flex' : 'none';
   FATT_RIGHE = righeFattura(id).map(r => ({ id:r.id, descrizione:r.descrizione, importo:r.importo,
@@ -16125,6 +16220,8 @@ document.addEventListener('DOMContentLoaded', () => {
   el('fa-incimp').addEventListener('input', () => aggiornaIncasso());
   el('fa-del2').onclick  = () => delFatt(el('fa-id2').value);
   el('fa-dup').onclick   = () => duplicaFatt(el('fa-id2').value);
+  el('fa-copiadesc').onclick = apriCopiaDescrizione;
+  el('mcd-ok').onclick = eseguiCopiaDescrizione;
   el('fa-xml').onclick   = vaiAllaFattura;
   el('fa-goproj').onclick = () => vaiAllaCommessa(FATT_PID, 'm-fatt');
   el('fa-anag').onclick   = () => apriAnagrafica(FATT_PID, 'm-fatt');

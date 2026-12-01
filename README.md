@@ -726,6 +726,19 @@ alle fasi giuste del template in uso.
 La pagina **Da fatturare** raccoglie tutto lo studio: pronte da emettere, in
 attesa di maturare, emesse non ancora incassate.
 
+### Copiare la descrizione dall'incarico
+
+Nello scaglione, accanto a **Descrizione**, il pulsante **📋 Copia dall'incarico**
+(c'è quando la commessa ha qualcosa da cui copiare) apre l'elenco di quello che è
+già scritto: l'**oggetto del servizio** della commessa, l'oggetto di ogni **atto
+del contratto** e, per l'atto nato da un **preventivo**, l'oggetto del preventivo
+e le sue **voci A, B, C…** con l'importo (anche dei preventivi della commessa non
+ancora entrati nel contratto). Si spunta quello che serve — l'oggetto, una o più
+voci, o entrambi — e finisce nella descrizione (se c'era già un testo si sceglie
+se sostituirlo o aggiungere in coda). Con **«Aggiungi le voci scelte anche fra i
+servizi»** le voci entrano anche fra i servizi dello scaglione, con il loro
+importo.
+
 ### Duplicare uno scaglione
 
 Nella finestra dello scaglione c'è **⧉ Duplica** (per chi può scrivere). Apre

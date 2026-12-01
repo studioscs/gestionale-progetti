@@ -4017,6 +4017,29 @@ function launchOpts(){
     await p.evaluate(async fid=>{ const f=byId(S.fatture,fid); await SB.from('commessa_fatture').delete().eq('id',fid);
       await SB.from('projects').delete().eq('id',f.project_id); await loadAll(true); },fid);
   });
+  await t('scaglione: copia la descrizione dall incarico e dalle voci del preventivo',async()=>{
+    const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      const {data}=await SB.from('projects').insert({codice:'CD_1',name:'CD_1_COPIA',status:'attivo',client:'Copia Srl',oggetto_servizio:'Progettazione esecutiva della scuola'}).select().single();
+      const {data:pv}=await SB.from('preventivi').insert({anno:2026,progressivo:777,data:'2026-11-01',stato:'accettato',project_id:data.id,cliente_nome:'Copia Srl',
+        modello:'strutture',titolo:'PREVENTIVO',immobile:'VIA ROMA 1',oggetto:'Art. 1 OGGETTO DEL SERVIZIO SU IMMOBILE SITO IN {{immobile}}',
+        voci:[{descrizione:'Rilievo',importo:1000,quantita:1},{descrizione:'Progetto strutturale',importo:2500,quantita:1}],articoli:[]}).select().single();
+      await SB.from('commessa_contratti').insert({project_id:data.id,numero:1,tipo:'incarico',oggetto:'Strutture — VIA ROMA 1',importo:3500,stato:'accettato',
+        riferimento:'Preventivo n. 777/26 del 01/11/2026',preventivo_id:pv.id});
+      await loadAll(true); return data.id; });
+    await p.evaluate(pid=>openFatt(null,pid),pid); await p.waitForSelector('#m-fatt.show',{timeout:3000});
+    must(await p.isVisible('#fa-copiadesc'),'manca Copia dall incarico');
+    await p.click('#fa-copiadesc'); await p.waitForSelector('#m-copiadesc.show',{timeout:3000});
+    const t1=await p.evaluate(()=>el('mcd-body').textContent);
+    must(/Progettazione esecutiva della scuola/.test(t1)&&/A\. Rilievo/.test(t1)&&/B\. Progetto strutturale/.test(t1)&&/SITO IN VIA ROMA 1/.test(t1),'fonti mancanti: '+t1.slice(0,300));
+    /* la voce B, anche fra i servizi */
+    await p.evaluate(()=>{ const c=[...document.querySelectorAll('#mcd-body label')].find(l=>/Progetto strutturale/.test(l.textContent)).querySelector('input'); c.checked=true;
+      el('mcd-servizi').checked=true; });
+    await p.click('#mcd-ok'); await p.waitForTimeout(200);
+    must(await p.inputValue('#fa-desc')==='Progetto strutturale','descrizione: '+await p.inputValue('#fa-desc'));
+    must(await p.evaluate(()=>FATT_RIGHE.some(r=>/Progetto strutturale/.test(r.descrizione)&&r.importo===2500)),'la voce non è entrata fra i servizi con il suo importo');
+    await p.evaluate(async pid=>{ closeAll(); await SB.from('commessa_contratti').delete().eq('project_id',pid); await SB.from('preventivi').delete().eq('project_id',pid);
+      await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
+  });
   /* ---------------- PREVENTIVI ---------------- */
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });
