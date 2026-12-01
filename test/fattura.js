@@ -823,13 +823,16 @@ console.log('— PARTITA IVA DEL COMMITTENTE: NIENTE «IT» DAVANTI —');
   const priv=ctx.xmlDaDati(Object.assign({},dR,{clientePiva:'IT01387090416'}));
   t('privato con «IT» scritto in anagrafica: IdCodice senza IT',/<IdCodice>01387090416<\/IdCodice>/.test(comm(priv.xml))&&!/ITIT|>IT0/.test(comm(priv.xml)),comm(priv.xml));
   t('privato: resta il blocco partita IVA con il paese',/<IdFiscaleIVA><IdPaese>IT<\/IdPaese>/.test(comm(priv.xml)),null);
-  /* Codice fiscale non compilato: di default la partita IVA (senza IT) */
+  /* Codice fiscale non compilato: di default la partita IVA, SOLO per gli enti pubblici */
   t('codice fiscale vuoto = partita IVA',ctx.cfODefault('', 'IT 01387090416')==='01387090416'&&ctx.cfODefault('RSSMRA80A01H501U','01387090416')==='RSSMRA80A01H501U',null);
   const privSenzaCf=ctx.xmlDaDati(Object.assign({},dR,{clienteCf:'',clientePiva:'01387090416'}));
-  t('privato senza codice fiscale: in fattura il codice fiscale è la partita IVA',/<CodiceFiscale>01387090416<\/CodiceFiscale>/.test(comm(privSenzaCf.xml)),comm(privSenzaCf.xml));
+  t('privato senza codice fiscale: resta senza (non si inventa)',!/<CodiceFiscale>/.test(comm(privSenzaCf.xml)),comm(privSenzaCf.xml));
   ctx.S.projects.push({id:'cf1',name:'Senza CF',client:'Rossi srl',cliente_piva:'IT02077580435',cliente_cf:''});
-  t('i dati della fattura propongono il codice fiscale uguale alla partita IVA',ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf==='02077580435',
+  ctx.S.projects.push({id:'cf2',name:'Ente senza CF',client:'Comune',cliente_piva:'00224000430',cliente_cf:'',ente_pubblico:true});
+  t('privato: il codice fiscale vuoto resta vuoto',ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf==='',
     ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf);
+  t('ente pubblico: il codice fiscale vuoto diventa la partita IVA',ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf==='00224000430',
+    ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf);
 }
 
 console.log('— RIFERIMENTO ALLA PROFORMA NELLE NOTE DELLA FATTURA —');
