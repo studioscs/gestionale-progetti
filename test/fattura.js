@@ -13,7 +13,7 @@ const ctx={btoa,atob,unescape,encodeURIComponent,console,setTimeout,clearInterva
  window:{location:{href:''},innerWidth:1200,innerHeight:800},localStorage:{getItem:()=>null,setItem:noop},
  document:{getElementById:elStub,querySelector:elStub,querySelectorAll:()=>[],addEventListener:noop,createElement:elStub,body:elStub(),hidden:false}};
 ctx.globalThis=ctx; vm.createContext(ctx);
-vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa});',ctx);
+vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa,cfODefault,pivaSenzaPaese});',ctx);
 
 let fail=0; const t=(n,c,g)=>{ if(!c){fail++;console.log('  ✗',n,'→',JSON.stringify(g))} else console.log('  ✓',n); };
 
@@ -823,6 +823,13 @@ console.log('— PARTITA IVA DEL COMMITTENTE: NIENTE «IT» DAVANTI —');
   const priv=ctx.xmlDaDati(Object.assign({},dR,{clientePiva:'IT01387090416'}));
   t('privato con «IT» scritto in anagrafica: IdCodice senza IT',/<IdCodice>01387090416<\/IdCodice>/.test(comm(priv.xml))&&!/ITIT|>IT0/.test(comm(priv.xml)),comm(priv.xml));
   t('privato: resta il blocco partita IVA con il paese',/<IdFiscaleIVA><IdPaese>IT<\/IdPaese>/.test(comm(priv.xml)),null);
+  /* Codice fiscale non compilato: di default la partita IVA (senza IT) */
+  t('codice fiscale vuoto = partita IVA',ctx.cfODefault('', 'IT 01387090416')==='01387090416'&&ctx.cfODefault('RSSMRA80A01H501U','01387090416')==='RSSMRA80A01H501U',null);
+  const privSenzaCf=ctx.xmlDaDati(Object.assign({},dR,{clienteCf:'',clientePiva:'01387090416'}));
+  t('privato senza codice fiscale: in fattura il codice fiscale è la partita IVA',/<CodiceFiscale>01387090416<\/CodiceFiscale>/.test(comm(privSenzaCf.xml)),comm(privSenzaCf.xml));
+  ctx.S.projects.push({id:'cf1',name:'Senza CF',client:'Rossi srl',cliente_piva:'IT02077580435',cliente_cf:''});
+  t('i dati della fattura propongono il codice fiscale uguale alla partita IVA',ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf==='02077580435',
+    ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf);
 }
 
 console.log('— RIFERIMENTO ALLA PROFORMA NELLE NOTE DELLA FATTURA —');

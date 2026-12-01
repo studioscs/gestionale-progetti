@@ -1188,6 +1188,12 @@ Per tutti: se in anagrafica la partita IVA è scritta con «IT» davanti
 («IT01387090416»), l'«IT» si toglie da solo, nell'XML e nel PDF, invece di
 raddoppiarsi.
 
+**Codice fiscale non compilato = partita IVA.** Se il codice fiscale del cliente è
+vuoto si usa la partita IVA (senza «IT»): in fattura (XML, PDF, revisione) e
+salvando la scheda in Clienti o il committente nella commessa, dove il campo si
+riempie da solo. Resta modificabile: per una ditta individuale il codice fiscale
+è quello della persona e va scritto a mano.
+
 ## Enti pubblici: la scissione dei pagamenti
 
 Per gli enti pubblici vale la **scissione dei pagamenti** (art. 17-ter DPR

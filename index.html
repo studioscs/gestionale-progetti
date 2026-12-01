@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.08';
+const VERSIONE = '2026.12.01.09';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5197,6 +5197,7 @@ function datiFattura(f) {
   const d = datiFatturaCommessa(f);
   const x = f && f.intestatario && typeof f.intestatario === 'object' ? f.intestatario : null;
   if (x) CAMPI_INTESTATARIO.forEach(k => { if (x[k] !== undefined) d[k] = x[k]; });
+  d.clienteCf = cfODefault(d.clienteCf, d.clientePiva);
   return d;
 }
 /* i campi del documento che non sono quelli del committente: null se nessuno */
@@ -5226,7 +5227,7 @@ function datiFatturaCommessa(f) {
     /* Committente */
     cliente     : p.client || '',
     clientePiva : p.cliente_piva || '',
-    clienteCf   : p.cliente_cf || '',
+    clienteCf   : cfODefault(p.cliente_cf, p.cliente_piva),
     clienteInd  : p.cliente_indirizzo || '',
     clienteCap  : p.cliente_cap || '',
     clienteCom  : p.cliente_comune || '',
@@ -5398,6 +5399,12 @@ function validaFattura(d) {
    Il paese nell'XML ha il suo campo (<IdPaese>IT</IdPaese>): se il numero in
    anagrafica e' scritto «IT01387090416» l'«IT» si raddoppierebbe. */
 const pivaSenzaPaese = v => String(v || '').replace(/\s/g, '').replace(/^IT/i, '');
+/* CODICE FISCALE NON COMPILATO = LA PARTITA IVA
+   Per societa' ed enti sono lo stesso numero: se il codice fiscale manca si
+   prende la partita IVA (senza «IT»), in fattura e salvando l'anagrafica.
+   Resta modificabile: per una ditta individuale il codice fiscale e' quello
+   della persona e va scritto a mano. */
+const cfODefault = (cf, piva) => String(cf || '').trim() || pivaSenzaPaese(piva);
 
 /* GLI ENTI PUBBLICI SI IDENTIFICANO CON IL CODICE FISCALE
    La partita IVA nell'XML sta in <IdFiscaleIVA> insieme al paese, e i
@@ -5410,7 +5417,7 @@ const pivaSenzaPaese = v => String(v || '').replace(/\s/g, '').replace(/^IT/i, '
 function datiFiscaliCommittente(d) {
   const x = v => esc(String(v));
   const piva = pivaSenzaPaese(d.clientePiva);
-  const cf = String(d.clienteCf || '').replace(/\s/g, '').toUpperCase();
+  const cf = String(cfODefault(d.clienteCf, d.clientePiva)).replace(/\s/g, '').toUpperCase();
   if (d.pa) {
     const num = cf || piva;
     return num ? '<CodiceFiscale>' + x(num) + '</CodiceFiscale>' : '';
@@ -11564,7 +11571,7 @@ async function saveCliente() {
   const g = x => el(x).value.trim() || null;
   const pay = {
     denominazione: den, tipo: el('cl-tipo').value,
-    piva: g('cl-piva'), cf: g('cl-cf'), sdi: g('cl-sdi'), pec: g('cl-pec'),
+    piva: g('cl-piva'), cf: cfODefault(g('cl-cf'), g('cl-piva')) || null, sdi: g('cl-sdi'), pec: g('cl-pec'),
     indirizzo: g('cl-ind'), cap: g('cl-cap'), comune: g('cl-com'), provincia: g('cl-prov'),
     referente: g('cl-ref'), referente_ruolo: g('cl-refr'),
     referente_email: g('cl-refe'), referente_tel: g('cl-reft'),
@@ -14664,7 +14671,7 @@ function wzCollect() {
     status: g('w-st') || 'attivo', owner_id: g('w-own') || null,
     start_date: g('w-di') || null, end_date: g('w-df') || null,
     importo_lavori: g('w-lav') || null, compenso_dl: g('w-cdl') || null,
-    cliente_piva: g('w-cpiva') || null, cliente_cf: g('w-ccf') || null,
+    cliente_piva: g('w-cpiva') || null, cliente_cf: cfODefault(g('w-ccf'), g('w-cpiva')) || null,
     cliente_sdi: g('w-csdi') || null, cliente_pec: g('w-cpec') || null,
     cliente_indirizzo: g('w-cind') || null, cliente_cap: g('w-ccap') || null,
     cliente_comune: g('w-ccom') || null, cliente_prov: g('w-cprov') || null,
