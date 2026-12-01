@@ -1709,7 +1709,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.07';
+const VERSIONE = '2026.12.01.08';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -5394,6 +5394,31 @@ function validaFattura(d) {
   return e;
 }
 
+/* LA PARTITA IVA DEL COMMITTENTE, SENZA «IT»
+   Il paese nell'XML ha il suo campo (<IdPaese>IT</IdPaese>): se il numero in
+   anagrafica e' scritto «IT01387090416» l'«IT» si raddoppierebbe. */
+const pivaSenzaPaese = v => String(v || '').replace(/\s/g, '').replace(/^IT/i, '');
+
+/* GLI ENTI PUBBLICI SI IDENTIFICANO CON IL CODICE FISCALE
+   La partita IVA nell'XML sta in <IdFiscaleIVA> insieme al paese, e i
+   programmi la mostrano come «IT00224000430»: per un ente non e' cosi' che
+   lo si scrive, e il numero di molti enti e' in realta' un codice fiscale
+   (81003650447). Per gli enti pubblici il numero va quindi solo in
+   <CodiceFiscale>, senza paese: il codice fiscale se c'e', altrimenti la
+   partita IVA (per gli enti sono lo stesso numero). Lo schema ammette il
+   committente con il solo codice fiscale. */
+function datiFiscaliCommittente(d) {
+  const x = v => esc(String(v));
+  const piva = pivaSenzaPaese(d.clientePiva);
+  const cf = String(d.clienteCf || '').replace(/\s/g, '').toUpperCase();
+  if (d.pa) {
+    const num = cf || piva;
+    return num ? '<CodiceFiscale>' + x(num) + '</CodiceFiscale>' : '';
+  }
+  return (piva ? '<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>' + x(piva) + '</IdCodice></IdFiscaleIVA>' : '')
+       + (cf ? '<CodiceFiscale>' + x(cf) + '</CodiceFiscale>' : '');
+}
+
 /* RIFERIMENTO ALLA PROFORMA, per le note della fattura
    Solo se la proforma e' stata fatta davvero (il numero soltanto proposto in
    revisione non conta): senza, la fattura non dice niente.
@@ -5507,8 +5532,7 @@ function xmlDaDati(d) {
           + '</IscrizioneREA>' : '')
     +   '</CedentePrestatore>'
     +   '<CessionarioCommittente><DatiAnagrafici>'
-    +     (d.clientePiva ? '<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>' + x(d.clientePiva) + '</IdCodice></IdFiscaleIVA>' : '')
-    +     (d.clienteCf ? el2('CodiceFiscale', String(d.clienteCf).toUpperCase()) : '')
+    +     datiFiscaliCommittente(d)
     +     '<Anagrafica>' + elL('Denominazione', d.cliente, 80) + '</Anagrafica>'
     +   '</DatiAnagrafici><Sede>'
     +     sede(d.clienteInd, '', d.clienteCap, d.clienteCom, d.clienteProv)
@@ -5736,7 +5760,7 @@ function pdfDefinizione(doc) {
     { text: 'DESTINATARIO', style: 'etichetta' },
     { text: cl.nome || '—', bold: true, fontSize: 10.5, margin: [0, 2, 0, 3] }
   ].concat(sedeCl)
-   .concat(cl.piva ? ['P.IVA ' + cl.piva] : [])
+   .concat(cl.piva ? ['P.IVA ' + pivaSenzaPaese(cl.piva)] : [])
    .concat(cl.cf ? ['C.F. ' + String(cl.cf).toUpperCase()] : [])
    .concat(cl.pec ? ['PEC: ' + cl.pec] : []);
 

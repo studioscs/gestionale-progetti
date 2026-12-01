@@ -1174,6 +1174,20 @@ Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
 
+## Enti pubblici: identificati con il codice fiscale, senza «IT»
+
+Nell'XML la partita IVA del committente sta in un blocco che porta anche il paese
+(`IdPaese` = IT), e i programmi la mostrano come «IT00224000430». Per gli **enti
+pubblici** il numero va invece solo nel **codice fiscale** del committente, senza
+paese: il codice fiscale dell'anagrafica se c'è, altrimenti la partita IVA (per un
+ente sono lo stesso numero, e spesso è un codice fiscale numerico come
+81003650447). Lo schema ufficiale FPA12 ammette il committente con il solo codice
+fiscale (verificato con l'XSD).
+
+Per tutti: se in anagrafica la partita IVA è scritta con «IT» davanti
+(«IT01387090416»), l'«IT» si toglie da solo, nell'XML e nel PDF, invece di
+raddoppiarsi.
+
 ## Enti pubblici: la scissione dei pagamenti
 
 Per gli enti pubblici vale la **scissione dei pagamenti** (art. 17-ter DPR

@@ -811,6 +811,20 @@ const cSp=ctx.calcolaFattura(10000,0,true), cNo=ctx.calcolaFattura(10000,0,false
 t('l IVA resta indicata',cSp.iva===2288&&cSp.totale===12688,[cSp.iva,cSp.totale]);
 t('ma non si incassa',cSp.netto===10400&&cNo.netto===12688,[cSp.netto,cNo.netto]);
 
+console.log('— PARTITA IVA DEL COMMITTENTE: NIENTE «IT» DAVANTI —');
+{
+  const comm=x=>(x.match(/<CessionarioCommittente>[\s\S]*?<\/CessionarioCommittente>/)||[''])[0];
+  const rPa=ctx.xmlDaDati(Object.assign({},dPA,{numero:'2026/031',data:'2026-09-08',progressivo:8}));
+  t('ente pubblico: niente blocco partita IVA (che si legge «IT...»)',!/IdFiscaleIVA/.test(comm(rPa.xml)),comm(rPa.xml));
+  t('ente pubblico: il numero sta nel codice fiscale',/<CodiceFiscale>00201180434<\/CodiceFiscale>/.test(comm(rPa.xml)),comm(rPa.xml));
+  const soloPiva=ctx.xmlDaDati(Object.assign({},dPA,{clienteCf:'',clientePiva:'IT 00201180434',numero:'2026/032',data:'2026-09-08',progressivo:9}));
+  t('ente pubblico con la sola partita IVA (anche scritta con IT): va nel codice fiscale, senza IT',
+    /<CodiceFiscale>00201180434<\/CodiceFiscale>/.test(comm(soloPiva.xml))&&!/IdFiscaleIVA/.test(comm(soloPiva.xml))&&!soloPiva.errori,comm(soloPiva.xml));
+  const priv=ctx.xmlDaDati(Object.assign({},dR,{clientePiva:'IT01387090416'}));
+  t('privato con «IT» scritto in anagrafica: IdCodice senza IT',/<IdCodice>01387090416<\/IdCodice>/.test(comm(priv.xml))&&!/ITIT|>IT0/.test(comm(priv.xml)),comm(priv.xml));
+  t('privato: resta il blocco partita IVA con il paese',/<IdFiscaleIVA><IdPaese>IT<\/IdPaese>/.test(comm(priv.xml)),null);
+}
+
 console.log('— RIFERIMENTO ALLA PROFORMA NELLE NOTE DELLA FATTURA —');
 {
   const causale=x=>(x.match(/<Causale>([\s\S]*?)<\/Causale>/g)||[]).map(c=>c.replace(/<\/?Causale>/g,'')).join('');
