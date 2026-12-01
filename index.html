@@ -637,6 +637,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
           <select class="fc" id="cl-tipo"><option value="societa">Societ&agrave; / ente</option><option value="persona">Persona fisica</option></select>
         </div>
       </div>
+      <div class="fg"><label class="fl">Nazione</label><select class="fc" id="cl-naz"></select>
+        <div class="hint" id="cl-naz-hint"></div></div>
       <div class="fg3">
         <div class="fg"><label class="fl">Partita IVA</label><input class="fc" id="cl-piva"></div>
         <div class="fg"><label class="fl">Codice fiscale</label><input class="fc" id="cl-cf"></div>
@@ -1709,7 +1711,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.09';
+const VERSIONE = '2026.12.01.10';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1967,7 +1969,8 @@ const MIGRAZIONI = {
   '040_spese_art15_nei_servizi': ['art15'],
   '042_costi_ricorrenti':    ['ricorrente','scadenza','origine_id'],
   '043_intestatario_fattura': ['intestatario'],
-  '044_motivo_incasso':      ['motivo_incasso']
+  '044_motivo_incasso':      ['motivo_incasso'],
+  '052_clienti_esteri':      ['nazione','cliente_nazione']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -5192,12 +5195,13 @@ function anteprimaCausale(d) {
    differiscono: rigenerando la stessa proforma o fattura tornano quelli, senza
    toccare la commessa ne' l'anagrafica. */
 const CAMPI_INTESTATARIO = ['cliente', 'clientePiva', 'clienteCf', 'clienteInd', 'clienteCap',
-                            'clienteCom', 'clienteProv', 'destinatario', 'pec'];
+                            'clienteCom', 'clienteProv', 'clienteNazione', 'destinatario', 'pec'];
 function datiFattura(f) {
   const d = datiFatturaCommessa(f);
   const x = f && f.intestatario && typeof f.intestatario === 'object' ? f.intestatario : null;
   if (x) CAMPI_INTESTATARIO.forEach(k => { if (x[k] !== undefined) d[k] = x[k]; });
   if (d.pa) d.clienteCf = cfODefault(d.clienteCf, d.clientePiva);
+  if (!d.pa && eEstero(d.clienteNazione)) d.destinatario = 'XXXXXXX';
   return d;
 }
 /* i campi del documento che non sono quelli del committente: null se nessuno */
@@ -5221,7 +5225,7 @@ function datiFatturaCommessa(f) {
 
     /* Trasmissione */
     pa          : pa,
-    destinatario: pa ? (p.codice_ufficio || '') : (p.cliente_sdi || ''),
+    destinatario: pa ? (p.codice_ufficio || '') : eEstero(p.cliente_nazione) ? 'XXXXXXX' : (p.cliente_sdi || ''),
     pec         : p.cliente_pec || '',
 
     /* Committente */
@@ -5232,6 +5236,7 @@ function datiFatturaCommessa(f) {
     clienteCap  : p.cliente_cap || '',
     clienteCom  : p.cliente_comune || '',
     clienteProv : p.cliente_prov || '',
+    clienteNazione: pa ? 'IT' : codPaese(p.cliente_nazione),
 
     /* Documento */
     numero      : f.numero_fattura || '',
@@ -5345,10 +5350,16 @@ function validaFattura(d) {
     if (!somma) e.push('I servizi elencati sommano zero: indica gli importi.');
   }
 
+  /* Cliente estero: l'identificativo non e' obbligatorio (lo SdI non lo
+     controlla, se manca si usa un codice convenzionale) e il CAP in fattura e'
+     sempre 00000. */
+  const estero = !d.pa && eEstero(d.clienteNazione);
+  if (d.pa && eEstero(d.clienteNazione))
+    e.push('Un ente pubblico italiano non può avere una nazione estera: controlla la nazione del committente.');
   if (!d.cliente)                       e.push('Manca il nome del committente.');
-  if (!d.clientePiva && !d.clienteCf)   e.push('Il committente non ha né partita IVA né codice fiscale.');
+  if (!estero && !d.clientePiva && !d.clienteCf) e.push('Il committente non ha né partita IVA né codice fiscale.');
   if (!d.clienteInd || !d.clienteCom)   e.push('Manca l’indirizzo del committente.');
-  if (!/^\d{5}$/.test(d.clienteCap || '')) e.push('Il CAP del committente deve essere di 5 cifre.');
+  if (!estero && !/^\d{5}$/.test(d.clienteCap || '')) e.push('Il CAP del committente deve essere di 5 cifre.');
 
   if (d.pa) {
     /* Verso la PA il destinatario e' il Codice Univoco Ufficio dell'IndicePA:
@@ -5368,7 +5379,7 @@ function validaFattura(d) {
       e.push('Il riferimento all’atto di affidamento non può superare i 20 caratteri: ' + ascii(d.rifDoc));
     if (!d.oggetto)
       e.push('Manca l’oggetto del servizio: l’ente si aspetta di rileggerlo come nell’incarico.');
-  } else {
+  } else if (!estero) {
     /* Un privato senza partita IVA non ha codice destinatario: si usa
        «0000000» e lo SdI mette la fattura nella sua area riservata
        dell'Agenzia delle Entrate (al cliente se ne da' una copia). Bloccarla
@@ -5399,6 +5410,44 @@ function validaFattura(d) {
    Il paese nell'XML ha il suo campo (<IdPaese>IT</IdPaese>): se il numero in
    anagrafica e' scritto «IT01387090416» l'«IT» si raddoppierebbe. */
 const pivaSenzaPaese = v => String(v || '').replace(/\s/g, '').replace(/^IT/i, '');
+
+/* CLIENTI STRANIERI
+   La nazione del cliente (codice ISO di 2 lettere, IT se non detto). Con una
+   nazione diversa da IT la fattura elettronica si compila come chiedono le
+   FAQ dell'Agenzia delle Entrate («Fatture verso e da soggetti stranieri»):
+     - codice destinatario «XXXXXXX» (il cliente estero riceve la copia di
+       cortesia, non l'XML);
+     - IdFiscaleIVA con IdPaese = la nazione e IdCodice = un identificativo
+       (la partita IVA estera, o un altro codice: lo SdI non lo controlla);
+     - il campo CodiceFiscale vuoto, anche per un privato;
+     - nell'indirizzo la Nazione, CAP «00000» e nessuna provincia (il codice
+       postale vero va davanti al comune). */
+const PAESI = [['IT','Italia'],['AT','Austria'],['BE','Belgio'],['BG','Bulgaria'],['CY','Cipro'],
+  ['HR','Croazia'],['DK','Danimarca'],['EE','Estonia'],['FI','Finlandia'],['FR','Francia'],['DE','Germania'],
+  ['GR','Grecia'],['IE','Irlanda'],['LV','Lettonia'],['LT','Lituania'],['LU','Lussemburgo'],['MT','Malta'],
+  ['NL','Paesi Bassi'],['PL','Polonia'],['PT','Portogallo'],['CZ','Repubblica Ceca'],['RO','Romania'],
+  ['SK','Slovacchia'],['SI','Slovenia'],['ES','Spagna'],['SE','Svezia'],['HU','Ungheria'],
+  ['SM','San Marino'],['VA','Città del Vaticano'],['CH','Svizzera'],['LI','Liechtenstein'],['MC','Monaco'],
+  ['GB','Regno Unito'],['NO','Norvegia'],['IS','Islanda'],['AL','Albania'],['RS','Serbia'],['UA','Ucraina'],
+  ['TR','Turchia'],['RU','Russia'],['MA','Marocco'],['TN','Tunisia'],['EG','Egitto'],['IL','Israele'],
+  ['AE','Emirati Arabi Uniti'],['SA','Arabia Saudita'],['CN','Cina'],['JP','Giappone'],['IN','India'],
+  ['US','Stati Uniti'],['CA','Canada'],['MX','Messico'],['BR','Brasile'],['AR','Argentina'],['AU','Australia']];
+const codPaese = v => /^[A-Za-z]{2}$/.test(String(v || '').trim()) ? String(v).trim().toUpperCase() : 'IT';
+const eEstero = v => codPaese(v) !== 'IT';
+const nomePaese = v => { const c = codPaese(v), x = PAESI.find(q => q[0] === c); return x ? x[1] : c; };
+const opzioniPaesi = sel => { const c = codPaese(sel);
+  return (PAESI.some(q => q[0] === c) ? PAESI : PAESI.concat([[c, c]]))
+    .map(q => '<option value="' + q[0] + '"' + (q[0] === c ? ' selected' : '') + '>' + esc(q[1]) + '</option>').join(''); };
+/* L'identificativo del cliente estero in <IdCodice>: la partita IVA estera
+   senza il prefisso del paese, altrimenti il codice fiscale (anche italiano),
+   altrimenti un codice convenzionale. Solo lettere e cifre, al massimo 28. */
+function idClienteEstero(d) {
+  const naz = codPaese(d.clienteNazione);
+  const pulito = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let piva = pulito(d.clientePiva);
+  if (piva.startsWith(naz) && piva.length > naz.length + 1) piva = piva.slice(naz.length);
+  return (piva || pulito(d.clienteCf) || '99999999999').slice(0, 28);
+}
 /* ENTE PUBBLICO: CODICE FISCALE NON COMPILATO = LA PARTITA IVA
    Per un ente sono lo stesso numero: se il codice fiscale manca si prende la
    partita IVA (senza «IT»), in fattura e salvando l'anagrafica. SOLO per gli
@@ -5419,6 +5468,9 @@ function datiFiscaliCommittente(d) {
   const x = v => esc(String(v));
   const piva = pivaSenzaPaese(d.clientePiva);
   const cf = String(d.clienteCf || '').replace(/\s/g, '').toUpperCase();
+  if (!d.pa && eEstero(d.clienteNazione))
+    return '<IdFiscaleIVA><IdPaese>' + codPaese(d.clienteNazione) + '</IdPaese><IdCodice>'
+      + x(idClienteEstero(d)) + '</IdCodice></IdFiscaleIVA>';
   if (d.pa) {
     const num = cf || piva;
     return num ? '<CodiceFiscale>' + x(num) + '</CodiceFiscale>' : '';
@@ -5500,9 +5552,15 @@ function xmlDaDati(d) {
     descrizione: x.descrizione, importo: r2(x.importo || 0), spesa: true })));
 
 
-  const dest = String(d.destinatario || '').toUpperCase() || '0000000';
-  const sede = (ind, civ, cap, com, pr) =>
-      elL('Indirizzo', ind, 60)
+  const estero = !d.pa && eEstero(d.clienteNazione);
+  const dest = estero ? 'XXXXXXX' : (String(d.destinatario || '').toUpperCase() || '0000000');
+  /* Estero: CAP 00000 e niente provincia; il codice postale vero va davanti
+     al comune, dove chi legge l'indirizzo lo ritrova. */
+  const sede = (ind, civ, cap, com, pr, naz) => eEstero(naz)
+    ? elL('Indirizzo', ind, 60) + '<CAP>00000</CAP>'
+      + elL('Comune', [String(cap || '').trim(), String(com || '').trim()].filter(Boolean).join(' '), 60)
+      + '<Nazione>' + codPaese(naz) + '</Nazione>'
+    : elL('Indirizzo', ind, 60)
     + (civ ? elL('NumeroCivico', civ, 8) : '')
     + '<CAP>' + x(cap) + '</CAP>' + elL('Comune', com, 60)
     + (pr ? el2('Provincia', String(pr).toUpperCase()) : '')
@@ -5522,7 +5580,7 @@ function xmlDaDati(d) {
     +     el2('ProgressivoInvio', prog)
     +     el2('FormatoTrasmissione', d.pa ? 'FPA12' : 'FPR12')
     +     el2('CodiceDestinatario', dest)
-    +     (!d.pa && dest === '0000000' && d.pec ? elL('PECDestinatario', d.pec, 256) : '')
+    +     (!d.pa && !estero && dest === '0000000' && d.pec ? elL('PECDestinatario', d.pec, 256) : '')
     +   '</DatiTrasmissione>'
     +   '<CedentePrestatore><DatiAnagrafici>'
     +     '<IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>' + x(STUDIO.piva) + '</IdCodice></IdFiscaleIVA>'
@@ -5543,7 +5601,7 @@ function xmlDaDati(d) {
     +     datiFiscaliCommittente(d)
     +     '<Anagrafica>' + elL('Denominazione', d.cliente, 80) + '</Anagrafica>'
     +   '</DatiAnagrafici><Sede>'
-    +     sede(d.clienteInd, '', d.clienteCap, d.clienteCom, d.clienteProv)
+    +     sede(d.clienteInd, '', d.clienteCap, d.clienteCom, d.clienteProv, d.pa ? 'IT' : d.clienteNazione)
     +   '</Sede></CessionarioCommittente>'
     + '</FatturaElettronicaHeader>';
 
@@ -5763,12 +5821,13 @@ function pdfDefinizione(doc) {
    .concat(STUDIO.sito ? ['Sito WEB: ' + STUDIO.sito] : []);
 
   const sedeCl = [cl.indirizzo, [cl.cap, cl.comune].filter(Boolean).join(' ')
-    + (cl.prov ? ' (' + cl.prov + ')' : '')].filter(x => x && x.trim());
+    + (cl.prov && !eEstero(cl.nazione) ? ' (' + cl.prov + ')' : ''),
+    eEstero(cl.nazione) ? nomePaese(cl.nazione).toUpperCase() : ''].filter(x => x && x.trim());
   const a = [
     { text: 'DESTINATARIO', style: 'etichetta' },
     { text: cl.nome || '—', bold: true, fontSize: 10.5, margin: [0, 2, 0, 3] }
   ].concat(sedeCl)
-   .concat(cl.piva ? ['P.IVA ' + pivaSenzaPaese(cl.piva)] : [])
+   .concat(cl.piva ? [eEstero(cl.nazione) ? 'VAT ' + String(cl.piva).toUpperCase() : 'P.IVA ' + pivaSenzaPaese(cl.piva)] : [])
    .concat(cl.cf ? ['C.F. ' + String(cl.cf).toUpperCase()] : [])
    .concat(cl.pec ? ['PEC: ' + cl.pec] : []);
 
@@ -6779,11 +6838,13 @@ function datiMancantiCliente(c) {
   if (!c) return [];
   const v = k => String(c[k] || '').trim();
   const m = [];
-  if (!v('cf') && !v('piva')) m.push('codice fiscale o partita IVA');
+  /* estero: identificativo, CAP e codice SDI non servono alla fattura */
+  const estero = eEstero(c.nazione) && !c.ente_pubblico;
+  if (!estero && !v('cf') && !v('piva')) m.push('codice fiscale o partita IVA');
   if (!v('indirizzo')) m.push('indirizzo');
-  if (!v('cap')) m.push('CAP');
+  if (!estero && !v('cap')) m.push('CAP');
   if (!v('comune')) m.push('comune');
-  if (!v('sdi') && !v('pec')) m.push('codice SDI o PEC');
+  if (!estero && !v('sdi') && !v('pec')) m.push('codice SDI o PEC');
   if (!v('pec') && !v('referente_email')) m.push('email');
   if (!v('referente_tel')) m.push('telefono');
   return m;
@@ -10249,11 +10310,12 @@ function datiMancantiCommessa(pid) {
   /* qui contano i dati che servono alla fattura: email e telefono no */
   if (c) return datiMancantiCliente(c).filter(x => x !== 'email' && x !== 'telefono');
   const v = k => String(p[k] || '').trim(), m = [];
-  if (!v('cliente_cf') && !v('cliente_piva')) m.push('codice fiscale o partita IVA');
+  const estero = eEstero(p.cliente_nazione) && !p.ente_pubblico;
+  if (!estero && !v('cliente_cf') && !v('cliente_piva')) m.push('codice fiscale o partita IVA');
   if (!v('cliente_indirizzo')) m.push('indirizzo');
-  if (!v('cliente_cap')) m.push('CAP');
+  if (!estero && !v('cliente_cap')) m.push('CAP');
   if (!v('cliente_comune')) m.push('comune');
-  if (!v('cliente_sdi') && !v('cliente_pec')) m.push('codice SDI o PEC');
+  if (!estero && !v('cliente_sdi') && !v('cliente_pec')) m.push('codice SDI o PEC');
   return m;
 }
 function avvisoAnagrafica(pid, idBottone) {
@@ -10802,7 +10864,7 @@ function docProforma(d) {
   const quando = d.proformaData || todayISO();
   return {
     tipo: 'Fattura proforma', numero: d.proformaNumero, data: quando,
-    cliente: { nome: d.cliente, indirizzo: d.clienteInd, cap: d.clienteCap, comune: d.clienteCom,
+    cliente: { nome: d.cliente, indirizzo: d.clienteInd, cap: d.clienteCap, comune: d.clienteCom, nazione: d.clienteNazione,
                prov: d.clienteProv, cf: d.clienteCf, piva: d.clientePiva, pec: d.pec },
     oggetto: premessaDa(d), voci, spese: speseNelFile(d),
     opz: { aliquotaCassa: Number(d.aliquotaCassa) || 0, aliquotaIva: Number(d.aliquotaIva) || 0,
@@ -10994,6 +11056,18 @@ function disegnaRevisione() {
     + '<div class="fg2">' + t('Partita IVA', 'clientePiva') + t('Codice fiscale', 'clienteCf') + '</div>'
     + '<div class="fg2">' + t('Indirizzo *', 'clienteInd') + t('CAP *', 'clienteCap') + '</div>'
     + '<div class="fg2">' + t('Comune *', 'clienteCom') + t('Provincia', 'clienteProv') + '</div>'
+    + (d.pa ? '' : '<div class="fg2"><div class="fg"><label class="fl">Nazione</label>'
+        + '<select class="fc" data-rev="clienteNazione">' + opzioniPaesi(d.clienteNazione) + '</select></div></div>')
+    + (!d.pa && eEstero(d.clienteNazione)
+        ? '<div class="ibox mb16" style="font-size:12.5px"><b>Cliente estero (' + esc(nomePaese(d.clienteNazione)) + ').</b> '
+          + 'Il file esce con codice destinatario <b>XXXXXXX</b>, il paese <b>' + esc(codPaese(d.clienteNazione))
+          + '</b> e l’identificativo <b>' + esc(idClienteEstero(d)) + '</b> (la partita IVA estera, altrimenti il codice fiscale), '
+          + 'senza codice fiscale, con CAP 00000 e senza provincia: il codice postale va davanti al comune. '
+          + 'Al cliente si manda la <b>copia di cortesia</b> (il PDF): l’XML va solo allo SdI.'
+          + '<div style="margin-top:6px"><b>IVA</b>: a un <b>privato</b> estero, e per i servizi su <b>immobili in Italia</b>, '
+          + 'si applica l’IVA italiana. A un’<b>azienda</b> estera con partita IVA, per servizi non legati a immobili in Italia, '
+          + 'l’operazione può essere non soggetta (art. 7-ter DPR 633/72): in quel caso chiedi al commercialista prima di emettere.</div></div>'
+        : '')
 
     + (d.pa
         ? sez('Dati dell’affidamento', 'obbligatori in fattura verso la PA')
@@ -11141,6 +11215,13 @@ function revCambia(k, v) {
   if (k === 'proformaData' && REV._pfAuto) segui('proformaNumero', true, prossimaProforma(annoDi(v), REV.fattId));
   /* passando a ente pubblico, la scissione dei pagamenti e' la regola */
   if (k === 'pa' && REV.pa) REV.split = true;
+  /* cliente estero: codice destinatario XXXXXXX, e ritorno in Italia senza */
+  if (k === 'clienteNazione') {
+    REV.clienteNazione = codPaese(v);
+    if (eEstero(v)) REV.destinatario = 'XXXXXXX';
+    else if (String(REV.destinatario || '').toUpperCase() === 'XXXXXXX') REV.destinatario = '';
+    disegnaRevisione(); return;
+  }
   if (k === 'pa') { disegnaRevisione(); return; }   /* cambiano i campi mostrati */
   aggiornaTotali();
 }
@@ -11523,6 +11604,7 @@ function openCliente(id, presetNome) {
   el('cl-id').value    = id || '';
   el('cl-den').value   = c ? c.denominazione : (presetNome || '');
   el('cl-tipo').value  = c ? (c.tipo || 'societa') : 'societa';
+  el('cl-naz').innerHTML = opzioniPaesi(c ? c.nazione : 'IT'); hintNazioneCliente();
   el('cl-piva').value  = c ? (c.piva || '') : '';
   el('cl-cf').value    = c ? (c.cf || '') : '';
   el('cl-sdi').value   = c ? (c.sdi || '') : '';
@@ -11565,6 +11647,15 @@ function openCliente(id, presetNome) {
   openM('m-cli');
 }
 
+/* Sotto la nazione, cosa cambia per un cliente estero */
+function hintNazioneCliente() {
+  const h = el('cl-naz-hint'); if (!h) return;
+  h.innerHTML = eEstero(el('cl-naz').value)
+    ? 'Cliente estero: in <b>Partita IVA</b> la partita IVA del suo paese (se è un’azienda); il codice fiscale solo se ne ha uno '
+      + 'italiano. Codice SDI, CAP italiano e provincia non servono: in <b>CAP</b> scrivi il codice postale del suo paese. '
+      + 'La fattura esce con codice destinatario XXXXXXX.'
+    : '';
+}
 async function saveCliente() {
   const den = el('cl-den').value.trim();
   if (!den) return toast('La denominazione è obbligatoria.', 'error');
@@ -11574,7 +11665,7 @@ async function saveCliente() {
   const prima = id ? byId(S.clienti, id) : null;
   const ente = !!(prima && prima.ente_pubblico) || /^[A-Z0-9]{6}$/i.test(g('cl-sdi') || '');
   const pay = {
-    denominazione: den, tipo: el('cl-tipo').value,
+    denominazione: den, tipo: el('cl-tipo').value, nazione: codPaese(el('cl-naz').value),
     piva: g('cl-piva'), cf: (ente ? cfODefault(g('cl-cf'), g('cl-piva')) : g('cl-cf')) || null, sdi: g('cl-sdi'), pec: g('cl-pec'),
     indirizzo: g('cl-ind'), cap: g('cl-cap'), comune: g('cl-com'), provincia: g('cl-prov'),
     referente: g('cl-ref'), referente_ruolo: g('cl-refr'),
@@ -11623,7 +11714,7 @@ function applicaCliente(cid) {
     cliente_id: c.id, client: c.denominazione,
     cliente_piva: c.piva, cliente_cf: c.cf, cliente_sdi: c.sdi, cliente_pec: c.pec,
     cliente_indirizzo: c.indirizzo, cliente_cap: c.cap,
-    cliente_comune: c.comune, cliente_prov: c.provincia,
+    cliente_comune: c.comune, cliente_prov: c.provincia, cliente_nazione: codPaese(c.nazione),
     referente: c.referente, referente_ruolo: c.referente_ruolo,
     referente_email: c.referente_email, referente_tel: c.referente_tel,
     referente_tec: c.referente_tec, referente_tec_ruolo: c.referente_tec_ruolo,
@@ -11643,7 +11734,7 @@ function applicaCliente(cid) {
 const CAMPI_CLIENTE = [
   ['denominazione', 'client'], ['piva', 'cliente_piva'], ['cf', 'cliente_cf'], ['sdi', 'cliente_sdi'],
   ['pec', 'cliente_pec'], ['indirizzo', 'cliente_indirizzo'], ['cap', 'cliente_cap'],
-  ['comune', 'cliente_comune'], ['provincia', 'cliente_prov'],
+  ['comune', 'cliente_comune'], ['provincia', 'cliente_prov'], ['nazione', 'cliente_nazione'],
   ['referente', 'referente'], ['referente_ruolo', 'referente_ruolo'],
   ['referente_email', 'referente_email'], ['referente_tel', 'referente_tel'],
   ['referente_tec', 'referente_tec'], ['referente_tec_ruolo', 'referente_tec_ruolo'],
@@ -11799,6 +11890,7 @@ async function creaClienteDaCommessa(d, cli) {
     denominazione: d.client, piva: d.cliente_piva, cf: d.cliente_cf,
     sdi: d.cliente_sdi, pec: d.cliente_pec, indirizzo: d.cliente_indirizzo,
     cap: d.cliente_cap, comune: d.cliente_comune, provincia: d.cliente_prov,
+    nazione: codPaese(d.cliente_nazione),
     referente: d.referente, referente_ruolo: d.referente_ruolo,
     referente_email: d.referente_email, referente_tel: d.referente_tel,
     referente_tec: d.referente_tec, referente_tec_ruolo: d.referente_tec_ruolo,
@@ -11970,7 +12062,7 @@ function clienteDalModulo() {
   const g = x => el(x).value.trim();
   const id = el('cl-id').value;
   return Object.assign({}, id ? byId(S.clienti, id) : {}, { id: id || null,
-    denominazione: g('cl-den'), tipo: el('cl-tipo').value, piva: g('cl-piva'), cf: g('cl-cf'), sdi: g('cl-sdi'),
+    denominazione: g('cl-den'), tipo: el('cl-tipo').value, nazione: codPaese(el('cl-naz').value), piva: g('cl-piva'), cf: g('cl-cf'), sdi: g('cl-sdi'),
     pec: g('cl-pec'), indirizzo: g('cl-ind'), cap: g('cl-cap'), comune: g('cl-com'), provincia: g('cl-prov'),
     referente: g('cl-ref'), referente_ruolo: g('cl-refr'), referente_email: g('cl-refe'), referente_tel: g('cl-reft'),
     referente_tec: g('cl-ref2'), referente_tec_ruolo: g('cl-ref2r'), referente_tec_email: g('cl-ref2e'),
@@ -14306,6 +14398,9 @@ function drawWizard() {
       + fld('CAP', 'w-ccap', d.cliente_cap) + fld('Comune', 'w-ccom', d.cliente_comune)
       + fld('Provincia', 'w-cprov', d.cliente_prov, 'MC')
       + '</div>'
+      + '<div class="fg2"><div class="fg"><label class="fl">Nazione</label><select class="fc" id="w-cnaz">'
+        + opzioniPaesi(d.cliente_nazione) + '</select>'
+        + '<div class="hint">Diversa da Italia: la fattura esce per cliente estero (codice destinatario XXXXXXX).</div></div></div>'
       + sez('Referente amministrativo', 'riceve la copia della fattura')
       + '<div class="fg3">'
       + fld('Nominativo', 'w-ref', d.referente) + fld('Ruolo', 'w-refr', d.referente_ruolo, 'Es. Amministrazione')
@@ -14680,6 +14775,7 @@ function wzCollect() {
     cliente_sdi: g('w-csdi') || null, cliente_pec: g('w-cpec') || null,
     cliente_indirizzo: g('w-cind') || null, cliente_cap: g('w-ccap') || null,
     cliente_comune: g('w-ccom') || null, cliente_prov: g('w-cprov') || null,
+    cliente_nazione: el('w-cnaz') ? codPaese(el('w-cnaz').value) : codPaese(WZ.d.cliente_nazione),
     description: el('w-desc') ? el('w-desc').value.trim() || null : null
   });
   /* L'importo lo governano gli atti quando ci sono: rimandarlo indietro
@@ -15844,6 +15940,7 @@ document.addEventListener('DOMContentLoaded', () => {
   el('va-del').onclick  = () => delVar(el('va-id').value);
   el('cl-save').onclick = saveCliente;
   /* Codice ufficio di un ente pubblico (6 caratteri): i dati dall'Indice PA */
+  el('cl-naz').addEventListener('change', hintNazioneCliente);
   el('cl-sdi').addEventListener('change', () => {
     const c = el('cl-sdi').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (c.length !== 6) { el('cl-ipa').innerHTML = ''; return; }

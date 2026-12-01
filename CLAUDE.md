@@ -143,6 +143,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   per una fattura emessa.
 - **Spese anticipate** (diritti di segreteria, bolli, catasto): esenti IVA
   art. 15 DPR 633/72, natura N1, fuori da imponibile, cassa e IVA.
+- **Clienti stranieri** (052): nazione del cliente (`clienti.nazione`,
+  `projects.cliente_nazione`, IT se non detto). Estero → codice destinatario
+  `XXXXXXX`, IdPaese estero + identificativo, niente codice fiscale, CAP
+  `00000`, niente provincia. Gli enti pubblici sono sempre IT.
 - **Enti pubblici**: formato FPA12, codice univoco ufficio (6 caratteri, con i
   dati dall'Indice PA), CIG, scissione dei pagamenti.
 - Tutti gli importi di riepilogo sono **imponibili**, salvo dove è scritto

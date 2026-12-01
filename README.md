@@ -69,6 +69,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 48. [`sql/049_allinea_stato_commesse.sql`](sql/049_allinea_stato_commesse.sql) — allineamento una tantum delle commesse già incoerenti
 49. [`sql/050_ripristino_copia.sql`](sql/050_ripristino_copia.sql) — ripristino da una copia di sicurezza senza far scattare gli automatismi
 50. [`sql/051_dati_studio.sql`](sql/051_dati_studio.sql) — dati dello studio (polizza, recapiti, IBAN) modificabili dall'app; la legge ogni utente attivo, la scrive solo un amministratore
+51. [`sql/052_clienti_esteri.sql`](sql/052_clienti_esteri.sql) — clienti stranieri: la nazione del cliente in anagrafica e nella commessa
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -1173,6 +1174,34 @@ chi la chiama e numera solo le fatture che quella persona può già modificare.
 Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
+
+## Clienti stranieri (migrazione 052)
+
+Nella scheda **Clienti** e nel modulo della commessa c'è la **Nazione** del
+cliente (Italia se non detto). Con una nazione diversa la fattura esce come
+chiedono le FAQ dell'Agenzia delle Entrate sulle *fatture verso soggetti
+stranieri*:
+
+- codice destinatario **XXXXXXX** (il cliente estero riceve la **copia di
+  cortesia** in PDF; l'XML va solo allo SdI, che lo trasmette all'Agenzia);
+- nel blocco della partita IVA il **paese** del cliente (es. `NL`) e un
+  **identificativo**: la partita IVA estera senza prefisso e senza punti,
+  altrimenti il codice fiscale (anche italiano), altrimenti `99999999999` — lo
+  SdI non lo controlla;
+- **niente codice fiscale**, anche per un privato;
+- indirizzo con la **Nazione**, **CAP 00000** e **niente provincia**: il codice
+  postale vero va davanti al comune («2741 KA Waddinxveen»);
+- nel PDF l'indirizzo finisce con il nome del paese e la partita IVA si legge
+  «VAT …».
+
+Per un cliente estero non servono codice SDI, CAP italiano e codice fiscale:
+l'anagrafica non li chiede. Nella finestra di revisione si può cambiare la
+nazione per quel documento, e un riquadro ricorda la regola dell'**IVA**: a un
+privato estero, e per i servizi su immobili in Italia, si applica l'IVA
+italiana; a un'azienda estera con partita IVA, per servizi non legati a immobili
+in Italia, l'operazione può essere non soggetta (art. 7-ter DPR 633/72) — da
+verificare con il commercialista prima di emettere. Validato con lo schema
+ufficiale FPR12. Gli enti pubblici restano sempre italiani.
 
 ## Enti pubblici: identificati con il codice fiscale, senza «IT»
 

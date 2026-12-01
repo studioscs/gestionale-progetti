@@ -1504,6 +1504,53 @@ function launchOpts(){
     must(await p.evaluate(()=>__DB.clienti.some(c=>c.denominazione==='Costruzioni Alfa S.r.l.')),'non salvato');
     must(await p.locator('tbody tr[data-cli]').count()>=1,'non compare in elenco');
   });
+  await t('cliente straniero: nazione in anagrafica, nella commessa e fattura per l estero',async()=>{
+    await p.click('[data-newcli]'); await p.waitForSelector('#m-cli.show');
+    must(await p.inputValue('#cl-naz')==='IT','la nazione proposta non è Italia');
+    await p.fill('#cl-den','Prova Estera Privata');
+    await p.selectOption('#cl-naz','NL');
+    must(/XXXXXXX/.test(await p.textContent('#cl-naz-hint')),'manca la spiegazione per il cliente estero');
+    await p.fill('#cl-cf','PRVSTR78C50Z146C');
+    await p.fill('#cl-ind','Henegouwerweg 102a'); await p.fill('#cl-cap','2741 KA');
+    await p.fill('#cl-com','Waddinxveen'); await p.fill('#cl-refe','prova@esempio.nl'); await p.fill('#cl-reft','+31 600000');
+    await p.click('#cl-save'); await p.waitForTimeout(1000);
+    const g=await p.evaluate(async()=>{
+      const c=__DB.clienti.find(x=>x.denominazione==='Prova Estera Privata');
+      const r={naz:c&&c.nazione, mancano:c?datiMancantiCliente(c):null};
+      /* una commessa del cliente, come la fa il modulo */
+      const {data:pr}=await SB.from('projects').insert({name:'2026_97_Prova estero',codice:'2026_97',status:'attivo',
+        client:c.denominazione,cliente_id:c.id}).select().single();
+      await loadAll(true); const prima=Object.assign({},c);
+      await propagaCliente(byId(S.clienti,c.id),null,Object.assign({},prima,{nazione:'IT'}));
+      r.commessa=(__DB.projects.find(x=>x.id===pr.id)||{}).cliente_nazione;
+      await loadAll(true);
+      const {data:f}=await SB.from('commessa_fatture').insert(__conIsa({project_id:pr.id,descrizione:'Rilievo',
+        imponibile:1000,stato:'da_emettere',ordine:1})).select().single();
+      await loadAll(true);
+      openRevisione(f.id); await new Promise(z=>setTimeout(z,400));
+      r.aperta=el('m-rev').classList.contains('show');
+      r.box=el('rev-body').textContent; r.naz=(document.querySelector('[data-rev="clienteNazione"]')||{}).value;
+      const d=Object.assign({},REV,{numero:REV.numero||'99/FE',data:REV.data||todayISO()});
+      r.err=validaFattura(d); r.xml=xmlDaDati(d).xml||'';
+      closeM('m-rev');
+      __DB.commessa_fatture=__DB.commessa_fatture.filter(x=>x.id!==f.id);
+      __DB.projects=__DB.projects.filter(x=>x.id!==pr.id);
+      __DB.clienti=__DB.clienti.filter(x=>x.id!==c.id);
+      await loadAll(true);
+      return r; });
+    must(g.naz==='NL','nazione salvata: '+g.naz);
+    must(g.mancano&&!g.mancano.length,'per un cliente estero chiede ancora: '+JSON.stringify(g.mancano));
+    must(g.commessa==='NL','la nazione non arriva alla commessa: '+g.commessa);
+    must(g.aperta&&/Cliente estero \(Paesi Bassi\)/.test(g.box)&&/XXXXXXX/.test(g.box),'la revisione non dice che è estero: '+g.box.slice(0,300));
+    must(g.naz==='NL','in revisione la nazione è: '+g.naz);
+    must(!g.err.length,'la fattura estera è bloccata: '+g.err.join(' / '));
+    must(/<CodiceDestinatario>XXXXXXX</.test(g.xml)&&/<IdPaese>NL<\/IdPaese><IdCodice>PRVSTR78C50Z146C</.test(g.xml)
+      &&/<CAP>00000<\/CAP><Comune>2741 KA Waddinxveen<\/Comune><Nazione>NL</.test(g.xml),'XML: '+g.xml.slice(0,200));
+  });
+  await t('il wizard ha la nazione del committente',async()=>{
+    const ok=await p.evaluate(()=>{ openNewProj(); const r=!!el('w-cnaz')&&el('w-cnaz').value==='IT'; closeM('m-proj'); return r; });
+    must(ok,'manca la scelta della nazione nel modulo della commessa (o non parte da Italia)');
+  });
   await t('il wizard propone i clienti in anagrafica',async()=>{
     await p.click('.sn[data-page="projects"]'); await p.waitForTimeout(400);
     await p.click('[data-act="newproj"]'); await p.waitForSelector('#m-proj.show');

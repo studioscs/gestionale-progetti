@@ -13,7 +13,7 @@ const ctx={btoa,atob,unescape,encodeURIComponent,console,setTimeout,clearInterva
  window:{location:{href:''},innerWidth:1200,innerHeight:800},localStorage:{getItem:()=>null,setItem:noop},
  document:{getElementById:elStub,querySelector:elStub,querySelectorAll:()=>[],addEventListener:noop,createElement:elStub,body:elStub(),hidden:false}};
 ctx.globalThis=ctx; vm.createContext(ctx);
-vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa,cfODefault,pivaSenzaPaese});',ctx);
+vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa,cfODefault,pivaSenzaPaese,pdfDefinizione,eEstero,codPaese});',ctx);
 
 let fail=0; const t=(n,c,g)=>{ if(!c){fail++;console.log('  ✗',n,'→',JSON.stringify(g))} else console.log('  ✓',n); };
 
@@ -833,6 +833,44 @@ console.log('— PARTITA IVA DEL COMMITTENTE: NIENTE «IT» DAVANTI —');
     ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf);
   t('ente pubblico: il codice fiscale vuoto diventa la partita IVA',ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf==='00224000430',
     ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf);
+}
+
+console.log('— CLIENTE STRANIERO —');
+{
+  const comm=x=>(x.match(/<CessionarioCommittente>[\s\S]*?<\/CessionarioCommittente>/)||[''])[0];
+  const trasm=x=>(x.match(/<DatiTrasmissione>[\s\S]*?<\/DatiTrasmissione>/)||[''])[0];
+  /* privato residente nei Paesi Bassi, con un codice fiscale italiano */
+  ctx.S.projects.push({id:'est1',name:'Casa',client:'Vlasta Prova',cliente_nazione:'NL',cliente_cf:'PRVVST78C50Z146C',
+    cliente_indirizzo:'Henegouwerweg 102a',cliente_cap:'2741 KA',cliente_comune:'Waddinxveen',cliente_prov:'',cliente_sdi:'',cliente_pec:''});
+  const dE=Object.assign(ctx.datiFattura({project_id:'est1',descrizione:'Rilievo e pratica edilizia',imponibile:1000}),
+    {numero:'2026/090',data:'2026-12-01',progressivo:90});
+  t('cliente estero: codice destinatario XXXXXXX',dE.destinatario==='XXXXXXX',dE.destinatario);
+  t('cliente estero: per la validazione bastano nome e indirizzo',ctx.validaFattura(dE).length===0,ctx.validaFattura(dE));
+  const rE=ctx.xmlDaDati(dE);
+  t('cliente estero: XML generato',!rE.errori,rE.errori);
+  t('cliente estero: <CodiceDestinatario>XXXXXXX, nessuna PEC',/<CodiceDestinatario>XXXXXXX<\/CodiceDestinatario>/.test(trasm(rE.xml))&&!/PECDestinatario/.test(trasm(rE.xml)),trasm(rE.xml));
+  t('cliente estero: IdPaese NL e identificativo',/<IdFiscaleIVA><IdPaese>NL<\/IdPaese><IdCodice>PRVVST78C50Z146C<\/IdCodice><\/IdFiscaleIVA>/.test(comm(rE.xml)),comm(rE.xml));
+  t('cliente estero: niente codice fiscale',!/<CodiceFiscale>/.test(comm(rE.xml)),null);
+  t('cliente estero: CAP 00000, codice postale davanti al comune, niente provincia, Nazione NL',
+    /<CAP>00000<\/CAP><Comune>2741 KA Waddinxveen<\/Comune><Nazione>NL<\/Nazione>/.test(comm(rE.xml))&&!/<Provincia>/.test(comm(rE.xml)),comm(rE.xml));
+  t('cliente estero: la sede dello studio resta in Italia',/<CedentePrestatore>[\s\S]*<Nazione>IT<\/Nazione>[\s\S]*<\/CedentePrestatore>/.test(rE.xml),null);
+  t('cliente estero: formato dei privati FPR12',/<FormatoTrasmissione>FPR12/.test(rE.xml),null);
+  if(haXsd){ fs.writeFileSync("/tmp/fatt-estero.xml",rE.xml);
+    let out=''; try{out=execSync('xmllint --noout --schema '+XSD+' /tmp/fatt-estero.xml 2>&1').toString();}catch(e){out=String(e.stdout||e);}
+    t('cliente estero: VALIDO secondo lo schema ufficiale',/validates/.test(out),out); }
+  /* azienda estera con partita IVA scritta col prefisso del paese */
+  const az=ctx.xmlDaDati(Object.assign({},dE,{clientePiva:'NL 8530.43.871 B01',clienteCf:''}));
+  t('azienda estera: IdCodice = partita IVA senza prefisso e senza punti',/<IdPaese>NL<\/IdPaese><IdCodice>853043871B01<\/IdCodice>/.test(comm(az.xml)),comm(az.xml));
+  const senzaId=ctx.xmlDaDati(Object.assign({},dE,{clientePiva:'',clienteCf:''}));
+  t('estero senza nessun identificativo: codice convenzionale',!senzaId.errori&&/<IdCodice>99999999999<\/IdCodice>/.test(comm(senzaId.xml)),senzaId.errori||comm(senzaId.xml));
+  /* italiano: invariato */
+  const it=ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1});
+  t('cliente italiano: nazione IT e niente XXXXXXX',it.clienteNazione==='IT'&&it.destinatario!=='XXXXXXX',[it.clienteNazione,it.destinatario]);
+  /* un ente pubblico non diventa estero */
+  t('ente pubblico: resta IT',ctx.datiFattura({project_id:'pa1',descrizione:'x',imponibile:1}).clienteNazione==='IT',null);
+  /* PDF: il paese nell'indirizzo */
+  const def=JSON.stringify(ctx.pdfDefinizione(ctx.docProforma(dE)));
+  t('PDF: il paese nell indirizzo del destinatario',/PAESI BASSI/.test(def),null);
 }
 
 console.log('— RIFERIMENTO ALLA PROFORMA NELLE NOTE DELLA FATTURA —');
