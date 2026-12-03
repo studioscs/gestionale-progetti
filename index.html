@@ -1722,7 +1722,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.01.11';
+const VERSIONE = '2026.12.03.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1767,7 +1767,7 @@ const ERR_SOLA_LETTURA = { message: 'Il tuo account è in sola lettura: puoi con
 /* --------------------------------- STORE --------------------------------- */
 const S = {
   me: null, prof: null,
-  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, pfResp: '', pfCli: '', pfKpi: '', pfAnno: '', feAnno: 0, feResp: '', feCli: '', feKpi: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
+  profs: [], projects: [], tasks: [], fasi: [], pratiche: [], notifiche: [], contratti: [], fattRighe: [], spese: [], costiGen: [], costiAnno: null, preventivi: [], modelliPrev: [], prevStato: '', pratCat: [], prVista: 'pratiche', senzaPraticaTask: false, clDaCompletare: false, fmTutte: false, pfTutte: false, prevQ: '', pfResp: '', pfCli: '', pfKpi: '', pfAnno: '', feAnno: 0, feResp: '', feCli: '', feKpi: '', fzQ: '', presp: (() => { try { return localStorage.getItem('scs.pResp') || ''; } catch (e) { return ''; } })(), fzResp: (() => { try { return localStorage.getItem('scs.fzResp') || ''; } catch (e) { return ''; } })(), inRicorrenti: false, senzaRicorrenti: false,
   time: [], files: [],
   page: 'oggi', projId: null, tab: 'avanzamento',
   openGrp: new Set(), chat: {}, chatTask: {}, msgRecenti: [], fatture: [], clienti: [], costi: [], enti: [], sal: [], varianti: [], loaded: false, pollTimer: null,
@@ -6529,11 +6529,16 @@ function rPreventivi() {
   }
   const filtro = S.prevStato || '';
   el('crumb').textContent = 'Si parte da un modello, si mette il committente, e il PDF esce con i conti giusti.';
-  el('top-act').innerHTML = '<select class="sel" id="pv-filtro"><option value="">Tutti gli stati</option>'
+  el('top-act').innerHTML = '<input class="srch" id="pv-q" placeholder="Cerca: numero, committente, immobile, voce, importo…" value="'
+      + esc(S.prevQ || '') + '" autocomplete="off"> '
+    + '<select class="sel" id="pv-filtro"><option value="">Tutti gli stati</option>'
     + Object.keys(ST_PREV).map(k => '<option value="' + k + '"' + (k === filtro ? ' selected' : '') + '>'
         + ST_PREV[k][0] + '</option>').join('') + '</select> '
     + (canW() ? '<button class="btn btn-sm btn-p" id="pv-nuovo">&#43; Preventivo</button>' : '');
   el('pv-filtro').onchange = e => { S.prevStato = e.target.value; render(); };
+  /* la ricerca ridisegna la pagina a ogni lettera: il cursore torna dov'era */
+  el('pv-q').oninput = e => { S.prevQ = e.target.value; const pos = e.target.selectionStart; render();
+    const q = el('pv-q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (x) {} } };
   if (el('pv-nuovo')) el('pv-nuovo').onclick = () => nuovoPreventivo(modelliPreventivo()[0].chiave);
 
   const anno = today().getFullYear();
@@ -6561,7 +6566,16 @@ function rPreventivi() {
     + '</div><div class="hint" style="margin-top:8px">Con la matita si cambia il modello per i preventivi '
     + 'che verranno: quelli già fatti tengono il loro testo. Il pallino indica un modello già personalizzato.</div></div>';
 
+  /* CERCARE UN PREVENTIVO: ogni parola scritta deve comparire in numero
+     (84/26), data, committente, immobile, tipo, stato, commessa collegata,
+     voci o importo totale. */
+  const parole = normCerca(S.prevQ || '').split(' ').filter(Boolean);
+  const testoPrev = x => normCerca([numeroPreventivo(x), x.progressivo + '/' + x.anno, fdate(x.data), x.cliente_nome, x.cliente_pec,
+    x.immobile, x.titolo, (modelloDi(x.modello) || {}).nome, (ST_PREV[x.stato] || [x.stato])[0],
+    x.project_id ? pn(x.project_id) : '', (x.voci || []).map(v => v.descrizione).join(' '),
+    feuro(totalePreventivo(x)), totalePreventivo(x).toFixed(2)].join(' | '));
   const lista = tutti.filter(x => !filtro || x.stato === filtro)
+    .filter(x => !parole.length || (t => parole.every(w => t.indexOf(w) >= 0))(testoPrev(x)))
     .sort((a, b) => (b.anno - a.anno) || (b.progressivo - a.progressivo));
   const righe = lista.map(x => '<tr data-prev="' + x.id + '" style="cursor:pointer">'
       + '<td style="white-space:nowrap"><b>' + esc(numeroPreventivo(x)) + '</b>'
@@ -6579,11 +6593,11 @@ function rPreventivi() {
       + '</tr>').join('');
 
   el('page').innerHTML = kpis + (canW() ? modelli : '')
-    + '<div class="card"><div class="card-h"><span class="card-t">Preventivi</span></div>'
+    + '<div class="card"><div class="card-h"><span class="card-t">Preventivi' + (S.prevQ ? ' <span class="chip">' + lista.length + ' trovati</span>' : '') + '</span></div>'
     + (lista.length
         ? '<div class="tw"><table class="tsm pv-tab"><thead><tr><th>N.</th><th>Committente</th><th class="pv-nasc">Stato</th>'
           + '<th style="text-align:right">Totale</th><th class="pv-desk"></th></tr></thead><tbody>' + righe + '</tbody></table></div>'
-        : '<div class="empty"><i>📝</i><p>' + (filtro ? 'Nessun preventivo in questo stato.'
+        : '<div class="empty"><i>📝</i><p>' + (S.prevQ ? 'Nessun preventivo trovato per «' + esc(S.prevQ) + '».' : filtro ? 'Nessun preventivo in questo stato.'
             : 'Nessun preventivo ancora. Scegli un modello qui sopra.') + '</p></div>')
     + '</div>';
 }

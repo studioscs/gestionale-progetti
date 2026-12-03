@@ -4041,6 +4041,23 @@ function launchOpts(){
       await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
   });
   /* ---------------- PREVENTIVI ---------------- */
+  await t('preventivi: la casella cerca trova per committente, numero e voce',async()=>{
+    await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      await SB.from('preventivi').insert([{anno:2026,progressivo:901,data:'2026-10-01',stato:'bozza',cliente_nome:'Cercami Alfa',modello:'strutture',titolo:'P',voci:[{descrizione:'Relazione geotecnica speciale',importo:100,quantita:1}],articoli:[]},
+        {anno:2026,progressivo:902,data:'2026-10-02',stato:'inviato',cliente_nome:'Beta Costruzioni',modello:'perizie',titolo:'P',immobile:'VIA DEI CERCATORI 3',voci:[{descrizione:'Perizia',importo:200,quantita:1}],articoli:[]}]);
+      await loadAll(true); S.prevQ=''; go('preventivi'); });
+    await p.waitForTimeout(200);
+    const conta=async q=>{ await p.fill('#pv-q',q); await p.waitForTimeout(200);
+      return await p.evaluate(()=>[...document.querySelectorAll('#page tr[data-prev]')].map(r=>r.textContent)); };
+    let r=await conta('cercami');
+    must(r.length===1&&/Cercami Alfa/.test(r[0]),'per committente: '+r.length);
+    r=await conta('902/26'); must(r.length===1&&/Beta/.test(r[0]),'per numero: '+r.length);
+    r=await conta('geotecnica'); must(r.length===1&&/Cercami/.test(r[0]),'per voce: '+r.length);
+    r=await conta('cercatori beta'); must(r.length===1,'due parole: '+r.length);
+    must(await p.evaluate(()=>document.activeElement&&document.activeElement.id==='pv-q'),'scrivendo la casella perde il cursore');
+    await p.fill('#pv-q',''); await p.waitForTimeout(150);
+    await p.evaluate(async()=>{ S.prevQ=''; for(const x of S.preventivi.filter(x=>x.progressivo>=901&&x.progressivo<=902)) await SB.from('preventivi').delete().eq('id',x.id); await loadAll(true); });
+  });
   await t('la voce Preventivi c è, con i cinque modelli',async()=>{
     await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=false; });
     must(await p.locator('.sn[data-page="preventivi"]').count()===1,'manca la voce nel menu');

@@ -1319,6 +1319,14 @@ cui sono stati scritti. *Ripristina l'originale* torna al testo di partenza,
 `{{tel_studio}}`, `{{contatti_committente}}`: quando cambia la polizza si
 cambia una volta sola (`POLIZZA_STUDIO` in `index.html`).
 
+### Cercare un preventivo
+
+In alto nella pagina **Preventivi** c'è la casella **Cerca**: si scrive e
+l'elenco si restringe mentre si digita. Trova per numero (84/26), data,
+committente, immobile, tipo di preventivo, stato, commessa collegata, voci e
+importo totale; con più parole («cercatori beta») restano i preventivi che le
+contengono tutte. Si combina con il filtro degli stati.
+
 ### Duplicare un preventivo
 
 Il pulsante ⧉ nell'elenco (o *Duplica preventivo* nell'editor) apre un
