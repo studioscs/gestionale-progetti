@@ -1319,6 +1319,13 @@ cui sono stati scritti. *Ripristina l'originale* torna al testo di partenza,
 `{{tel_studio}}`, `{{contatti_committente}}`: quando cambia la polizza si
 cambia una volta sola (`POLIZZA_STUDIO` in `index.html`).
 
+### Spostare voci e articoli del preventivo
+
+Nel preventivo (e nel modello) le **voci** A, B, C… e gli **articoli** si
+riordinano: al computer si **trascinano** dalla maniglia ⠿ a sinistra (una
+linea blu mostra dove andranno), oppure — anche sul telefono — con le frecce
+**↑ ↓** accanto alla ✕. Le lettere si rifanno da sole nel nuovo ordine.
+
 ### Cercare un preventivo
 
 In alto nella pagina **Preventivi** c'è la casella **Cerca**: si scrive e

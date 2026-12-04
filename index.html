@@ -354,6 +354,12 @@ tbody tr:hover td { background:#f0f4f9; }
 .tagconto { display:inline-block; font-size:9.5px; font-weight:700; letter-spacing:.06em; padding:2px 7px; border-radius:10px; vertical-align:middle; white-space:nowrap; }
 .tc-comp { background:#EDE7F6; color:#4527A0; border:1px solid #B39DDB; }
 .tc-data { background:#E0F2F1; color:#00695C; border:1px solid #80CBC4; }
+.pv-maniglia { cursor:grab; color:var(--mut2); font-size:18px; line-height:1; padding:6px 2px 0; user-select:none; flex-shrink:0; }
+.pv-maniglia:hover { color:var(--navy); }
+@media (hover:none) { .pv-maniglia { display:none; } }
+.pv-trascinata { opacity:.45; }
+.pv-sopra { box-shadow:0 -3px 0 var(--blue); }
+.pv-sotto { box-shadow:0 3px 0 var(--blue); }
 .ck { width:19px; height:19px; border:2px solid var(--bord2); border-radius:5px; flex-shrink:0; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; color:transparent; font-size:12px; font-weight:700; background:#fff; transition:all .12s; }
 .ck:hover { border-color:var(--grn); background:var(--grnlt); }
 .ck.on { background:var(--grn); border-color:var(--grn); color:#fff; }
@@ -1722,7 +1728,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.03.01';
+const VERSIONE = '2026.12.04.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -6725,11 +6731,12 @@ function disegnaPrev() {
   }
   h += area('Intestazione dell’art. 1', 'oggetto', 2)
     + sez('Voci', 'si numerano da sole: A, B, C…')
-    + '<div id="pv-voci">' + d.voci.map((v, i) => '<div class="card" style="padding:10px;margin-bottom:8px">'
+    + '<div id="pv-voci">' + d.voci.map((v, i) => '<div class="card pv-trascina" data-drag="voci" data-dragi="' + i + '" style="padding:10px;margin-bottom:8px">'
         + '<div class="spread" style="gap:8px;align-items:flex-start">'
-          + '<b style="padding-top:8px">' + lettera(i) + '.</b>'
+          + maniglia() + '<b style="padding-top:8px">' + lettera(i) + '.</b>'
           + '<textarea class="fc" rows="2" data-pvv="' + i + '" data-k="descrizione" style="flex:1">' + esc(v.descrizione || '') + '</textarea>'
-          + '<button class="btn btn-xs" data-pvvdel="' + i + '" title="Togli la voce">&#10005;</button></div>'
+          + '<span class="row" style="gap:4px;flex-wrap:nowrap">' + frecce('voci', i, d.voci.length)
+          + '<button class="btn btn-xs" data-pvvdel="' + i + '" title="Togli la voce">&#10005;</button></span></div>'
         + '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center">'
           + '<label class="fl" style="margin:0">Importo €</label><input class="fc" type="number" step="0.01" data-pvv="' + i
             + '" data-k="importo" value="' + esc(v.importo) + '" style="width:120px">'
@@ -6738,11 +6745,10 @@ function disegnaPrev() {
           + '<span id="pv-vt-' + i + '" style="font-size:12px;color:var(--mut)"></span></div></div>').join('')
     + '</div><button class="btn btn-sm" data-pvvadd="1">&#43; Voce</button>'
     + sez('Articoli del contratto')
-    + '<div id="pv-art">' + d.articoli.map((a, i) => '<div class="card" style="padding:10px;margin-bottom:8px">'
-        + '<div class="spread" style="gap:8px"><input class="fc" data-pva="' + i + '" data-k="titolo" value="'
+    + '<div id="pv-art">' + d.articoli.map((a, i) => '<div class="card pv-trascina" data-drag="articoli" data-dragi="' + i + '" style="padding:10px;margin-bottom:8px">'
+        + '<div class="spread" style="gap:8px">' + maniglia() + '<input class="fc" data-pva="' + i + '" data-k="titolo" value="'
           + esc(a.titolo || '') + '" placeholder="ART. … (vuoto per un paragrafo senza titolo)" style="font-weight:600">'
-          + '<span class="row" style="gap:4px">'
-          + (i ? '<button class="btn btn-xs" data-pvasu="' + i + '" title="Sposta su">&#8593;</button>' : '')
+          + '<span class="row" style="gap:4px;flex-wrap:nowrap">' + frecce('articoli', i, d.articoli.length)
           + '<button class="btn btn-xs" data-pvadel="' + i + '" title="Togli l’articolo">&#10005;</button></span></div>'
         + '<textarea class="fc" rows="4" data-pva="' + i + '" data-k="testo" style="margin-top:6px">' + esc(a.testo || '') + '</textarea>'
         + '</div>').join('')
@@ -6836,6 +6842,38 @@ function pvInput(e) {
     const a = el('pv-anno'); if (a) a.textContent = '/ ' + String(PV.anno).slice(-2);
   }
 }
+/* SPOSTARE VOCI E ARTICOLI
+   Si trascinano dalla maniglia ⠿ (computer), oppure con le frecce ↑ ↓
+   (anche sul telefono, dove trascinare non funziona). Le lettere A, B, C si
+   rifanno da sole nel nuovo ordine. */
+const maniglia = () => '<span class="pv-maniglia" title="Trascina per spostare" aria-hidden="true">&#10303;</span>';
+const frecce = (lista, i, n) => (i ? '<button class="btn btn-xs" type="button" data-pvsposta="' + lista + '|' + i + '|-1" title="Sposta su">&#8593;</button>' : '')
+  + (i < n - 1 ? '<button class="btn btn-xs" type="button" data-pvsposta="' + lista + '|' + i + '|1" title="Sposta giù">&#8595;</button>' : '');
+function spostaInPrev(lista, da, a) {
+  const arr = PV && PV[lista]; if (!arr || da === a || da < 0 || a < 0 || da >= arr.length || a >= arr.length) return;
+  const [x] = arr.splice(da, 1); arr.splice(a, 0, x);
+  disegnaPrev();
+}
+let PV_DRAG = null;
+function preparaTrascina(box) {
+  box.addEventListener('mousedown', e => { const m = e.target.closest('.pv-maniglia');
+    const c = m && m.closest('.pv-trascina'); if (c) c.draggable = true; });
+  box.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('.pv-trascina'); if (!c || !c.draggable) return;
+    PV_DRAG = { lista: c.dataset.drag, i: Number(c.dataset.dragi) };
+    try { e.dataTransfer.setData('text/plain', String(PV_DRAG.i)); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+    c.classList.add('pv-trascinata'); });
+  const pulisci = () => qsa('.pv-sopra,.pv-sotto', box).forEach(x => x.classList.remove('pv-sopra', 'pv-sotto'));
+  box.addEventListener('dragover', e => { if (!PV_DRAG) return; const c = e.target.closest('.pv-trascina');
+    if (!c || c.dataset.drag !== PV_DRAG.lista) return; e.preventDefault(); pulisci();
+    const r = c.getBoundingClientRect(); c.classList.add(e.clientY < r.top + r.height / 2 ? 'pv-sopra' : 'pv-sotto'); });
+  box.addEventListener('drop', e => { if (!PV_DRAG) return; const c = e.target.closest('.pv-trascina');
+    if (!c || c.dataset.drag !== PV_DRAG.lista) return; e.preventDefault();
+    const r = c.getBoundingClientRect(), dopo = e.clientY >= r.top + r.height / 2;
+    let a = Number(c.dataset.dragi) + (dopo ? 1 : 0); if (a > PV_DRAG.i) a--;
+    const d = PV_DRAG; PV_DRAG = null; pulisci(); spostaInPrev(d.lista, d.i, a); });
+  box.addEventListener('dragend', () => { PV_DRAG = null; pulisci();
+    qsa('.pv-trascina', box).forEach(c => { c.draggable = false; c.classList.remove('pv-trascinata'); }); });
+}
 function pvClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   const ds = b.dataset;
@@ -6843,8 +6881,7 @@ function pvClick(e) {
   if (ds.pvaadd)  { PV.articoli.push({ titolo: '', testo: '' }); return disegnaPrev(); }
   if (ds.pvvdel !== undefined) { PV.voci.splice(Number(ds.pvvdel), 1); return disegnaPrev(); }
   if (ds.pvadel !== undefined) { PV.articoli.splice(Number(ds.pvadel), 1); return disegnaPrev(); }
-  if (ds.pvasu !== undefined) { const i = Number(ds.pvasu);
-    const a = PV.articoli; [a[i - 1], a[i]] = [a[i], a[i - 1]]; return disegnaPrev(); }
+  if (ds.pvsposta) { const [lista, i, d] = ds.pvsposta.split('|'); return spostaInPrev(lista, Number(i), Number(i) + Number(d)); }
 }
 
 /* Voci e articoli come vanno salvati: senza le righe lasciate vuote */
@@ -16252,6 +16289,7 @@ document.addEventListener('DOMContentLoaded', () => {
   el('pv-body').addEventListener('input',  pvInput);
   el('pv-body').addEventListener('change', pvInput);
   el('pv-body').addEventListener('click',  pvClick);
+  preparaTrascina(el('pv-body'));
   el('pv-save').onclick = () => PV && PV.modo === 'modello' ? salvaModello(false) : salvaPreventivo(false);
   el('pv-dup').onclick  = () => salvaModello(true);
   el('pv-ripr').onclick = ripristinaModello;

@@ -4041,6 +4041,22 @@ function launchOpts(){
       await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
   });
   /* ---------------- PREVENTIVI ---------------- */
+  await t('preventivo: le voci si spostano con le frecce e trascinandole',async()=>{
+    await p.evaluate(()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; go('preventivi'); nuovoPreventivo(modelliPreventivo()[0].chiave);
+      PV.voci=[{descrizione:'Prima',importo:1,quantita:1},{descrizione:'Seconda',importo:2,quantita:1},{descrizione:'Terza',importo:3,quantita:1}]; disegnaPrev(); });
+    await p.waitForSelector('#m-prev.show',{timeout:3000});
+    const ordine=()=>p.evaluate(()=>PV.voci.map(v=>v.descrizione).join(','));
+    await p.click('[data-pvsposta="voci|0|1"]'); await p.waitForTimeout(100);
+    must(await ordine()==='Seconda,Prima,Terza','freccia giù: '+await ordine());
+    await p.click('[data-pvsposta="voci|2|-1"]'); await p.waitForTimeout(100);
+    must(await ordine()==='Seconda,Terza,Prima','freccia su: '+await ordine());
+    /* trascinare la terza (Prima) sopra la prima */
+    const src=p.locator('[data-drag="voci"][data-dragi="2"] .pv-maniglia'), dst=p.locator('[data-drag="voci"][data-dragi="0"]');
+    await src.dragTo(dst,{targetPosition:{x:20,y:5}}); await p.waitForTimeout(200);
+    must(await ordine()==='Prima,Seconda,Terza','trascinando: '+await ordine());
+    must(await p.evaluate(()=>[...document.querySelectorAll('#pv-voci b')].map(b=>b.textContent).join(''))==='A.B.C.','le lettere non si rifanno');
+    await p.evaluate(()=>closeAll());
+  });
   await t('preventivi: la casella cerca trova per committente, numero e voce',async()=>{
     await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
       await SB.from('preventivi').insert([{anno:2026,progressivo:901,data:'2026-10-01',stato:'bozza',cliente_nome:'Cercami Alfa',modello:'strutture',titolo:'P',voci:[{descrizione:'Relazione geotecnica speciale',importo:100,quantita:1}],articoli:[]},
