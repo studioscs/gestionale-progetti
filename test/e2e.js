@@ -4463,8 +4463,9 @@ function launchOpts(){
     const tot=await p.evaluate(id=>{
       const pag='- Acconto alla firma pari al 50% delle prestazioni di cui ai punti 1A, 1B;\n'
         +'- Alla consegna della documentazione agli enti competenti, un importo pari al 100% (detratto quanto già pagato) delle prestazioni 1A, 1B.';
-      for(const x of [__DB.preventivi.find(y=>y.id===id), S.preventivi.find(y=>y.id===id)])
+      for(const x of [__DB.preventivi.find(y=>y.id===id), S.preventivi.find(y=>y.id===id)]){
         x.articoli=[{titolo:'ART. 5 MODALITÀ DI PAGAMENTO:',testo:pag}];
+        x.voci=[{descrizione:'Rilievo',importo:1000,quantita:1},{descrizione:'Progetto',importo:3000,quantita:1}]; }
       const x=S.preventivi.find(y=>y.id===id); return contiDocumento(x.voci).imponibile; },PVC.id);
     await p.evaluate(pid=>goProject(pid,'fatture'),pid); await p.waitForTimeout(500);
     const vista=await p.evaluate(()=>({btn:!!document.querySelector('[data-act="fattprev"]'),t:el('page').textContent}));
