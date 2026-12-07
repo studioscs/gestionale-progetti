@@ -143,6 +143,9 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   per una fattura emessa.
 - **Spese anticipate** (diritti di segreteria, bolli, catasto): esenti IVA
   art. 15 DPR 633/72, natura N1, fuori da imponibile, cassa e IVA.
+- **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
+  `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
+  sceglie sempre.
 - **Clienti stranieri** (052): nazione del cliente (`clienti.nazione`,
   `projects.cliente_nazione`, IT se non detto). Estero → codice destinatario
   `XXXXXXX`, IdPaese estero + identificativo, niente codice fiscale, CAP

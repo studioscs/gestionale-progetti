@@ -4435,8 +4435,15 @@ function launchOpts(){
       nomeCommessa('2026_45','Ventinove Srl',sintesiDaPreventivo({immobile:'VIA PALMIRO TOGLIATTI 1 - 20027 - RESCALDINA (MI)',modello:'x',titolo:'Verifica parete'}))]);
     must(imm[0].comune==='RESCALDINA'&&imm[0].indirizzo==='VIA PALMIRO TOGLIATTI 1'&&imm[1].comune==='OSIMO'&&imm[2].comune==='Recanati','lettura dell immobile: '+JSON.stringify(imm));
     must(imm[3]==='2026_45_VENTINOVE SRL_RESCALDINA - VERIFICA PARETE','nome di esempio: '+imm[3]);
+    /* dal preventivo la sezione non è scelta: senza, non si va avanti */
+    must(await p.inputValue('#w-sez')==='','dal preventivo la sezione è già scelta: '+(await p.inputValue('#w-sez')));
+    await p.click('#mp-next'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>WZ.step)===1,'senza sezione si passa al passo dopo');
+    await p.selectOption('#w-sez','perizie');
     await p.click('#mp-next'); await p.click('#mp-next'); await p.click('#mp-save');
     await p.waitForTimeout(1600);
+    must(await p.evaluate(id=>{ const x=__DB.preventivi.find(y=>y.id===id); const pr=x&&__DB.projects.find(y=>y.id===x.project_id); return pr&&pr.sezione; },PVC.id)==='perizie',
+      'la sezione scelta non è salvata');
     const r=await p.evaluate(id=>{ const x=__DB.preventivi.find(y=>y.id===id); const pr=x&&__DB.projects.find(y=>y.id===x.project_id);
       return {stato:x.stato,pr:pr&&{cli:pr.cliente_id,amount:Number(pr.amount)}}; },PVC.id);
     must(r.pr,'il preventivo non è collegato alla commessa');
@@ -4448,6 +4455,20 @@ function launchOpts(){
     must(at[0].tipo==='incarico'&&at[0].numero===1&&at[0].stato==='accettato'&&Math.abs(Number(at[0].importo)-PVC.imp)<0.01,'incarico: '+JSON.stringify(at[0]));
     must(at[0].preventivo_id===PVC.id&&at[0].riferimento.indexOf('Preventivo n. '+PVC.num+' del ')===0,'riferimento al preventivo: '+at[0].riferimento);
     must(/^A\. .* — /.test(at[0].note||''),'voci del preventivo non riportate nelle note: '+at[0].note);
+  });
+  await t('Progetti divisi in sezioni: la fila filtra e conta',async()=>{
+    await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); S.psez=''; go('projects'); });
+    await p.waitForTimeout(400);
+    const g=await p.evaluate(()=>({n:document.querySelectorAll('[data-psez]').length, tutte:S.projects.filter(x=>!x.archiviato).length,
+      txt:el('p-sez').textContent}));
+    must(g.n===6&&/Perizie immobiliari/.test(g.txt)&&/CTU · CTP/.test(g.txt)&&/propedeutiche/.test(g.txt),'fila delle sezioni: '+g.txt);
+    await p.click('[data-psez="perizie"]'); await p.waitForTimeout(300);
+    const h=await p.evaluate(()=>({sez:S.psez, card:[...document.querySelectorAll('#page [data-proj]')].map(x=>byId(S.projects,x.dataset.proj)).filter(Boolean).map(x=>x.sezione||'progetti')}));
+    must(h.sez==='perizie'&&h.card.length>=1&&h.card.every(x=>x==='perizie'),'filtro perizie: '+JSON.stringify(h));
+    /* una commessa nuova da qui nasce già in questa sezione */
+    const n=await p.evaluate(()=>{ openNewProj(); const v=el('w-sez').value; closeM('m-proj'); return v; });
+    must(n==='perizie','la nuova commessa non parte dalla sezione aperta: '+n);
+    await p.click('[data-psez=""]'); await p.waitForTimeout(200);
   });
   await t('il preventivo collegato porta alla sua commessa',async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); go('preventivi'); });

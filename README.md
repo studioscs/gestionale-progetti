@@ -70,6 +70,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 49. [`sql/050_ripristino_copia.sql`](sql/050_ripristino_copia.sql) — ripristino da una copia di sicurezza senza far scattare gli automatismi
 50. [`sql/051_dati_studio.sql`](sql/051_dati_studio.sql) — dati dello studio (polizza, recapiti, IBAN) modificabili dall'app; la legge ogni utente attivo, la scrive solo un amministratore
 51. [`sql/052_clienti_esteri.sql`](sql/052_clienti_esteri.sql) — clienti stranieri: la nazione del cliente in anagrafica e nella commessa
+52. [`sql/053_sezioni_commesse.sql`](sql/053_sezioni_commesse.sql) — le commesse divise in sezioni (progetti, perizie, CTU/CTP, gare, propedeutiche)
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -1187,6 +1188,31 @@ chi la chiama e numera solo le fatture che quella persona può già modificare.
 Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
+
+## Progetti divisi in sezioni (migrazione 053)
+
+In cima alla pagina **Progetti** c'è una fila di pulsanti, uno per sezione, con il
+numero di commesse:
+
+- **Progetti · DL · consulenze**
+- **Perizie immobiliari**
+- **CTU · CTP**
+- **Gare e consulenze per imprese**
+- **Accessi agli atti e propedeutiche** (lavoro fatto prima che l'incarico sia conferito)
+
+più **Tutte**. Il numero tiene conto degli altri filtri (stato, responsabile, ricerca);
+la sezione scelta resta per la volta dopo. Con «Tutte» ogni scheda dice la sua
+sezione.
+
+Ogni commessa ha la sua **Sezione** nel modulo (passo 1, sezione «Commessa»):
+
+- una commessa nuova parte dalla sezione che si sta guardando (o «Progetti»);
+- una commessa **dal preventivo** non ha la sezione scelta: va indicata, e senza
+  non si va avanti;
+- si cambia dalla **Modifica** della commessa, per esempio quando dopo un accesso
+  agli atti l'incarico viene conferito.
+
+Le commesse che c'erano partono tutte da «Progetti».
 
 ## Clienti stranieri (migrazione 052)
 

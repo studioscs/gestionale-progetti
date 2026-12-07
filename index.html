@@ -1728,7 +1728,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.07.01';
+const VERSIONE = '2026.12.07.02';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1788,6 +1788,7 @@ const S = {
   pq:'',  pst:'', par:'',        // commesse: ricerca, stato, archiviate
   /* Vista dell'elenco commesse: schede o righe. Resta come l'hai lasciata,
      perche' e' una preferenza di chi guarda e non un filtro da rifare ogni volta. */
+  psez: (() => { try { return localStorage.getItem('scs-sezione-progetti') || ''; } catch (e) { return ''; } })(),
   pvista: (() => { try { return localStorage.getItem('scs-vista-progetti') || 'griglia'; }
                    catch (e) { return 'griglia'; } })(),
   /* L'elenco parte dal codice commessa crescente: e' l'ordine con cui lo studio
@@ -1987,7 +1988,8 @@ const MIGRAZIONI = {
   '042_costi_ricorrenti':    ['ricorrente','scadenza','origine_id'],
   '043_intestatario_fattura': ['intestatario'],
   '044_motivo_incasso':      ['motivo_incasso'],
-  '052_clienti_esteri':      ['nazione','cliente_nazione']
+  '052_clienti_esteri':      ['nazione','cliente_nazione'],
+  '053_sezioni_commesse':    ['sezione']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -4599,7 +4601,8 @@ function projCard(p) {
       + esc(p.name) + '</span>'
     + (p.archiviato ? '<span class="chip">archiviata</span>' : bdg(p.status, ST_PROJ)) + '</div>'
     + '<div style="font-size:12px;color:var(--mut);margin-bottom:10px">' + esc(p.client || 'Cliente non indicato')
-    + (p.comune ? ' · ' + esc(p.comune) : '') + '</div>'
+    + (p.comune ? ' · ' + esc(p.comune) : '')
+    + (!S.psez ? ' · <span title="Sezione">' + nomeSezione(sezioneDi(p)) + '</span>' : '') + '</div>'
     + '<div class="pb"><div class="pbf" style="width:' + pr.pct + '%"></div></div>'
     + '<div class="spread" style="margin-top:6px;font-size:11px;color:var(--mut)">'
       + '<span>' + pr.done + '/' + pr.tot + ' attività · ' + pr.pct + '%</span>'
@@ -7067,6 +7070,8 @@ async function commessaDaPreventivo(id) {
   if (c && c.ente_pubblico) Object.assign(WZ.d, { ente_pubblico: true, split_payment: c.split_payment !== false,
     codice_ufficio: c.codice_ufficio || null });
   WZ.daPrev = x.id;
+  /* dal preventivo la sezione si sceglie ogni volta: non si indovina */
+  WZ.d.sezione = null;
   el('mp-t').textContent = 'Nuova Commessa dal preventivo ' + numeroPreventivo(x);
   drawWizard();
 }
@@ -11608,6 +11613,19 @@ function mostraContenuto(id) {
 /* ===========================================================================
    PAGINA: PROGETTI
    =========================================================================== */
+/* LE SEZIONI DELLA PAGINA PROGETTI (migrazione 053)
+   Ogni commessa sta in una sezione; quelle di prima partono da «progetti».
+   Le propedeutiche sono il lavoro fatto prima che l'incarico sia conferito
+   (accessi agli atti, verifiche): conferito l'incarico, la commessa si
+   sposta di sezione dalla sua Modifica. */
+const SEZIONI = [
+  ['progetti',      'Progetti · DL · consulenze',        '&#128208;'],
+  ['perizie',       'Perizie immobiliari',               '&#127968;'],
+  ['ctu',           'CTU · CTP',                         '&#9878;&#65039;'],
+  ['gare',          'Gare e consulenze per imprese',     '&#127959;&#65039;'],
+  ['propedeutiche', 'Accessi agli atti e propedeutiche', '&#128194;']];
+const sezioneDi = p => SEZIONI.some(x => x[0] === (p && p.sezione)) ? p.sezione : 'progetti';
+const nomeSezione = k => (SEZIONI.find(x => x[0] === k) || SEZIONI[0])[1];
 function rProjects() {
   el('top-act').innerHTML =
       '<input class="srch" id="p-q" placeholder="Cerca commessa..." value="' + esc(S.pq || '') + '">'
@@ -11636,14 +11654,33 @@ function rProjects() {
   });
   drawProjects();
 }
+/* La fila delle sezioni, con quante commesse ha ciascuna (con gli altri filtri) */
+function filaSezioni(base) {
+  const n = k => base.filter(p => sezioneDi(p) === k).length;
+  const b = (k, testo, quante) => '<button class="btn btn-sm' + ((S.psez || '') === k ? ' btn-p' : '') + '" data-psez="' + k + '">'
+    + testo + ' <span class="chip" style="margin-left:4px">' + quante + '</span></button>';
+  return '<div class="row mb16" id="p-sez" style="gap:6px;flex-wrap:wrap">'
+    + b('', 'Tutte', base.length)
+    + SEZIONI.map(x => b(x[0], x[2] + ' ' + x[1], n(x[0]))).join('') + '</div>';
+}
+function legaFilaSezioni() {
+  qsa('[data-psez]').forEach(b => b.onclick = () => {
+    S.psez = b.dataset.psez || '';
+    try { localStorage.setItem('scs-sezione-progetti', S.psez); } catch (e) {}
+    drawProjects();
+  });
+}
 function drawProjects() {
+  setTimeout(legaFilaSezioni, 0);
   const q = (S.pq || '').toLowerCase();
   const ar = S.par || '';
-  const list = S.projects.filter(p => ar === 'all' ? true : ar === 'arch' ? p.archiviato : !p.archiviato)
+  const base = S.projects.filter(p => ar === 'all' ? true : ar === 'arch' ? p.archiviato : !p.archiviato)
     .filter(p => !S.pst || p.status === S.pst)
     .filter(p => !q || (p.name + ' ' + (p.client || '') + ' ' + (p.comune || '') + ' ' + (p.codice || '')).toLowerCase().includes(q))
     .filter(p => { const r = S.presp || ''; return !r || r === '_gruppi' ? true
       : r === '_nessuno' ? !p.owner_id : p.owner_id === r; });
+  const fila = filaSezioni(base);
+  const list = base.filter(p => !S.psez || sezioneDi(p) === S.psez);
 
   /* Perche' l'elenco e' corto: non e' un filtro dimenticato, e' la visibilita'. */
   const nota = vedeTutto() ? '' :
@@ -11652,9 +11689,9 @@ function drawProjects() {
     + 'pratica, ore registrate. Basta un aggancio e la commessa si vede <b>per intero</b>. '
     + 'Se ti aspetti una commessa che non c’è, chiedi a un amministratore di assegnarti qualcosa.</div>';
 
-  if (!list.length) return el('page').innerHTML = nota
+  if (!list.length) return el('page').innerHTML = nota + fila
     + '<div class="card"><div class="empty"><i>◫</i><p>'
-    + (ar === 'arch' ? 'Nessuna commessa archiviata.'
+    + (S.psez && base.length ? 'Nessuna commessa in «' + nomeSezione(S.psez) + '».' : ar === 'arch' ? 'Nessuna commessa archiviata.'
        : vedeTutto() ? 'Nessuna commessa trovata.' : 'Nessuna commessa assegnata a te.') + '</p>'
     + (canW() && ar !== 'arch' ? '<button class="btn btn-p" data-act="newproj" style="margin-top:10px">Crea la prima commessa</button>' : '') + '</div></div>';
 
@@ -11665,7 +11702,7 @@ function drawProjects() {
     : '<div class="g3">' + arr.slice().sort((a, b) => cmpCodice(a.codice, b.codice)).map(projCard).join('') + '</div>';
   /* raggruppate per responsabile: un titolo per persona, sotto le sue
      commesse; in fondo quelle senza responsabile */
-  el('page').innerHTML = nota + (S.presp === '_gruppi'
+  el('page').innerHTML = nota + fila + (S.presp === '_gruppi'
     ? perResponsabile(list, p => p.id).map(r => '<div class="spread" style="margin:4px 0 10px;padding:8px 12px;'
         + 'background:#DCE8F6;border-left:4px solid var(--navy);border-radius:6px;color:var(--navy)">'
         + '<span>&#128100; <b>' + esc(r.nome) + '</b> <span class="chip">' + r.voci.length + '</span></span>'
@@ -14583,7 +14620,9 @@ let WZ = null;
 
 function openNewProj() {
   WZ = { step:1, edit:null, rimuovi:false, tpl:'privato',
-         conds:['strutture','geologia','impianti','energetico','sicurezza','dl','catasto','agibilita'], d:{}, cli:{} };
+         conds:['strutture','geologia','impianti','energetico','sicurezza','dl','catasto','agibilita'],
+         /* la sezione che si sta guardando in Progetti, altrimenti «Progetti» */
+         d:{ sezione: S.psez || 'progetti' }, cli:{} };
   el('mp-t').textContent = 'Nuova Commessa';
   drawWizard(); openM('m-proj');
 }
@@ -14610,7 +14649,7 @@ function openEditProj(pid) {
   const p = byId(S.projects, pid); if (!p) return;
   WZ = { step:1, edit:pid, rimuovi:false,
          tpl: p.template_key || templateProbabile(pid) || 'vuoto',
-         conds:(p.condizioni || []).slice(), d:Object.assign({}, p) };
+         conds:(p.condizioni || []).slice(), d:Object.assign({}, p, { sezione: sezioneDi(p) }) };
   const c = p.cliente_id ? byId(S.clienti, p.cliente_id) : null;
   WZ.cli = c ? { cid: c.id, tipo: c.tipo || null, note: c.note || null } : {};
   el('mp-t').textContent = 'Modifica Commessa';
@@ -14704,6 +14743,11 @@ function drawWizard() {
         + '</div>'
       + '<div id="w-pa-box"' + (d.ente_pubblico ? '' : ' style="display:none"') + '>' + paBoxHtml(d) + '</div>'
       + sez('Commessa')
+      + '<div class="fg"><label class="fl">Sezione *</label><select class="fc" id="w-sez">'
+        + (d.sezione ? '' : '<option value="">— scegli in quale sezione va —</option>')
+        + SEZIONI.map(x => '<option value="' + x[0] + '"' + (d.sezione === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('')
+        + '</select><div class="hint">Dove compare nella pagina Progetti. Si cambia quando serve '
+        + '(per esempio quando l’incarico viene conferito dopo un accesso agli atti).</div></div>'
       + '<div class="fg2">'
       + fld('Nome commessa *', 'w-name', d.name)
       + fld('Codice commessa *', 'w-cod', d.codice || (WZ.edit ? '' : prossimoCodice()), 'Es. 2026_06')
@@ -15041,6 +15085,7 @@ function wzCollect() {
   const g = id => el(id) ? el(id).value.trim() : '';
   Object.assign(WZ.d, {
     name: g('w-name'), codice: g('w-cod') || null, client: g('w-cli') || null,
+    sezione: g('w-sez') || null,
     referente: g('w-ref') || null, referente_email: g('w-refe') || null,
     referente_tel: g('w-reft') || null, referente_ruolo: g('w-refr') || null,
     referente_tec: g('w-ref2') || null, referente_tec_email: g('w-ref2e') || null,
@@ -15090,6 +15135,7 @@ function wzCollect() {
 async function wzSave() {
   wzCollect();
   if (!WZ.d.name) { WZ.step = 1; drawWizard(); return toast('Il nome della commessa è obbligatorio.', 'error'); }
+  if (!WZ.d.sezione) { WZ.step = 1; drawWizard(); return toast('Scegli in quale sezione va la commessa.', 'error'); }
   if (!WZ.d.codice) { WZ.step = 1; drawWizard();
     return toast('Il codice commessa è obbligatorio: serve a ordinare e a ritrovare il lavoro.', 'error'); }
   const doppio = codiceOccupato(WZ.d.codice, WZ.edit);
@@ -16193,7 +16239,9 @@ document.addEventListener('DOMContentLoaded', () => {
   qsa('.ov').forEach(o => o.onmousedown = e => { if (e.target === o) closeM(o.id); });
 
   /* Modali */
-  el('mp-next').onclick = () => { wzCollect(); if (WZ.step === 1 && !WZ.d.name) return toast('Inserisci il nome della commessa.', 'error'); WZ.step++; drawWizard(); };
+  el('mp-next').onclick = () => { wzCollect(); if (WZ.step === 1 && !WZ.d.name) return toast('Inserisci il nome della commessa.', 'error');
+    if (WZ.step === 1 && !WZ.d.sezione) { if (el('w-sez')) el('w-sez').focus(); return toast('Scegli in quale sezione va la commessa.', 'error'); }
+    WZ.step++; drawWizard(); };
   el('mp-back').onclick = () => { wzCollect(); WZ.step--; drawWizard(); };
   el('mp-save').onclick = wzSave;
   el('ch-go').onclick = inviaChiedi;
