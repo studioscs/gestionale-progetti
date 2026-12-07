@@ -1351,6 +1351,35 @@ studio preliminare* — e il modello compare accanto agli altri, modificabile
 con la matita come quelli di base. Due modelli con lo stesso nome non si
 possono creare.
 
+### Dal preventivo accettato, gli scaglioni già proposti
+
+Nella scheda **Fatturazione** di una commessa nata da un preventivo accettato, finché
+non ci sono scaglioni, compare il riquadro **«Scaglioni proposti dal preventivo»**:
+il gestionale legge l'articolo **«Modalità di pagamento»** del preventivo, una rata
+per ogni riga che comincia con «-», e per ciascuna mostra le voci (1A, 1B, …) con i
+loro importi e la fase della commessa a cui si aggancia. Con **«Crea questi
+scaglioni»** nascono tutti, ciascuno con le sue voci, legati all'incarico del
+contratto.
+
+Come si legge una riga:
+
+- **la percentuale** («pari al 50%») vale per i **punti** indicati («punti 1A, 1B»,
+  anche «1A e 1B»); senza punti vale per tutte le voci;
+- **«detratto quanto già pagato / versato»**: la percentuale è il totale da
+  raggiungere su quelle voci, meno quanto chiesto nelle rate prima (per questo si
+  legge «fino al 100%»);
+- **«saldo»**: quello che resta di quelle voci;
+- le voci che **nessuna riga nomina** finiscono in un ultimo «Saldo», segnalato
+  in arancione da controllare;
+- la rata si aggancia alla fase che le somiglia: firma → fase delle firme (con la
+  data di oggi), consegna/deposito agli enti → fase della pratica, fine lavori o
+  documentazione finale → fase di chiusura, agibilità → agibilità. Alla chiusura
+  della fase lo scaglione diventa da solo una richiesta di fatturazione.
+
+Provato sui cinque modelli e sulle modalità di pagamento scritte a mano nei
+preventivi dello studio. Dopo la creazione gli scaglioni si correggono come gli
+altri; tipologia ISA e anno si scelgono quando si fattura.
+
 ### Il committente entra in anagrafica
 
 Salvando un preventivo, il committente scritto a mano diventa una **scheda in

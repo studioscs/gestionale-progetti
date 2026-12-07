@@ -13,7 +13,7 @@ const ctx={btoa,atob,unescape,encodeURIComponent,console,setTimeout,clearInterva
  window:{location:{href:''},innerWidth:1200,innerHeight:800},localStorage:{getItem:()=>null,setItem:noop},
  document:{getElementById:elStub,querySelector:elStub,querySelectorAll:()=>[],addEventListener:noop,createElement:elStub,body:elStub(),hidden:false}};
 ctx.globalThis=ctx; vm.createContext(ctx);
-vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa,cfODefault,pivaSenzaPaese,pdfDefinizione,eEstero,codPaese});',ctx);
+vm.runInContext(blocks.slice(0,5).join('\n;\n')+'\n;Object.assign(globalThis,{STUDIO,S,xmlFattura,xmlDaDati,datiFattura,calcolaDa,validaFattura,calcolaFattura,impFattura,ibanDi,ibanValido,ibanLeggibile,latin,ascii,causaleSpezzata,spezza,anteprimaCausale,premessaDa,speseDi,speseAperte,speseDaMettere,totSpese,etichettaSpesa,righeFattura,totRighe,byId,pd,iso,addD,esc,feuro,r2,contiDocumento,ripartisci,pdfDefinizione,docProforma,speseNelFile,MODELLI_BASE,compilaTesto,docPreventivo,modelliPreventivo,euroPdf,lettera,totalePreventivo,numeroPreventivo,prossimoPreventivo,numeroSuccessivo,contatoreDi,prossimoNumero,prossimaProforma,dellaSerie,serieFattura,numeroDoppio,emlBozza,TESTO_MAIL_PREVENTIVO,oggettoMailPreventivo,contiScaglione,totAnticipiRighe,eAnticipazione,daIncassareDi,DICITURA_SPESE,intestatarioDiverso,datiFatturaCommessa,cfODefault,pivaSenzaPaese,pdfDefinizione,eEstero,codPaese,rateDaPagamento});',ctx);
 
 let fail=0; const t=(n,c,g)=>{ if(!c){fail++;console.log('  ✗',n,'→',JSON.stringify(g))} else console.log('  ✓',n); };
 
@@ -833,6 +833,38 @@ console.log('— PARTITA IVA DEL COMMITTENTE: NIENTE «IT» DAVANTI —');
     ctx.datiFattura({project_id:'cf1',descrizione:'x',imponibile:1}).clienteCf);
   t('ente pubblico: il codice fiscale vuoto diventa la partita IVA',ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf==='00224000430',
     ctx.datiFattura({project_id:'cf2',descrizione:'x',imponibile:1}).clienteCf);
+}
+
+console.log('— SCAGLIONI DALLE MODALITÀ DI PAGAMENTO DEL PREVENTIVO —');
+{
+  /* tutti i modelli dello studio: le rate coprono le voci, ognuna per intero */
+  for(const m of ctx.MODELLI_BASE){
+    const voci=m.voci.map((v,i)=>Object.assign({},v,{importo:1000*(i+1),quantita:1}));
+    const r=ctx.rateDaPagamento({voci,articoli:m.articoli,immobile:'X'});
+    const tot=voci.reduce((a,v)=>a+v.importo,0), somma=(r||[]).reduce((a,x)=>a+x.righe.reduce((b,y)=>b+y.importo,0),0);
+    t('modello '+m.nome+': le rate sommano il totale delle voci',r&&Math.abs(somma-tot)<0.01,[somma,tot]);
+    t('modello '+m.nome+': la prima rata è l acconto alla firma',r&&/^Acconto alla firma/.test(r[0].descrizione),r&&r[0].descrizione);
+  }
+  const pv=x=>({immobile:'X',voci:[{descrizione:'Rilievo',importo:1000},{descrizione:'Progetto',importo:3000},{descrizione:'DL',importo:2000}],
+    articoli:[{titolo:'ART. 5 MODALITÀ DI PAGAMENTO:',testo:x}]});
+  /* «detratto quanto già pagato»: la percentuale è il totale da raggiungere */
+  const a=ctx.rateDaPagamento(pv('- Acconto alla firma pari al 30% dei punti 1A, 1B;\n- Alla consegna, un importo pari al 100% (detratto quanto già pagato) dei punti 1A, 1B;\n- A fine lavori il saldo del punto 1C.'));
+  t('acconto 30%: 300 + 900',a[0].righe.map(x=>x.importo).join()==='300,900',a[0].righe);
+  t('alla consegna il resto: 700 + 2100',a[1].righe.map(x=>x.importo).join()==='700,2100',a[1].righe);
+  t('saldo della DL: 2000',a[2].righe.length===1&&a[2].righe[0].importo===2000&&/saldo/.test(a[2].descrizione),a[2]);
+  /* senza «detratto» le percentuali sono quelle della rata */
+  const b=ctx.rateDaPagamento(pv('- Acconto alla firma 30%;\n- Alla consegna 70%'));
+  t('30% e 70% di tutte le voci',b.length===2&&b[0].righe.reduce((s,x)=>s+x.importo,0)===1800&&b[1].righe.reduce((s,x)=>s+x.importo,0)===4200,b.map(x=>x.righe));
+  /* una voce che nessuna riga nomina finisce in un saldo da controllare */
+  const c=ctx.rateDaPagamento(pv('- Acconto alla firma pari al 50% dei punti 1A, 1B;\n- Alla consegna il saldo dei punti 1A, 1B.'));
+  t('voce non nominata: ultimo saldo segnalato',c.length===3&&c[2].fuori&&c[2].righe[0].descrizione==='DL'&&c[2].righe[0].importo===2000,c[2]);
+  /* varianti scritte a mano nei preventivi dello studio */
+  const d=ctx.rateDaPagamento(pv('- Acconto alla firma una percentuale pari al 50% della spesa indicata ai punti 1A e 1B;\n- Alla consegna della documentazione il saldo della prestazione detratto quanto già pagato.'));
+  t('«1A e 1B» e saldo senza punti = tutte le voci',d.length===2&&d[0].quando==='Acconto alla firma'&&d[0].righe.length===2
+    &&d[1].righe.map(x=>x.importo).join()==='500,1500,2000',d.map(x=>[x.quando,x.righe]));
+  const e=ctx.rateDaPagamento(pv('- Acconto alla firma pari al 40% della spesa indicata al punto 1A;\n- Al raggiungimento dello stato di avanzamento strutturale pari al 50%, una pari percentuale del punto 1C;\n- Alla consegna della documentazione di fine lavori, il saldo relativo al 100% del punto 1C.'));
+  t('SAL al 50% e saldo della stessa voce',e[1].righe[0].importo===1000&&e[2].righe[0].importo===1000&&e[2].righe.length===1,e.map(x=>x.righe));
+  t('senza modalità di pagamento: niente proposta',ctx.rateDaPagamento({voci:[{descrizione:'x',importo:1}],articoli:[]})===null,null);
 }
 
 console.log('— CLIENTE STRANIERO —');

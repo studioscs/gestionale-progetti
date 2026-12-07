@@ -1728,7 +1728,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.04.01';
+const VERSIONE = '2026.12.07.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -8103,6 +8103,7 @@ function fatturePanel(pid) {
           + '<button class="btn btn-sm" data-nchiedi="" title="Dì all’amministrazione che si può fatturare">'
           + '📣 Chiedi di fatturare</button>'
           + '<button class="btn btn-p btn-sm" data-newfatt="">＋ Scaglione</button></span>' : '') + '</div>'
+    + riquadroPropostaScaglioni(p.id)
     + (list.length
         ? '<div class="tw"><table class="tsm"><thead><tr><th>Descrizione</th><th>Stato</th>'
           + '<th style="text-align:right">Imponibile</th><th style="text-align:right">Totale</th>'
@@ -10848,6 +10849,139 @@ async function delFatt(id) {
 }
 
 /* Scaglioni tipici di uno studio tecnico, agganciati alle fasi giuste */
+/* ===========================================================================
+   GLI SCAGLIONI DALLE MODALITA' DI PAGAMENTO DEL PREVENTIVO
+   Il preventivo accettato dice gia' come si paga, all'«ART. 5 MODALITÀ DI
+   PAGAMENTO»: una riga per rata, che comincia con «-», dice quando
+   («Acconto alla firma», «Alla consegna della documentazione...»), quanto
+   (una percentuale, o «il saldo») e di quali voci («punti 1A, 1B»: le voci
+   dell'art. 1, A la prima). Da qui si propongono gli scaglioni, ciascuno con
+   le sue voci e i loro importi:
+     - «detratto quanto già pagato/versato» = la percentuale e' il totale da
+       raggiungere su quelle voci, meno quanto chiesto nelle rate prima;
+       senza, la percentuale e' quella della rata;
+     - «saldo» senza percentuale = quello che resta di quelle voci;
+     - nessun punto indicato = tutte le voci;
+     - le voci che nessuna riga nomina finiscono in un ultimo «Saldo».
+   La rata si aggancia alla fase della commessa che le somiglia (firma,
+   consegna agli enti, fine lavori, agibilita'): alla sua chiusura diventa da
+   sola una richiesta di fatturazione. Si propone e basta: si creano con un
+   clic e poi si correggono come gli altri. */
+const indiceLettera = l => { l = String(l || '').toUpperCase();
+  return l.length === 1 ? l.charCodeAt(0) - 65 : (l.charCodeAt(0) - 64) * 26 + (l.charCodeAt(1) - 65); };
+function vociDelPreventivo(pv) {
+  return (pv.voci || []).filter(v => String(v.descrizione || '').trim() || Number(v.importo))
+    .map(v => ({ descrizione: String(v.descrizione || '').trim(), importo: contiDocumento([v]).righe[0].imponibile }));
+}
+function rateDaPagamento(pv) {
+  const art = (pv && pv.articoli || []).find(a => /PAGAMENT/i.test(a.titolo || ''));
+  if (!art) return null;
+  const voci = vociDelPreventivo(pv);
+  if (!voci.length) return null;
+  const testo = compilaTesto(art.testo || '', pv);
+  const linee = testo.split(/\n/).map(l => l.trim()).filter(l => /^[-–•*]/.test(l));
+  const gia = voci.map(() => 0), rate = [];
+  linee.forEach(l => {
+    const t = l.replace(/^[-–•*]\s*/, '').replace(/[;.\s]+$/, '');
+    const pm = t.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    const saldo = /\bsaldo\b/i.test(t);
+    if (!pm && !saldo) return;
+    const pct = pm ? Number(pm[1].replace(',', '.')) : 100;
+    let quali = [...t.matchAll(/\b\d([A-Z]{1,2})\b/g)].map(m => indiceLettera(m[1]))
+      .filter((i, k, a) => i >= 0 && i < voci.length && a.indexOf(i) === k);
+    if (!quali.length) quali = voci.map((v, i) => i);
+    const cumulata = /detratt|gi[aà]\s+(pagat|versat)|in precedenza/i.test(t) || saldo;
+    const righe = [];
+    quali.forEach(i => {
+      const resta = r2(voci[i].importo - gia[i]);
+      let imp = cumulata ? r2(voci[i].importo * pct / 100 - gia[i]) : r2(voci[i].importo * pct / 100);
+      imp = Math.max(0, Math.min(imp, resta));
+      if (imp > 0.004) { righe.push({ descrizione: voci[i].descrizione, importo: imp, voce: lettera(i) }); gia[i] = r2(gia[i] + imp); }
+    });
+    if (!righe.length) return;
+    /* «Acconto alla firma pari al 50% ...» → «Acconto alla firma» */
+    const quando = t.split(/\s+(?:pari|relativ[oa]|la somma|un importo|una percentuale|il saldo)\b|,/i)[0].trim() || 'Rata';
+    rate.push({ quando, testo: t, pct, saldo: saldo && !pm, righe,
+      descrizione: quando + ' — ' + (saldo ? 'saldo' : cumulata ? 'fino al ' + pct + '%' : pct + '%') + ' dei punti '
+        + [...new Set(righe.map(r => '1' + r.voce))].join(', ') });
+  });
+  /* le voci rimaste fuori: un ultimo saldo, da controllare */
+  const avanzo = voci.map((v, i) => ({ descrizione: v.descrizione, importo: r2(v.importo - gia[i]), voce: lettera(i) }))
+    .filter(r => r.importo > 0.004);
+  if (avanzo.length) rate.push({ quando: 'Saldo', testo: '', pct: null, saldo: true, righe: avanzo, fuori: true,
+    descrizione: 'Saldo — punti ' + avanzo.map(r => '1' + r.voce).join(', ') + ' (non indicati nelle modalità di pagamento)' });
+  return rate.length ? rate : null;
+}
+/* La fase della commessa a cui somiglia la rata */
+function faseDellaRata(pid, r) {
+  const fasi = fasiOf(pid), t = (r.quando + ' ' + r.testo).toLowerCase();
+  const trova = (...kk) => { for (const k of kk) { const f = fasi.find(x => x.fase_key === k); if (f) return f; } return null; };
+  if (/firma|sottoscri|accettazion/.test(t)) return trova('firme', 'avvio');
+  if (/agibilit/.test(t)) return trova('agibilita', 'chiusura');
+  if (/fine lavori|finale|collaud|chiusura/.test(t) || r.fuori) return trova('chiusura', 'collaudo', 'esecuzione');
+  if (/consegna|deposit|presentazion|enti|genio civile|pratica/.test(t)) return trova('titolo', 'istanze', 'deposito', 'esecutivo');
+  return null;
+}
+/* Il preventivo accettato da cui viene la commessa, se c'e' */
+function preventivoDellaCommessa(pid) {
+  const pp = (S.preventivi || []).filter(pv => pv.project_id === pid);
+  return pp.find(pv => { const a = attoDelPreventivo(pv); return a && a.tipo === 'incarico'; })
+    || pp.find(pv => pv.stato === 'accettato') || null;
+}
+function propostaScaglioni(pid) {
+  if (fattureOf(pid).length) return null;
+  const pv = preventivoDellaCommessa(pid); if (!pv) return null;
+  const rate = rateDaPagamento(pv); if (!rate) return null;
+  return { pv, rate: rate.map(r => Object.assign({}, r, { fase: faseDellaRata(pid, r),
+    imponibile: r2(r.righe.reduce((a, x) => a + x.importo, 0)) })) };
+}
+function riquadroPropostaScaglioni(pid) {
+  const pr = propostaScaglioni(pid); if (!pr) return '';
+  const tot = r2(pr.rate.reduce((a, r) => a + r.imponibile, 0));
+  return '<div class="ibox" style="margin-bottom:12px;font-size:12.5px">'
+    + '<div class="spread" style="gap:8px;flex-wrap:wrap"><span><b>Scaglioni proposti dal preventivo '
+    + esc(numeroPreventivo(pr.pv)) + '</b>, letti dalle <i>modalità di pagamento</i> (art. 5): totale '
+    + feuro(tot) + '.</span>'
+    + (canW() ? '<button class="btn btn-p btn-sm" data-act="fattprev">&#10133; Crea questi scaglioni</button>' : '') + '</div>'
+    + '<div class="tw" style="margin-top:8px"><table class="tsm"><thead><tr><th>Scaglione</th><th>Voci</th>'
+    + '<th>Fase</th><th style="text-align:right">Imponibile</th></tr></thead><tbody>'
+    + pr.rate.map(r => '<tr><td>' + esc(r.descrizione)
+        + (r.fuori ? '<div style="color:var(--ora);font-size:11.5px">voci che le modalità di pagamento non nominano: controlla</div>' : '')
+        + '</td><td style="font-size:11.5px">' + r.righe.map(x => esc('1' + x.voce + '. ' + x.descrizione.slice(0, 60)
+            + (x.descrizione.length > 60 ? '…' : '')) + ' <b>' + feuro(x.importo) + '</b>').join('<br>') + '</td>'
+        + '<td style="font-size:11.5px">' + (r.fase ? esc(r.fase.nome) : '<span style="color:var(--mut2)">—</span>') + '</td>'
+        + '<td style="text-align:right"><b>' + feuro(r.imponibile) + '</b></td></tr>').join('')
+    + '</tbody></table></div>'
+    + '<div class="hint" style="margin-top:6px">Ogni scaglione porta le sue voci con gli importi. Quelli agganciati a una fase '
+    + 'diventano richieste di fatturazione quando la fase si chiude; quello «alla firma» ha la data di oggi. '
+    + 'Dopo si correggono come gli altri.</div></div>';
+}
+async function scaglioniDalPreventivo(pid) {
+  const pr = propostaScaglioni(pid);
+  if (!pr) return toast('Niente da proporre: la commessa ha già degli scaglioni o il preventivo non ha modalità di pagamento leggibili.', 'error');
+  if (!confirm('Creo ' + pr.rate.length + ' scaglioni dal preventivo ' + numeroPreventivo(pr.pv) + ', con le loro voci. Procedo?')) return;
+  const atto = attoDelPreventivo(Object.assign({}, pr.pv, { project_id: pid }));
+  const isa = isaDellaCommessa(pid);
+  for (let i = 0; i < pr.rate.length; i++) {
+    const r = pr.rate[i];
+    const alla_firma = r.fase && ['firme', 'avvio'].indexOf(r.fase.fase_key) >= 0 || /firma/i.test(r.quando);
+    const { data, error } = await SB.from('commessa_fatture').insert(Object.assign({
+      project_id: pid, descrizione: r.descrizione, imponibile: r.imponibile,
+      fase_id: r.fase ? r.fase.id : null, contratto_id: atto ? atto.id : null,
+      ordine: i, stato: 'da_emettere', created_by: S.me.id,
+      data_prevista: alla_firma ? todayISO() : (r.fase && r.fase.data_fine_prevista) || null
+    }, isa)).select().single();
+    if (error) return sbErr(error, 'scaglioni dal preventivo');
+    const righe = r.righe.map((x, k) => Object.assign({ fattura_id: data.id, descrizione: x.descrizione,
+      importo: x.importo, ordine: k, art15: false, created_by: S.me.id },
+      isa.isa_tipo ? { isa_tipo: isa.isa_tipo, anno_competenza: isa.anno_competenza } : {}));
+    const { error: e2 } = await SB.from('commessa_fattura_righe').insert(righe);
+    if (e2) return sbErr(e2, 'voci dello scaglione');
+  }
+  await loadAll(true); render();
+  toast('Creati ' + pr.rate.length + ' scaglioni dal preventivo ' + numeroPreventivo(pr.pv), 'success');
+}
+
 async function scaglioniStandard(pid) {
   const p = byId(S.projects, pid); if (!p) return;
   if (fattureOf(pid).length) return toast('Ci sono già degli scaglioni.', 'error');
@@ -16529,6 +16663,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'riordina') return apriRiordino();
       if (a === 'pcnuova')  return apriVoceCatalogo(null);
       if (a === 'fattstd')  return scaglioniStandard(S.projId);
+      if (a === 'fattprev') return scaglioniDalPreventivo(S.projId);
       if (a === 'nuovaspesa') return openSpesa(null, S.projId);
       if (a === 'nuovoesterno') return openOre(S.projId, null, 'ext');
       if (a === 'expand')   { fasiOf(S.projId).forEach(x => S.openGrp.add(x.id)); return render(); }

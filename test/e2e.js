@@ -4457,6 +4457,33 @@ function launchOpts(){
     await p.click('tr[data-prev="'+PVC.id+'"] .pv-desk [data-proj="'+pid+'"]'); await p.waitForTimeout(400);
     must(await p.evaluate(pid=>S.projId===pid&&S.page==='project',pid),'il pulsante Commessa non apre la commessa');
   });
+  await t('dal preventivo accettato si propongono gli scaglioni delle modalità di pagamento',async()=>{
+    const pid=await p.evaluate(id=>__DB.preventivi.find(y=>y.id===id).project_id,PVC.id);
+    /* le modalità di pagamento come nei modelli dello studio */
+    const tot=await p.evaluate(id=>{
+      const pag='- Acconto alla firma pari al 50% delle prestazioni di cui ai punti 1A, 1B;\n'
+        +'- Alla consegna della documentazione agli enti competenti, un importo pari al 100% (detratto quanto già pagato) delle prestazioni 1A, 1B.';
+      for(const x of [__DB.preventivi.find(y=>y.id===id), S.preventivi.find(y=>y.id===id)])
+        x.articoli=[{titolo:'ART. 5 MODALITÀ DI PAGAMENTO:',testo:pag}];
+      const x=S.preventivi.find(y=>y.id===id); return contiDocumento(x.voci).imponibile; },PVC.id);
+    await p.evaluate(pid=>goProject(pid,'fatture'),pid); await p.waitForTimeout(500);
+    const vista=await p.evaluate(()=>({btn:!!document.querySelector('[data-act="fattprev"]'),t:el('page').textContent}));
+    must(vista.btn&&/Scaglioni proposti dal preventivo/.test(vista.t),'proposta non mostrata: '+vista.t.slice(0,300));
+    must(/Acconto alla firma — 50%/.test(vista.t)&&/fino al 100%/.test(vista.t),'rate non lette: '+vista.t.slice(0,400));
+    await p.click('[data-act="fattprev"]'); await p.waitForTimeout(1500);
+    const g=await p.evaluate(pid=>{ const ff=__DB.commessa_fatture.filter(f=>f.project_id===pid).sort((a,b)=>a.ordine-b.ordine);
+      return {n:ff.length, desc:ff.map(f=>f.descrizione), imp:ff.map(f=>Number(f.imponibile)), prev:ff.map(f=>f.data_prevista),
+        righe:ff.map(f=>__DB.commessa_fattura_righe.filter(r=>r.fattura_id===f.id).length),
+        sommaRighe:__DB.commessa_fattura_righe.filter(r=>ff.some(f=>f.id===r.fattura_id)).reduce((a,r)=>a+Number(r.importo),0),
+        contr:ff.every(f=>!!f.contratto_id), ancora:!!document.querySelector('[data-act="fattprev"]')}; },pid);
+    must(g.n===2,'scaglioni creati: '+JSON.stringify(g));
+    must(/^Acconto alla firma/.test(g.desc[0])&&g.prev[0]===await p.evaluate(()=>todayISO()),'acconto alla firma: '+JSON.stringify(g));
+    must(Math.abs(g.sommaRighe-tot)<0.01&&Math.abs(g.imp[0]+g.imp[1]-tot)<0.01&&Math.abs(g.imp[0]-tot/2)<0.02,
+      'importi: '+JSON.stringify(g)+' su '+tot);
+    must(g.righe.every(n=>n>=1),'gli scaglioni non hanno le loro voci: '+JSON.stringify(g.righe));
+    must(g.contr,'scaglioni non legati all incarico del contratto');
+    must(!g.ancora,'la proposta resta anche dopo averla usata');
+  });
   await t('dalla commessa un preventivo già intestato al committente',async()=>{
     const pid=await p.evaluate(()=>__DB.projects.find(x=>x.name==='Bagno Rossi').id);
     await p.evaluate(pid=>goProject(pid,'anagrafica'),pid); await p.waitForTimeout(400);
