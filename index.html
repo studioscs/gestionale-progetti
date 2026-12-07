@@ -66,6 +66,14 @@ textarea.fc { resize:vertical; min-height:64px; }
 .btn-g { background:var(--grn); color:#fff; border-color:var(--grn); }
 .btn-g:hover:not(:disabled) { background:#146c43; }
 .btn-sm { padding:4px 9px; font-size:12px; }
+/* Le sezioni di Progetti: pulsanti da toccare con un dito; sul telefono una
+   riga sola che scorre, invece di sei righe che spingono giu' le commesse. */
+#p-sez { display:flex; gap:6px; flex-wrap:wrap; }
+#p-sez .btn { min-height:36px; }
+@media (max-width: 700px) {
+  #p-sez { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; scrollbar-width:thin; }
+  #p-sez .btn { flex:0 0 auto; min-height:40px; white-space:nowrap; }
+}
 .btn-xs { padding:2px 7px; font-size:11px; }
 .btn-d { background:var(--redlt); color:var(--red); border-color:transparent; }
 .btn-d:hover:not(:disabled) { background:var(--red); color:#fff; }
@@ -1728,7 +1736,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.07.02';
+const VERSIONE = '2026.12.07.03';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -11659,7 +11667,7 @@ function filaSezioni(base) {
   const n = k => base.filter(p => sezioneDi(p) === k).length;
   const b = (k, testo, quante) => '<button class="btn btn-sm' + ((S.psez || '') === k ? ' btn-p' : '') + '" data-psez="' + k + '">'
     + testo + ' <span class="chip" style="margin-left:4px">' + quante + '</span></button>';
-  return '<div class="row mb16" id="p-sez" style="gap:6px;flex-wrap:wrap">'
+  return '<div class="mb16" id="p-sez">'
     + b('', 'Tutte', base.length)
     + SEZIONI.map(x => b(x[0], x[2] + ' ' + x[1], n(x[0]))).join('') + '</div>';
 }

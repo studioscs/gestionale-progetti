@@ -249,8 +249,12 @@ const SCHERMI=[
       must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
       const b=p.locator('[data-psez="perizie"]');
       must(await b.count()===1,'manca il pulsante delle perizie');
+      await b.scrollIntoViewIfNeeded(); await p.waitForTimeout(150);
       const box=await b.boundingBox();
-      must(box&&box.height>=28&&box.x>=0&&box.x+box.width<=w+1,'pulsante troppo piccolo o fuori: '+JSON.stringify(box));
+      must(box&&box.height>=34&&box.x>=0&&box.x+box.width<=w+1,'pulsante troppo piccolo o fuori: '+JSON.stringify(box));
+      /* sul telefono: una riga sola, non sei */
+      if(tipo==='telefono'&&w<700){ const alto=await p.evaluate(()=>el('p-sez').getBoundingClientRect().height);
+        must(alto<70,'la fila delle sezioni occupa troppe righe: alta '+Math.round(alto)); }
       await b.tap(); await p.waitForTimeout(300);
       must(await p.evaluate(()=>S.psez)==='perizie','il tocco non sceglie la sezione');
       await p.evaluate(()=>{ S.psez=''; drawProjects(); });
