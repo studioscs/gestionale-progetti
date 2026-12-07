@@ -229,6 +229,78 @@ const SCHERMI=[
         await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       }
     });
+    /* LE NOVITA' DI DICEMBRE: sezioni, scaglioni dal preventivo, clienti esteri */
+    const SBORDA_FINESTRA=`(()=>{
+      const m=document.querySelector('.ov.show .modal'); if(!m) return ['nessuna finestra aperta'];
+      const mr=m.getBoundingClientRect();
+      const dentroScroller=e=>{ let n=e.parentElement;
+        while(n&&n!==m){ const st=getComputedStyle(n);
+          if(st.overflowX==='auto'||st.overflowX==='scroll') return true; n=n.parentElement; }
+        return false; };
+      const fuori=[...m.querySelectorAll('*')].filter(e=>{ const r=e.getBoundingClientRect();
+        return r.width>0 && (r.right>mr.right+1 || r.right>window.innerWidth+1) && !dentroScroller(e); })
+        .map(e=>e.tagName.toLowerCase()+'#'+(e.id||'')+'."'+(e.textContent||'').trim().slice(0,20)+'"');
+      if(mr.left<-1||mr.right>window.innerWidth+1) fuori.unshift('finestra larga '+Math.round(mr.width));
+      return fuori; })()`;
+    await t(nome+': Progetti, la fila delle sezioni sta nello schermo e si tocca',async()=>{
+      await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); S.psez=''; go('projects'); });
+      await p.waitForTimeout(400);
+      const s=await p.evaluate(SBORDANO);
+      must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
+      const b=p.locator('[data-psez="perizie"]');
+      must(await b.count()===1,'manca il pulsante delle perizie');
+      const box=await b.boundingBox();
+      must(box&&box.height>=28&&box.x>=0&&box.x+box.width<=w+1,'pulsante troppo piccolo o fuori: '+JSON.stringify(box));
+      await b.tap(); await p.waitForTimeout(300);
+      must(await p.evaluate(()=>S.psez)==='perizie','il tocco non sceglie la sezione');
+      await p.evaluate(()=>{ S.psez=''; drawProjects(); });
+    });
+    await t(nome+': nel modulo della commessa Sezione e Nazione stanno dentro la finestra',async()=>{
+      await p.evaluate(()=>{ openNewProj(); }); await p.waitForTimeout(350);
+      must(await p.locator('#w-sez').count()===1&&await p.locator('#w-cnaz').count()===1,'mancano i campi Sezione o Nazione');
+      const s=await p.evaluate(SBORDA_FINESTRA);
+      must(!s.length,'oltre il bordo della finestra: '+s.slice(0,3).join(', '));
+      await p.keyboard.press('Escape'); await p.evaluate(()=>closeM('m-proj')); await p.waitForTimeout(200);
+    });
+    await t(nome+': la scheda cliente con nazione estera sta nello schermo',async()=>{
+      await p.evaluate(()=>{ openCliente(null); el('cl-naz').value='NL'; hintNazioneCliente(); }); await p.waitForTimeout(300);
+      const s=await p.evaluate(SBORDA_FINESTRA);
+      must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
+      await p.evaluate(()=>closeM('m-cli'));
+    });
+    await t(nome+': Fatturazione, la proposta degli scaglioni dal preventivo non sborda',async()=>{
+      await p.evaluate(async()=>{
+        const pid=S.projects.find(x=>x.codice==='MOB_01').id;
+        const {data:pv}=await SB.from('preventivi').insert({anno:2026,progressivo:901,stato:'accettato',project_id:pid,
+          cliente_nome:'Rossi Mario',data:'2026-03-01',
+          voci:[{descrizione:'Rilievo geometrico e restituzione grafica dello stato di fatto con accesso agli atti',importo:1500,quantita:1},
+                {descrizione:'Progettazione architettonica e pratica edilizia',importo:3500,quantita:1}],
+          articoli:[{titolo:'ART. 5 MODALITÀ DI PAGAMENTO:',testo:'- Acconto alla firma pari al 50% delle prestazioni di cui ai punti 1A, 1B;\n- Alla consegna della documentazione al cliente ed agli enti competenti, un importo pari al 100% (detratto quanto già pagato) delle prestazioni 1A, 1B.'}]
+        }).select().single();
+        await loadAll(true); goProject(pid,'fatture');
+      });
+      await p.waitForTimeout(500);
+      must(await p.locator('[data-act="fattprev"]').count()===1,'la proposta non compare');
+      const s=await p.evaluate(SBORDANO);
+      must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
+      const box=await p.locator('[data-act="fattprev"]').boundingBox();
+      must(box&&box.x>=0&&box.x+box.width<=w+1,'il pulsante Crea questi scaglioni esce dallo schermo');
+    });
+    await t(nome+': revisione della fattura a un cliente estero dentro lo schermo',async()=>{
+      await p.evaluate(async()=>{
+        const pid=S.projects.find(x=>x.codice==='MOB_01').id;
+        await SB.from('projects').update({cliente_nazione:'NL',cliente_indirizzo:'Henegouwerweg 102a',cliente_cap:'2741 KA',cliente_comune:'Waddinxveen'}).eq('id',pid);
+        const {data:f}=await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Rilievo e progetto',imponibile:1000,
+          stato:'da_emettere',ordine:9,isa_tipo:'C05',anno_competenza:2026}).select().single();
+        await loadAll(true); openRevisione(f.id);
+      });
+      await p.waitForTimeout(500);
+      const txt=await p.evaluate(()=>el('rev-body').textContent);
+      must(/Cliente estero/.test(txt),'la revisione non mostra il riquadro del cliente estero');
+      const s=await p.evaluate(SBORDA_FINESTRA);
+      must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
+      await p.evaluate(()=>closeM('m-rev'));
+    });
     await ctx.close();
   }
   await b.close();
