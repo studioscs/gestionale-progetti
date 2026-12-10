@@ -193,13 +193,29 @@ textarea.fc { resize:vertical; min-height:64px; }
   .riga-gruppo > td > div > span:first-child { white-space:normal; }
   #page { padding:12px; }
 
+  /* LE FINESTRE SU iPHONE
+     Safari (WebKit) calcola la larghezza delle finestre a modo suo: un campo,
+     una tendina o una parola lunga senza spazi (email, PEC, codici) poteva
+     allargare la finestra oltre lo schermo, cosa che il browser delle prove
+     non fa. Qui si fissa: la finestra e' larga quanto lo schermo, niente al
+     suo interno puo' allargarla, le parole lunghe vanno a capo, e il campo
+     data (che su iOS ha una larghezza sua) resta nella colonna. */
+  .ov { padding:10px; }
+  .ov .modal, .ov .modal-sm, .ov .modal-lg { width:100%; max-width:100%; min-width:0; }
+  .modal .mh, .modal .mb, .modal .mf { min-width:0; }
+  .modal .mb { overflow-x:hidden; overflow-wrap:anywhere; }
+  .modal .mh h3 { min-width:0; overflow-wrap:anywhere; }
+  .modal .fg, .modal .fc, .modal .sel, .modal input, .modal select, .modal textarea { min-width:0; max-width:100%; }
+  .modal input[type="date"].fc, .modal input[type="time"].fc { -webkit-appearance:none; appearance:none; min-height:38px; display:block; }
+
   /* Clienti: le schede al posto della tabella */
   .cli-schede { display:block; }
   .cli-tab { display:none; }
 
   /* Due colonne su uno schermo largo come una mano non sono due colonne:
      sono due colonne illeggibili. */
-  .fg2, .fg3 { grid-template-columns:1fr; }
+  .fg2, .fg3 { grid-template-columns:minmax(0,1fr); }
+  .fg2 > *, .fg3 > * { min-width:0; }
   .kgrid { grid-template-columns:1fr 1fr; gap:10px; }
   .kboard { grid-template-columns:1fr; }
   .card { padding:14px; }
@@ -1742,7 +1758,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.10.01';
+const VERSIONE = '2026.12.10.02';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
