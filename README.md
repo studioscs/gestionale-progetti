@@ -675,6 +675,11 @@ cassetto si richiuda, anche dopo *Copia di sicurezza* e *Ripristina da copia*.
 
 ---
 
+Sul telefono (fino a 760 px di larghezza) la pagina **Clienti** mostra una
+scheda per cliente (nome, indirizzo, P.IVA, SDI/PEC, referente con telefono ed
+email toccabili, commesse) al posto della tabella a sette colonne. Il menu
+chiuso non proietta più l'ombra sul bordo sinistro delle pagine.
+
 ## Fatturazione
 
 Il software di fatturazione sa emettere fatture ma **non sa nulla della commessa**:

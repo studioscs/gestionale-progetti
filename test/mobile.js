@@ -259,6 +259,28 @@ const SCHERMI=[
       must(await p.evaluate(()=>S.psez)==='perizie','il tocco non sceglie la sezione');
       await p.evaluate(()=>{ S.psez=''; drawProjects(); });
     });
+    await t(nome+': Clienti si leggono, sul telefono una scheda per cliente',async()=>{
+      await p.evaluate(async()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+        if(!S.clienti.length){ await SB.from('clienti').insert({denominazione:'COSTRUZIONI EDILI ROSSI & FIGLI S.R.L.',piva:'01234567890',
+          sdi:'ABC1234',indirizzo:'Via Giuseppe Garibaldi 123/B',cap:'62019',comune:'Recanati',provincia:'MC',referente:'Mario Rossi',
+          referente_email:'amministrazione@rossi-costruzioni.it',referente_tel:'+39 333 1234567'}); await loadAll(true); }
+        go('clienti'); });
+      await p.waitForTimeout(400);
+      const g=await p.evaluate(()=>{ const vis=e=>!!e&&e.getBoundingClientRect().height>0;
+        return {schede:vis(document.querySelector('.cli-schede')), tab:vis(document.querySelector('.cli-tab'))}; });
+      if(w<700) must(g.schede&&!g.tab,'sul telefono serve la scheda, non la tabella: '+JSON.stringify(g));
+      else must(g.tab&&!g.schede,'su schermo largo resta la tabella: '+JSON.stringify(g));
+      const s=await p.evaluate(SBORDANO);
+      must(!s.length,'oltre il bordo: '+s.slice(0,3).join(', '));
+      if(w<700){ await p.locator('.cli-schede [data-cli]').first().tap(); await p.waitForTimeout(300);
+        must(await p.evaluate(()=>el('m-cli').classList.contains('show')),'toccando la scheda non si apre il cliente');
+        await p.evaluate(()=>closeM('m-cli')); }
+    });
+    await t(nome+': a menu chiuso nessuna ombra sul bordo sinistro',async()=>{
+      const g=await p.evaluate(()=>{ const sd=el('side'); return {aperto:sd.classList.contains('aperto'), ombra:getComputedStyle(sd).boxShadow,
+        fisso:getComputedStyle(sd).position}; });
+      if(g.fisso==='fixed'&&!g.aperto) must(g.ombra==='none','il menu chiuso proietta ancora un ombra: '+g.ombra);
+    });
     await t(nome+': nel modulo della commessa Sezione e Nazione stanno dentro la finestra',async()=>{
       await p.evaluate(()=>{ openNewProj(); }); await p.waitForTimeout(350);
       must(await p.locator('#w-sez').count()===1&&await p.locator('#w-cnaz').count()===1,'mancano i campi Sezione o Nazione');
