@@ -13,6 +13,7 @@
     "playwright": "^1.49.0"
   },
   "devDependencies": {
+    "jszip": "^3.10.1",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.1",
     "pdfjs-dist": "^3.11.174",

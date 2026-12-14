@@ -1832,7 +1832,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.10';
+const VERSIONE = '2026.12.14.11';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13716,7 +13716,8 @@ const MODULI_REGIONE = {
   scia_alt: { nome: 'SCIA alternativa', titolo: 'SCIA alternativa al permesso di costruire', file: 'moduli/marche_scia_alternativa', auto: true },
   pdc: { nome: 'Permesso di costruire', titolo: 'PdC · richiesta di permesso di costruire', file: 'moduli/marche_pdc', auto: true },
   scia_ric: { nome: 'SCIA ricostruzione', titolo: 'SCIA per la ricostruzione (sisma)', file: 'moduli/marche_scia_ricostruzione', auto: true },
-  pdc_ric: { nome: 'PdC ricostruzione', titolo: 'Permesso di costruire per la ricostruzione (sisma)', file: 'moduli/marche_pdc_ricostruzione', auto: true }
+  pdc_ric: { nome: 'PdC ricostruzione', titolo: 'Permesso di costruire per la ricostruzione (sisma)', file: 'moduli/marche_pdc_ricostruzione', auto: true },
+  gc: { nome: 'Genio Civile', titolo: 'Genio Civile · moduli Word per il deposito sismico', gc: true }
 };
 const MAPPE_MREG = {};   /* le mappe gia' lette dal sito */
 async function mappaModuloRegione(id) {
@@ -13886,7 +13887,8 @@ function voceAttiva(m, v, x) {
 /* --- la finestra --- */
 async function apriModuloRegione(id, pid) {
   const p = byId(S.projects, pid), def = MODULI_REGIONE[id]; if (!p || !def) return;
-  if (def.auto) {
+  if (def.gc) MREG = { id, pid, scelte: SCELTE_GC, v: Object.assign(gcPredefinita(p), datiScia(p)[id] || {}) };
+  else if (def.auto) {
     let m;
     try { m = prepMappa(await mappaModuloRegione(id)); }
     catch (e) { return toast('Non trovo il modulo ' + def.nome + ' sul sito: controlla la connessione e riprova.', 'error'); }
@@ -13896,6 +13898,7 @@ async function apriModuloRegione(id, pid) {
     MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
   }
   el('mreg-t').textContent = def.titolo;
+  el('mreg-pdf').innerHTML = def.gc ? '&#128196; Scarica i moduli Word compilati' : '&#128196; Scarica il PDF compilato';
   disegnaModuloRegione(); openM('m-mreg');
 }
 function disegnaModuloRegione() {
@@ -13914,7 +13917,7 @@ function disegnaModuloRegione() {
       '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start"><input type="radio" name="mreg-' + esc(x.k) + '" data-mreg="' + esc(x.k) + '" value="' + esc(o) + '"'
       + ((v[x.k] || '') === o ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div>';
     if (x.t === 'sel') {
-      const opz = x.o === 'tecnici' ? tec.map(t => [t.id, nomeSogg('tecnico', t) + (t.ruolo ? ' · ' + t.ruolo : '')])
+      const opz = x.o === 'imprese' ? imp.map(t => [t.id, nomeSogg('impresa', t)]) : x.o === 'tecnici' ? tec.map(t => [t.id, nomeSogg('tecnico', t) + (t.ruolo ? ' · ' + t.ruolo : '')])
         : tec.map(t => [t.id, nomeSogg('tecnico', t) + ' (tecnico)']).concat(tit.map(t => [t.id, nomeSogg('committente', t) + ' (titolare)']));
       return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><select class="fc" data-mreg="' + esc(x.k) + '"><option value="">— scegli —</option>'
         + opz.map(([i, n]) => '<option value="' + esc(i) + '"' + (v[x.k] === i ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>';
@@ -13922,9 +13925,13 @@ function disegnaModuloRegione() {
     if (x.area) return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><textarea class="fc" rows="' + x.area + '" data-mreg="' + esc(x.k) + '" placeholder="' + esc(x.ph || '') + '">' + val(x.k) + '</textarea></div>';
     return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><input class="fc" type="' + (x.tipo || 'text') + '" data-mreg="' + esc(x.k) + '" value="' + val(x.k) + '" placeholder="' + esc(x.ph || '') + '"></div>';
   };
-  el('mreg-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Modulo ufficiale della Regione Marche: il gestionale scrive i dati <b>sopra il modulo originale</b>, '
+  el('mreg-body').innerHTML = (MODULI_REGIONE[MREG.id].gc
+      ? '<div class="ibox mb16" style="font-size:12.5px">Moduli Word del Genio Civile: il gestionale scrive i dati <b>nei campi del documento originale</b> '
+      + '(il resto non cambia) e scarica un .docx per modulo. Committenti, imprese e tecnici vengono dai <b>soggetti coinvolti</b> della commessa. '
+      + 'Apri il documento in Word, controllalo, salvalo in PDF e firmalo. Le scelte si salvano nella commessa.</div>'
+      : '<div class="ibox mb16" style="font-size:12.5px">Modulo ufficiale della Regione Marche: il gestionale scrive i dati <b>sopra il modulo originale</b>, '
       + 'che resta identico. Titolari, tecnici e imprese vengono dai <b>soggetti coinvolti</b> della commessa e vanno anche nell’allegato «Soggetti coinvolti», '
-      + 'aggiunto in fondo al PDF. Le scelte si salvano nella commessa.</div>'
+      + 'aggiunto in fondo al PDF. Le scelte si salvano nella commessa.</div>')
     + MREG.scelte.map(voce).join('');
 }
 /* un quadro del modulo: le sue voci da spuntare, con gli spazi da riempire dentro il testo */
@@ -13957,6 +13964,7 @@ function infoModuloRegione(tipo, p, tit, tec, imp) {
   if (tipo === 'titolari') return '<div class="hint">Nel modulo: <b>' + nomi(tit.slice(0, 1), 'committente') + '</b>'
     + (tit.length > 1 ? '; gli altri (' + nomi(tit.slice(1), 'committente') + ') nell’allegato «Soggetti coinvolti»' : '')
     + '. Si cambiano dai soggetti coinvolti, nell’anagrafica della commessa.</div>';
+  if (tipo === 'gc') return '<div class="hint">Committenti: <b>' + nomi(tit, 'committente') + '</b>. La procura del committente si fa una per ognuno.</div>';
   if (tipo === 'tecnici_imprese') return '<div class="hint">Tecnici: ' + nomi(tec, 'tecnico') + ' · Imprese: ' + nomi(imp, 'impresa') + '.</div>';
   if (tipo === 'voci') return '<div class="hint">Le voci del modulo ufficiale, quadro per quadro: spunta quelle che valgono per questa pratica e riempi gli spazi che si aprono '
     + '(date, numeri, importi). Le voci «figlie» compaiono quando spunti la voce di cui fanno parte. Gli allegati sono nei quadri «Documentazione…» in fondo.</div>';
@@ -14077,6 +14085,7 @@ function dividiRiga(s, n) {
 /* --- il PDF: il modulo con i dati sopra, poi i soggetti coinvolti --- */
 async function compilaModuloRegione() {
   if (!MREG) return;
+  if (MREG && MODULI_REGIONE[MREG.id].gc) return compilaGenioCivile();
   leggiModuloRegione();
   const { id, pid, v } = MREG, def = MODULI_REGIONE[id], p = byId(S.projects, pid) || {};
   if (id === 'cila' && v.d === 'd.1' && v.d1 === 'd.1.1' && !v.data_inizio && !confirm('Manca la data di inizio dei lavori (d.1.1). Scarico lo stesso?')) return;
@@ -14202,6 +14211,215 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
     footer: (n, t) => ({ text: 'Soggetti coinvolti · ' + n + ' / ' + t, alignment: 'right', fontSize: 7, color: '#777', margin: [40, 12, 40, 0] }) };
 }
 
+/* ===========================================================================
+   MODULI DEL GENIO CIVILE (deposito sismico, Regione Marche)
+   Sono documenti Word con i campi da compilare (moduli protetti: si scrive
+   solo nei campi). Il gestionale apre il .docx originale (moduli/gc_*.docx),
+   scrive i dati dentro i campi, nell'ordine in cui stanno nel documento, e
+   scarica il .docx compilato: il resto del documento resta com'e', protezione
+   compresa. Poi lo studio lo controlla, lo salva in PDF e lo firma.
+   I campi non hanno nomi utili (sono tutti «Testo23»): GC_DOCX elenca per
+   ogni documento, campo per campo, quale dato ci va ('' = resta vuoto).
+   =========================================================================== */
+const JSZIP_CDN = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+let JSZIPP = null;
+function caricaJsZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (!JSZIPP) JSZIPP = caricaScript(JSZIP_CDN).then(() => window.JSZip).catch(e => { JSZIPP = null; throw e; });
+  return JSZIPP;
+}
+/* blocchi di campi ripetuti: una persona, una ditta */
+const GC_LOC = ['comune', 'luogo', 'committente', 'foglio', 'particelle'];
+const gcPers = (p, ...k) => k.map(x => p + '.' + x);
+const GC_ESIST = ['Riparazione di uno o più elementi strutturali', 'Consolidamento di solaio di copertura', 'Costruzione di scala interna o esterna non indipendente',
+  'Ricostruzione di scala interna', 'Ricostruzione di uno o più solai di piano', 'Consolidamento muratura', 'Ricostruzione solaio di copertura con e senza modifica',
+  'Intonaco armato', 'Costruzione di balcone', 'Scuci e cuci', 'Intervento sulla fondazione', 'Iniezioni di malta', 'Modifica sezione degli elementi del telaio',
+  'Ricostruzione di maschio murario', 'Costruzione solaio di copertura', 'Ripristino di uno o più elementi strutturali', 'Costruzione di solaio di piano',
+  'Realizzazione di cerchiatura nel foro della muratura', 'Consolidamento di solaio di piano', 'Sopraelevazione o ampliamento senza giunto tecnico'];
+const GC_SISTEMA = ['Struttura in c.a. normale intelaiata o simile', 'Struttura in c.a. normale con pannelli portanti prefabbricati o in opera',
+  'Struttura in metallo intelaiata o simile', 'Struttura in c.a. debolmente armato', 'Struttura in c.a. normale e metallo intelaiata o simile',
+  'Struttura in muratura ordinaria o armata o confinata o con pannelli prefabbricati (anche fuori opera)', 'Struttura in c.a. prefabbricata normale e/o precompressa',
+  'Struttura in muratura ordinaria e armata mista (con elementi verticali in c.a. o metallici interni/esterni alla scatola muraria ovvero nell’ultimo livello)',
+  'Struttura in c.a. prefabbricata normale e/o precompressa e metallica', 'Struttura in legno'];
+const GC_NUOVA = ['Edificio o simile', 'Muro o paratia di sostegno del terreno', 'Ampliamento con giunto tecnico', 'Tettoia isolata',
+  'Ascensori esterni con o senza giunto tecnico', 'Ristrutturazione da muratura a intelaiata', 'Scala esterna indipendente'];
+const GC_DOCX = {
+  procura_committente: { nome: 'Procura del committente', file: 'moduli/gc_procura_committente.docx', perCommittente: true,
+    campi: [...GC_LOC, 'descrizione', ...gcPers('com', 'nome', 'nascita_luogo', 'nascita_data', 'cf', 'comune', 'prov', 'indirizzo', 'civico', 'cap', 'email', 'pec'),
+      'X.com.proprio', 'X.com.legale', ...gcPers('dit', 'ragione_sociale', 'piva', 'sede', 'indirizzo', 'civico', 'cap', 'tel', 'email', 'pec'),
+      ...gcPers('pro', 'nome', 'nascita_luogo', 'nascita_data', 'cf', 'comune', 'prov', 'indirizzo', 'civico', 'cap', 'tel', 'email', 'pec'), 'luogo_data'] },
+  procura_appaltatore: { nome: 'Procura dell’appaltatore', file: 'moduli/gc_procura_appaltatore.docx',
+    campi: [...GC_LOC, 'descrizione', ...gcPers('lr', 'nome', 'nascita_luogo', 'nascita_data', 'cf', 'comune', 'prov', 'indirizzo', 'civico', 'cap', 'email', 'pec'),
+      ...gcPers('imp', 'ragione_sociale', 'piva', 'sede', 'indirizzo', 'civico', 'cap', 'tel', 'email', 'pec'),
+      ...gcPers('pro', 'nome', 'nascita_luogo', 'nascita_data', 'cf', 'comune', 'prov', 'indirizzo', 'civico', 'cap', 'tel', 'email', 'pec'), 'luogo_data'] },
+  asseverazione: { nome: 'Asseverazione del progettista strutturale', file: 'moduli/gc_asseverazione.docx',
+    campi: ['numero', ...GC_LOC, 'descrizione', ...gcPers('str', 'titolo_nome', 'cf', 'ordine', 'ordine_prov', 'ordine_num', 'tel', 'email', 'pec'),
+      'ass.dm', 'ass.classe', 'ass.vn', 'X.ril.rilevante', 'X.ril.minore', 'X.tip.nuova', 'X.tip.esistente',
+      'X.int.adeg', 'ag.adeg', 'X.int.adeg_sopra_mur', 'ag.adeg_sopra_mur', 'X.int.adeg_sopra_altro', 'ag.adeg_sopra_altro', 'X.int.migl', 'ag.migl', 'X.int.locale',
+      ...GC_SISTEMA.map((x, i) => 'X.sis.' + i), ...GC_NUOVA.map((x, i) => 'X.nuo.' + i), 'X.nuo.altro', 'nuo.altro',
+      ...GC_ESIST.map((x, i) => 'X.esi.' + i), 'X.esi.altro', 'esi.altro', 'ass.note'] },
+  marche_bollo: { nome: 'Dichiarazione marche da bollo', file: 'moduli/gc_marche_bollo.docx',
+    campi: ['numero', 'comune', 'luogo', 'committente', 'foglio', 'particelle',
+      ...gcPers('dic', 'titolo_nome', 'cf', 'nascita_luogo', 'nascita_prov', 'nascita_data', 'comune', 'prov', 'cap', 'ind_civ', 'cell', 'email', 'pec'),
+      'X.bollo.esente', 'X.bollo.ente', 'X.bollo.altro', 'bollo.altro', 'X.bollo.marche'] },
+  collaudatore: { nome: 'Dichiarazione del collaudatore', file: 'moduli/gc_collaudatore.docx',
+    campi: [...GC_LOC, '', 'descrizione', ...gcPers('col', 'titolo_nome', 'cf', 'nascita_luogo', 'nascita_prov', 'nascita_data', 'comune', 'prov', 'cap', 'ind_civ', 'cell',
+      'studio_comune', 'studio_prov', 'studio_cap', 'studio_ind', 'tel', 'ordine', 'ordine_prov', 'ordine_num', 'email', 'pec')] }
+};
+const titoloTecnico = o => /ingegn/i.test(o || '') ? 'Ing.' : /architett/i.test(o || '') ? 'Arch.' : /geometr/i.test(o || '') ? 'Geom.' : /perit/i.test(o || '') ? 'Per. Ind.' : '';
+/* i dati di una persona per i blocchi dei moduli */
+function gcPersona(s, pre) {
+  s = s || {};
+  const g = k => s[(pre || '') + k] || '';
+  const nome = [g('cognome'), g('nome')].filter(Boolean).join(' '), tit = titoloTecnico(s.ordine);
+  return { nome, titolo_nome: [tit, nome].filter(Boolean).join(' '), cf: g('cf'), nascita_luogo: g('nascita_luogo'), nascita_prov: g('nascita_prov'),
+    nascita_data: dataLeggibile(g('nascita_data')), comune: s.comune || '', prov: s.provincia || '', indirizzo: s.indirizzo || '', civico: s.civico || '',
+    cap: s.cap || '', ind_civ: [s.indirizzo, s.civico].filter(Boolean).join(', '), tel: s.tel || s.cell || '', cell: s.cell || s.tel || '', email: s.email || '', pec: s.pec || '',
+    ordine: s.ordine || '', ordine_prov: s.ordine_prov || '', ordine_num: s.ordine_num || '',
+    studio_comune: s.studio_comune || '', studio_prov: s.studio_provincia || '', studio_cap: s.studio_cap || '', studio_ind: [s.studio_indirizzo, s.studio_civico].filter(Boolean).join(', ') };
+}
+function gcDitta(s) {
+  s = s || {};
+  return { ragione_sociale: s.ragione_sociale || '', piva: s.piva || s.cf_societa || s.cf || '', sede: [s.sede_comune, s.sede_provincia ? '(' + s.sede_provincia + ')' : ''].filter(Boolean).join(' '),
+    indirizzo: s.sede_indirizzo || '', civico: '', cap: s.sede_cap || '', tel: s.tel || '', email: s.email || '', pec: s.pec || '' };
+}
+const SCELTE_GC = [
+  { sez: 'Quali moduli' },
+  ...Object.keys(GC_DOCX).map(k => ({ t: 'chk', k: 'doc.' + k, l: GC_DOCX[k].nome + (GC_DOCX[k].perCommittente ? ' (una per ogni committente)' : '') })),
+  { sez: 'Localizzazione dell’intervento', info: 'gc' },
+  { riga: [{ t: 'txt', k: 'comune', l: 'Comune di' }, { t: 'txt', k: 'luogo_int', l: 'Località e indirizzo' }] },
+  { riga: [{ t: 'txt', k: 'foglio', l: 'Foglio nn.' }, { t: 'txt', k: 'particelle', l: 'Particelle nn.' }, { t: 'txt', k: 'numero', l: 'Numero progetto / richiesta', ph: 'dal portale, se c’è già' }] },
+  { t: 'txt', k: 'descrizione', l: 'Breve descrizione delle opere', area: 2 },
+  { sez: 'Chi firma' },
+  { riga: [{ t: 'sel', k: 'procuratore', l: 'Procuratore (firma e trasmette)', o: 'tecnici' }, { t: 'sel', k: 'appaltatore', l: 'Appaltatore dei lavori', o: 'imprese' }] },
+  { riga: [{ t: 'sel', k: 'strutturista', l: 'Progettista strutturale', o: 'tecnici' }, { t: 'sel', k: 'collaudatore', l: 'Collaudatore statico', o: 'tecnici' }] },
+  { sez: 'Marche da bollo', se: v => v['doc.marche_bollo'] },
+  { t: 'radio', k: 'bollo_chi', se: v => v['doc.marche_bollo'], o: [['procuratore', 'La dichiarazione la fa il procuratore'], ['committente', 'La dichiarazione la fa il committente']] },
+  { t: 'radio', k: 'bollo', se: v => v['doc.marche_bollo'], o: [['marche', 'Si applicano le marche da bollo (nel riquadro del modulo)'], ['ente', 'Esente: il committente è un ente pubblico'], ['altro', 'Esente per un altro motivo']] },
+  { t: 'txt', k: 'bollo_altro', l: 'Altro tipo di esenzione', se: v => v['doc.marche_bollo'] && v.bollo === 'altro' },
+  { sez: 'Asseverazione del progettista strutturale', se: v => v['doc.asseverazione'] },
+  { riga: [{ t: 'txt', k: 'dm', l: 'Norme Tecniche: D.M.' }, { t: 'txt', k: 'classe', l: 'Classe d’uso', ph: 'I, II, III, IV' }, { t: 'txt', k: 'vn', l: 'Vita nominale VN', ph: '50' }], se: v => v['doc.asseverazione'] },
+  { t: 'radio', k: 'ril', se: v => v['doc.asseverazione'], o: [['rilevante', 'Intervento RILEVANTE (art. 94bis)'], ['minore', 'Intervento di MINORE RILEVANZA']] },
+  { t: 'radio', k: 'tip', se: v => v['doc.asseverazione'], o: [['nuova', 'Nuova costruzione'], ['esistente', 'Costruzione esistente']] },
+  { t: 'radio', k: 'int', se: v => v['doc.asseverazione'] && v.tip === 'esistente', o: [['adeg', 'Adeguamento sismico'],
+    ['adeg_sopra_mur', 'Adeguamento con sopraelevazione (art. 90) di un edificio in muratura mai sopraelevato'],
+    ['adeg_sopra_altro', 'Adeguamento con sopraelevazione (art. 90) di un edificio con struttura diversa dalla muratura'], ['migl', 'Miglioramento sismico'], ['locale', 'Riparazione o intervento locale']] },
+  { t: 'txt', k: 'ag', l: 'Accelerazione ag', se: v => v['doc.asseverazione'] && v.tip === 'esistente' && v.int && v.int !== 'locale' },
+  { t: 'apri', l: 'Sistema costruttivo', se: v => v['doc.asseverazione'], voci: GC_SISTEMA.map((l, i) => ({ t: 'chk', k: 'sis.' + i, l })) },
+  { t: 'apri', l: 'Lavori: nuova costruzione', se: v => v['doc.asseverazione'] && v.tip === 'nuova', voci: GC_NUOVA.map((l, i) => ({ t: 'chk', k: 'nuo.' + i, l })).concat([{ t: 'txt', k: 'nuo.altro', l: 'Altro' }]) },
+  { t: 'apri', l: 'Lavori: costruzione esistente', se: v => v['doc.asseverazione'] && v.tip === 'esistente', voci: GC_ESIST.map((l, i) => ({ t: 'chk', k: 'esi.' + i, l })).concat([{ t: 'txt', k: 'esi.altro', l: 'Altro' }]) },
+  { t: 'txt', k: 'note', l: 'Eventuali ulteriori considerazioni', area: 2, se: v => v['doc.asseverazione'] },
+  { sez: 'Luogo e data' },
+  { riga: [{ t: 'txt', k: 'luogo', l: 'Luogo' }, { t: 'txt', k: 'data', l: 'Data', tipo: 'date' }] }
+];
+function gcPredefinita(p) {
+  const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
+  const ruolo = re => (tec.find(t => re.test(t.ruolo || '')) || {}).id || '';
+  const col = ruolo(/^collaudatore/i);
+  return { 'doc.procura_committente': true, 'doc.procura_appaltatore': imp.length > 0, 'doc.asseverazione': true, 'doc.marche_bollo': true, 'doc.collaudatore': !!col,
+    comune: p.comune || '', luogo_int: p.indirizzo || '', foglio: cat.foglio || '', particelle: [cat.particella, cat.sub ? 'sub ' + cat.sub : ''].filter(Boolean).join(' '),
+    descrizione: p.oggetto_servizio || '', procuratore: ruolo(/^progettista strutturale/i) || ruolo(/^direttore/i) || (tec[0] || {}).id || '',
+    appaltatore: (imp[0] || {}).id || '', strutturista: ruolo(/^progettista strutturale/i) || (tec[0] || {}).id || '', collaudatore: col,
+    bollo_chi: 'procuratore', bollo: p.ente_pubblico ? 'ente' : 'marche', dm: '17/01/2018',
+    luogo: STUDIO.comune || '', data: todayISO() };
+}
+/* i valori di un documento: chiave del campo -> testo, o true/false per le caselle */
+function valoriGC(pid, v, doc, com) {
+  const p = byId(S.projects, pid) || {}, tit = titolariDi(pid), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
+  const R = {}, put = (pre, o) => Object.keys(o).forEach(k => { R[pre + '.' + k] = o[k]; });
+  Object.assign(R, { comune: v.comune, luogo: v.luogo_int, foglio: v.foglio, particelle: v.particelle, numero: v.numero, descrizione: v.descrizione,
+    committente: tit.map(t => nomeSogg('committente', t)).filter(Boolean).join(', '), luogo_data: [v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', ') });
+  const pr = tec.find(t => t.id === v.procuratore); put('pro', gcPersona(pr));
+  /* il committente: una persona, o una societa' con il suo firmatario */
+  const c = com || tit[0] || {}, soc = c.soggetto === 'societa';
+  put('com', gcPersona(c, soc ? 'firm_' : ''));
+  R['X.com.proprio'] = !soc; R['X.com.legale'] = soc;
+  put('dit', soc ? gcDitta(c) : gcDitta({}));
+  const im = imp.find(x => x.id === v.appaltatore); put('imp', gcDitta(im)); put('lr', gcPersona(im, 'lr_'));
+  if (im) ['comune', 'prov', 'indirizzo', 'civico', 'cap'].forEach(k => { R['lr.' + k] = ''; });
+  put('str', gcPersona(tec.find(t => t.id === v.strutturista)));
+  put('col', gcPersona(tec.find(t => t.id === v.collaudatore)));
+  put('dic', v.bollo_chi === 'committente' ? gcPersona(c, soc ? 'firm_' : '') : gcPersona(pr));
+  R['X.bollo.esente'] = v.bollo === 'ente' || v.bollo === 'altro'; R['X.bollo.ente'] = v.bollo === 'ente'; R['X.bollo.altro'] = v.bollo === 'altro';
+  R['bollo.altro'] = v.bollo === 'altro' ? v.bollo_altro : ''; R['X.bollo.marche'] = !v.bollo || v.bollo === 'marche';
+  Object.assign(R, { 'ass.dm': v.dm, 'ass.classe': v.classe, 'ass.vn': v.vn, 'ass.note': v.note, 'X.ril.rilevante': v.ril === 'rilevante', 'X.ril.minore': v.ril === 'minore',
+    'X.tip.nuova': v.tip === 'nuova', 'X.tip.esistente': v.tip === 'esistente' });
+  ['adeg', 'adeg_sopra_mur', 'adeg_sopra_altro', 'migl', 'locale'].forEach(k => { const si = v.tip === 'esistente' && v.int === k; R['X.int.' + k] = si; R['ag.' + k] = si ? v.ag : ''; });
+  GC_SISTEMA.forEach((x, i) => { R['X.sis.' + i] = !!v['sis.' + i]; });
+  GC_NUOVA.forEach((x, i) => { R['X.nuo.' + i] = v.tip === 'nuova' && !!v['nuo.' + i]; });
+  GC_ESIST.forEach((x, i) => { R['X.esi.' + i] = v.tip === 'esistente' && !!v['esi.' + i]; });
+  R['nuo.altro'] = v.tip === 'nuova' ? v['nuo.altro'] : ''; R['X.nuo.altro'] = !!R['nuo.altro'];
+  R['esi.altro'] = v.tip === 'esistente' ? v['esi.altro'] : ''; R['X.esi.altro'] = !!R['esi.altro'];
+  return R;
+}
+/* scrive i valori nei campi del documento Word (document.xml), nell'ordine */
+function riempiCampiDocx(xml, valori) {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const tutti = doc.getElementsByTagNameNS(W, '*');
+  let n = -1, stato = null, testi = [], campo = null;
+  const chiudi = () => {
+    if (!campo) return;
+    const val = valori[n];
+    if (campo.tipo === 'X') {
+      const cb = campo.ff.getElementsByTagNameNS(W, 'checkBox')[0];
+      let ch = cb.getElementsByTagNameNS(W, 'checked')[0];
+      if (!ch) { ch = doc.createElementNS(W, 'w:checked'); cb.appendChild(ch); }
+      ch.setAttributeNS(W, 'w:val', val ? '1' : '0');
+    } else if (campo.tipo === 'T' && val != null && val !== '' && testi.length) {
+      let s = String(val).replace(/\s+/g, ' ').trim();
+      if (/maiuscol/i.test(campo.formato)) s = s.toUpperCase();
+      testi[0].textContent = s; testi[0].setAttribute('xml:space', 'preserve');
+      testi.slice(1).forEach(t => { t.textContent = ''; });
+    }
+  };
+  for (let i = 0; i < tutti.length; i++) {
+    const e = tutti[i];
+    if (e.localName === 'fldChar') {
+      const ty = e.getAttributeNS(W, 'fldCharType') || e.getAttribute('w:fldCharType');
+      if (ty === 'begin') {
+        const ff = e.getElementsByTagNameNS(W, 'ffData')[0];
+        if (!ff) { campo = null; stato = 'altro'; continue; }
+        n++; testi = []; stato = 'codice';
+        const fmt = ff.getElementsByTagNameNS(W, 'format')[0];
+        campo = { ff, tipo: ff.getElementsByTagNameNS(W, 'checkBox').length ? 'X' : 'T', formato: fmt ? fmt.getAttribute('w:val') : '' };
+      } else if (ty === 'separate') { if (stato === 'codice') stato = 'risultato'; }
+      else if (ty === 'end') { if (stato !== 'altro') chiudi(); campo = null; stato = null; }
+    } else if (e.localName === 't' && stato === 'risultato') testi.push(e);
+  }
+  return { xml: new XMLSerializer().serializeToString(doc), campi: n + 1 };
+}
+async function compilaGenioCivile() {
+  leggiModuloRegione();
+  const { pid, v } = MREG, p = byId(S.projects, pid) || {};
+  const scelti = Object.keys(GC_DOCX).filter(k => v['doc.' + k]);
+  if (!scelti.length) return toast('Spunta almeno un modulo da compilare.', 'error');
+  await salvaModuloRegione();
+  setLoading('mreg-pdf', true);
+  try {
+    let JSZip;
+    try { JSZip = await caricaJsZip(); } catch (e) { return toast('Non riesco a preparare i documenti: controlla la connessione e riprova.', 'error'); }
+    const codice = String(p.codice || 'commessa').replace(/[^\w-]+/g, '_');
+    for (const k of scelti) {
+      const def = GC_DOCX[k];
+      let r; try { r = await fetch(urlModuloRegione(def.file)); } catch (e) { r = null; }
+      if (!r || !r.ok) { toast('Non trovo il modulo «' + def.nome + '» sul sito: riprova più tardi.', 'error'); continue; }
+      const buf = await r.arrayBuffer();
+      const chi = def.perCommittente ? titolariDi(pid) : [null];
+      for (const c of chi) {
+        const zip = await JSZip.loadAsync(buf), xml = await zip.file('word/document.xml').async('string');
+        const R = valoriGC(pid, v, def, c);
+        const { xml: nuovo, campi } = riempiCampiDocx(xml, def.campi.map(x => x ? R[x] : ''));
+        if (campi !== def.campi.length) console.warn('Genio Civile ' + k + ': ' + campi + ' campi nel documento, ' + def.campi.length + ' nella mappa');
+        zip.file('word/document.xml', nuovo);
+        const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+        const suff = c && chi.length > 1 ? '_' + String(nomeSogg('committente', c) || '').replace(/[^\w-]+/g, '_') : '';
+        scaricaBlob(def.file.replace(/^moduli\/gc_/, 'GenioCivile_').replace(/\.docx$/, '') + '_' + codice + suff + '.docx', blob);
+      }
+    }
+    toast('Moduli del Genio Civile scaricati: controllali in Word, salvali in PDF e firmali.', 'success');
+  } finally { setLoading('mreg-pdf', false); }
+}
 /* ===========================================================================
    MODULI PDF COMPILABILI (migrazione 056)
    I moduli dei Comuni cambiano da Comune a Comune, ma sono quasi sempre PDF

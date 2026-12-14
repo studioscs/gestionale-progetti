@@ -44,6 +44,9 @@ function launchOpts(){
     r.fulfill({path:path.join(__dirname,'node_modules','pdfjs-dist','build',f),contentType:'application/javascript'});
   });
   /* i moduli ufficiali della Regione (cartella moduli/): aperta da disco l'app li chiede al sito */
+  await p.route(/cdn\.jsdelivr\.net\/npm\/jszip@[^/]+\/dist\/([^?]+)/, r=>{
+    r.fulfill({path:path.join(__dirname,'node_modules','jszip','dist','jszip.min.js'),contentType:'application/javascript'});
+  });
   await p.route(/studioscs\.github\.io\/gestionale-progetti\/(moduli\/[^?]+)/, r=>{
     r.fulfill({path:path.join(__dirname,'..',r.request().url().match(/(moduli\/[^?]+)/)[1])});
   });
@@ -6176,6 +6179,63 @@ function launchOpts(){
     });
   }
 
+  /* ---------------- MODULI WORD DEL GENIO CIVILE ---------------- */
+  const JSZipN=require('jszip');
+  const campiDocx=xml=>{ const out=[]; const re=/<w:fldChar\b[^>]*w:fldCharType="(begin|separate|end)"[^>]*?(\/>|>([\s\S]*?)<\/w:fldChar>)|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g; let m,st=null,cur=null;
+    while((m=re.exec(xml))){ if(m[1]==='begin'){ if(!/<w:ffData>/.test(m[3]||'')){st='x';continue;} cur={x:/<w:checkBox>/.test(m[3]),ck:/<w:checked w:val="1"\/>/.test(m[3]),t:''}; st='c'; }
+      else if(m[1]==='separate'){ if(st==='c') st='r'; } else if(m[1]==='end'){ if(st!=='x'&&cur) out.push(cur); cur=null; st=null; } else if(st==='r'&&cur) cur.t+=m[4]; }
+    return out; };
+  await t('Genio Civile: ogni documento Word ha tanti campi quanti la mappa',async()=>{
+    const mappe=await p.evaluate(()=>Object.fromEntries(Object.entries(GC_DOCX).map(([k,d])=>[k,{file:d.file,campi:d.campi}])));
+    for(const k of Object.keys(mappe)){
+      const z=await JSZipN.loadAsync(fs.readFileSync(path.join(__dirname,'..',mappe[k].file)));
+      const c=campiDocx(await z.file('word/document.xml').async('string'));
+      must(c.length===mappe[k].campi.length,k+': '+c.length+' campi nel documento, '+mappe[k].campi.length+' nella mappa');
+      const tipi=mappe[k].campi.map(x=>/^X\./.test(x)?'X':'T').join(''), veri=c.map(x=>x.x?'X':'T').join('');
+      must(tipi===veri,k+': caselle e testi non corrispondono\n'+tipi+'\n'+veri);
+    }
+  });
+  await t('Genio Civile: finestra, scelte e documenti Word compilati con i soggetti coinvolti',async()=>{
+    await p.click('[data-act="mreg"][data-mod="gc"]'); await p.waitForSelector('#m-mreg.show');
+    must(/Word/.test(await p.textContent('#mreg-pdf')),'pulsante: '+await p.textContent('#mreg-pdf'));
+    for(const k of ['procura_committente','procura_appaltatore','asseverazione','marche_bollo','collaudatore']) await p.check('[data-mreg="doc.'+k+'"]');
+    await p.fill('[data-mreg="descrizione"]','Consolidamento del solaio in prova automatica');
+    await p.fill('[data-mreg="particelle"]','123 sub 4');
+    await p.check('[data-mreg="ril"][value="minore"]'); await p.check('[data-mreg="tip"][value="esistente"]');
+    await p.waitForSelector('[data-mreg="int"][value="migl"]'); await p.check('[data-mreg="int"][value="migl"]');
+    await p.waitForSelector('[data-mreg="ag"]'); await p.fill('[data-mreg="ag"]','0,215');
+    await p.fill('[data-mreg="classe"]','ii');
+    await p.evaluate(()=>document.querySelectorAll('#mreg-body details').forEach(d=>d.open=true));
+    await p.check('[data-mreg="sis.5"]'); await p.check('[data-mreg="esi.1"]');
+    await p.check('[data-mreg="bollo"][value="altro"]'); await p.waitForSelector('[data-mreg="bollo_altro"]'); await p.fill('[data-mreg="bollo_altro"]','ONLUS');
+    const nTit=await p.evaluate(pid=>titolariDi(pid).length,PID_MOD);
+    const scaricati=[]; const h=d=>scaricati.push(d); p.on('download',h);
+    await p.click('#mreg-pdf');
+    const att=Date.now(); while(scaricati.length<4+nTit&&Date.now()-att<30000) await p.waitForTimeout(200);
+    p.off('download',h);
+    must(scaricati.length===4+nTit,'documenti scaricati: '+scaricati.length+' ('+scaricati.map(d=>d.suggestedFilename()).join(', ')+')');
+    const doc={};
+    for(const d of scaricati){ const n=d.suggestedFilename(); must(/^GenioCivile_\w+_.*\.docx$/.test(n),'nome: '+n);
+      if(process.env.SALVA_PDF) fs.copyFileSync(await d.path(),path.join(process.env.SALVA_PDF,n));
+      const z=await JSZipN.loadAsync(fs.readFileSync(await d.path())); const x=await z.file('word/document.xml').async('string');
+      must(/documentProtection/.test(await z.file('word/settings.xml').async('string')),'protezione del modulo persa: '+n);
+      (doc[n.split('_')[1]]=doc[n.split('_')[1]]||[]).push({n,c:campiDocx(x)}); }
+    const testo=k=>doc[k][0].c.map(x=>x.t).join(' | ');
+    for(const k of Object.keys(doc)) for(const x of ['Consolidamento del solaio','123 sub 4']) if(k!=='marche') must(testo(k).indexOf(x)>=0,k+': manca «'+x+'»\n'+testo(k));
+    const pc=scaricati.filter(d=>/procura_committente/.test(d.suggestedFilename())).length;
+    must(pc===nTit,'una procura per committente: '+pc);
+    const tutte=Object.values(doc).flat().map(d=>d.c.map(x=>x.t).join(' | ')).join(' || ');
+    for(const x of ['VERDI ANNA','NERI LUCA','IMPIANTI BIANCHI SNC','A1234','0,215','ONLUS']) must(tutte.indexOf(x)>=0,'nei documenti manca «'+x+'»');
+    const ass=scaricati.find(d=>/asseverazione/.test(d.suggestedFilename()));
+    const ca=campiDocx(await (await JSZipN.loadAsync(fs.readFileSync(await ass.path()))).file('word/document.xml').async('string'));
+    const mp=await p.evaluate(()=>GC_DOCX.asseverazione.campi);
+    const val=k=>ca[mp.indexOf(k)];
+    must(val('X.ril.minore').ck&&!val('X.ril.rilevante').ck&&val('X.tip.esistente').ck&&val('X.int.migl').ck&&val('X.sis.5').ck&&val('X.esi.1').ck&&!val('X.esi.0').ck,'caselle dell’asseverazione sbagliate');
+    must(val('ass.classe').t==='II','classe d’uso in maiuscolo: '+val('ass.classe').t);
+    const sc=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.gc,PID_MOD);
+    must(sc&&sc.int==='migl'&&sc.bollo_altro==='ONLUS','scelte non salvate');
+    await p.evaluate(()=>closeM('m-mreg'));
+  });
   /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */
   await t('un collaboratore non vede fatturazione, proforma, fatture emesse e importi',async()=>{
     await p.evaluate(async()=>{ if(!S.projects.length){

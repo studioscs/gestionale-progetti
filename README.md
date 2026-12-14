@@ -1318,6 +1318,41 @@ posizioni), la mappa, e una riga in `MODULI_REGIONE` con `auto: true`. I test
 «la mappa del modulo ha tutti i punti» controllano che ogni dato della commessa
 abbia il suo posto nel modulo.
 
+### Moduli Word del Genio Civile (deposito sismico)
+
+Il pulsante **Genio Civile** nel riquadro dei soggetti coinvolti compila i
+moduli Word della Regione Marche per il deposito sismico. Sono documenti
+protetti con i campi da compilare: il gestionale apre il `.docx` originale
+(`moduli/gc_*.docx`), scrive i dati **dentro i campi**, nell'ordine in cui
+stanno nel documento, e scarica il `.docx` compilato; tutto il resto, compresa
+la protezione, non cambia. Lo studio lo apre in Word, lo controlla, lo salva in
+PDF e lo firma.
+
+| Modulo | File | Chi |
+|---|---|---|
+| Procura del committente | `gc_procura_committente.docx` | una per ogni committente (persona «in proprio», o società con il firmatario) e il procuratore |
+| Procura dell'appaltatore | `gc_procura_appaltatore.docx` | l'impresa scelta, il suo legale rappresentante e il procuratore |
+| Asseverazione | `gc_asseverazione.docx` | il progettista strutturale, con D.M., classe d'uso, VN, rilevanza, tipo di intervento, ag, sistema costruttivo e lavori |
+| Dichiarazione marche da bollo | `gc_marche_bollo.docx` | il procuratore o il committente; marche da bollo o esenzione (ente pubblico, altro) |
+| Dichiarazione del collaudatore | `gc_collaudatore.docx` | il tecnico con ruolo «Collaudatore» |
+
+In tutti: comune, località e indirizzo, committenti, foglio, particelle, breve
+descrizione (dall'oggetto della commessa) e, dove c'è, il numero del progetto o
+della richiesta. Davanti al nome dei tecnici il titolo (Ing., Arch., Geom.)
+viene dall'ordine. Le scelte si salvano in `dati_scia.gc`.
+
+I campi dei moduli non hanno nomi utili (sono quasi tutti «Testo23»): in
+`index.html` la tabella `GC_DOCX` dice, campo per campo e nell'ordine del
+documento, quale dato ci va. Il test «ogni documento Word ha tanti campi quanti
+la mappa» avvisa se la Regione cambia un modulo: in quel caso si sostituisce il
+file in `moduli/` e si aggiorna la sua riga in `GC_DOCX`. La libreria JSZip
+(per aprire e richiudere il `.docx`) si carica dal CDN solo quando serve.
+
+**Moduli generati dai portali.** Quando un portale crea lui il PDF dopo la
+compilazione online e accetta solo quel file (firmato digitalmente, senza
+modifiche), non si può riempire fuori e ricaricare: il portale lo riconosce e
+lo rifiuta, ed è giusto così: lì i dati si scrivono nel portale.
+
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
 
 Il pulsante **«SCA agibilità»** apre il modulo unificato della Regione Marche
