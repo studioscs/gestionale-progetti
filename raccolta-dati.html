@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Raccolta dati — Studio Tecnico SCS</title>
+<!--
+  RACCOLTA DATI PER LA SCIA (e gli altri moduli dei Comuni)
+  Pagina autonoma, pubblicata accanto al gestionale. Non si collega al
+  database e non manda niente a nessun server: i dati gia' noti arrivano nel
+  link DOPO il segno # (il browser non lo trasmette), chi la apre compila e,
+  alla fine, la pagina prepara un file (HTML leggibile, con dentro i dati in
+  formato JSON) da rimandare allo studio via WhatsApp o email. Lo studio lo
+  carica nel gestionale («Carica dati ricevuti»), vede cosa e' nuovo e decide.
+  Nessuna chiave, nessuna password, nessun dato salvato qui.
+-->
+<style>
+:root { --navy:#1F3864; --blue:#2F6FD6; --bord:#D6DCE4; --mut:#667085; --bg:#F4F6F9; --grn:#1E7B4A; --red:#B02A37; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; background:var(--bg); color:#1D2939; font-size:15px; }
+header { background:var(--navy); color:#fff; padding:16px; }
+header h1 { margin:0; font-size:18px; }
+header p { margin:4px 0 0; font-size:13px; opacity:.8; }
+main { max-width:760px; margin:0 auto; padding:14px; }
+.card { background:#fff; border:1px solid var(--bord); border-radius:10px; padding:14px; margin-bottom:14px; }
+.card h2 { margin:0 0 10px; font-size:15px; color:var(--navy); }
+.griglia { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px 12px; }
+label { display:block; font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
+input, select, textarea { width:100%; min-width:0; font-size:16px; padding:9px 10px; border:1px solid var(--bord); border-radius:7px; background:#fff; color:#1D2939; font-family:inherit; }
+input:focus, select:focus { outline:2px solid #BFD3F7; border-color:var(--blue); }
+.nota { font-size:13px; color:var(--mut); margin:6px 0 0; }
+.intro { font-size:14px; line-height:1.5; }
+.btn { display:inline-block; border:none; border-radius:8px; padding:13px 18px; font-size:16px; font-weight:600; cursor:pointer; }
+.btn-p { background:var(--navy); color:#fff; width:100%; }
+.btn-s { background:#fff; color:var(--navy); border:1px solid var(--navy); width:100%; margin-top:8px; }
+.ok { background:#E8F5EC; border:1px solid #B7E1C4; color:var(--grn); border-radius:8px; padding:12px; margin-top:12px; font-size:14px; display:none; }
+.err { background:#FDECEC; border:1px solid #F5C2C7; color:var(--red); border-radius:8px; padding:12px; font-size:14px; }
+.solo-societa { display:none; }
+body.societa .solo-societa { display:block; }
+body.societa .solo-persona { display:none; }
+footer { text-align:center; font-size:12px; color:var(--mut); padding:10px 14px 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titolo">Raccolta dati</h1>
+  <p id="sottotitolo">Studio Tecnico SCS</p>
+</header>
+<main>
+  <div id="contenuto"></div>
+</main>
+<footer>I dati restano su questo dispositivo finché non li invii allo studio.<br>Questa pagina non li manda da sola a nessuno.</footer>
+<script>
+'use strict';
+/* --- i dati nel link (dopo #): {v, tipo:'cliente'|'impresa', commessa:{codice,nome,oggetto}, studio:{nome,email}, pre:{...}} --- */
+function leggiLink() {
+  const h = location.hash.replace(/^#/, '');
+  const m = h.match(/(?:^|&)d=([^&]+)/);
+  if (!m) return null;
+  try {
+    const b64 = decodeURIComponent(m[1]).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+    const testo = decodeURIComponent(Array.prototype.map.call(bin, c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
+    return JSON.parse(testo);
+  } catch (e) { return null; }
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* --- i campi --- */
+const PERSONA = [
+  ['cognome', 'Cognome'], ['nome', 'Nome'], ['cf', 'Codice fiscale'],
+  ['nascita_luogo', 'Nato/a a'], ['nascita_prov', 'Provincia di nascita'], ['nascita_data', 'Data di nascita', 'date'],
+  ['cittadinanza', 'Cittadinanza']];
+const RESIDENZA = [['indirizzo', 'Indirizzo di residenza (via e numero)'], ['cap', 'CAP'], ['comune', 'Comune'], ['provincia', 'Provincia']];
+const CONTATTI = [['tel', 'Telefono', 'tel'], ['email', 'Email', 'email'], ['pec', 'PEC (se c’è)', 'email']];
+const DOCUMENTO = [['doc_tipo', 'Documento d’identità', 'select', ['Carta d’identità', 'Passaporto', 'Patente']],
+  ['doc_numero', 'Numero del documento'], ['doc_rilascio', 'Rilasciato da'], ['doc_scadenza', 'Scadenza', 'date']];
+const SOCIETA = [['ragione_sociale', 'Ragione sociale'], ['piva', 'Partita IVA'], ['cf_societa', 'Codice fiscale della società'],
+  ['sede_indirizzo', 'Sede legale (via e numero)'], ['sede_cap', 'CAP della sede'], ['sede_comune', 'Comune della sede'], ['sede_provincia', 'Provincia della sede']];
+const IMMOBILE = [['imm_indirizzo', 'Indirizzo dell’immobile'], ['imm_comune', 'Comune dell’immobile'],
+  ['foglio', 'Foglio'], ['particella', 'Particella / mappale'], ['sub', 'Subalterno'], ['categoria', 'Categoria catastale (es. A/2)'],
+  ['titolo', 'Titolo sull’immobile', 'select', ['Proprietario', 'Comproprietario', 'Usufruttuario', 'Affittuario', 'Amministratore di condominio', 'Altro']],
+  ['quota', 'Quota di proprietà (es. 1/1, 1/2)']];
+const IMPRESA = [['ragione_sociale', 'Ragione sociale dell’impresa'], ['piva', 'Partita IVA'], ['cf', 'Codice fiscale dell’impresa'],
+  ['sede_indirizzo', 'Sede legale (via e numero)'], ['sede_cap', 'CAP'], ['sede_comune', 'Comune'], ['sede_provincia', 'Provincia'],
+  ['tel', 'Telefono', 'tel'], ['email', 'Email', 'email'], ['pec', 'PEC', 'email']];
+const LEGALE = [['lr_cognome', 'Cognome'], ['lr_nome', 'Nome'], ['lr_cf', 'Codice fiscale'],
+  ['lr_nascita_luogo', 'Nato/a a'], ['lr_nascita_prov', 'Provincia di nascita'], ['lr_nascita_data', 'Data di nascita', 'date'],
+  ['lr_qualita', 'In qualità di (es. legale rappresentante, titolare)']];
+const POSIZIONI = [['cciaa_prov', 'Camera di Commercio di (provincia)'], ['rea', 'Numero REA'],
+  ['inps_matricola', 'INPS: matricola'], ['inps_sede', 'INPS: sede'], ['inail_codice', 'INAIL: codice ditta'], ['inail_pat', 'INAIL: PAT'],
+  ['cassa_edile', 'Cassa Edile (nome e provincia)'], ['cassa_edile_codice', 'Cassa Edile: codice impresa'],
+  ['ccnl', 'CCNL applicato'], ['dipendenti', 'Numero di dipendenti', 'number'], ['durc_scadenza', 'DURC valido fino al', 'date'],
+  ['dir_tecnico', 'Direttore tecnico di cantiere (nome e cognome)']];
+
+function campo([k, et, tipo, opz], pre, prefisso) {
+  const id = prefisso + k, v = pre[k] || '';
+  if (tipo === 'select') return '<div><label for="' + id + '">' + esc(et) + '</label><select id="' + id + '" data-k="' + k + '">'
+    + '<option value="">—</option>' + opz.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>';
+  return '<div><label for="' + id + '">' + esc(et) + '</label><input id="' + id + '" data-k="' + k + '" type="' + (tipo || 'text') + '"'
+    + (tipo === 'email' ? ' inputmode="email" autocapitalize="off"' : '') + ' value="' + esc(v) + '"></div>';
+}
+const blocco = (titolo, campi, pre, nota, classe) => '<div class="card' + (classe ? ' ' + classe : '') + '"><h2>' + esc(titolo) + '</h2>'
+  + (nota ? '<p class="nota" style="margin:-4px 0 10px">' + nota + '</p>' : '')
+  + '<div class="griglia">' + campi.map(c => campo(c, pre, 'f_')).join('') + '</div></div>';
+
+const D = leggiLink();
+const box = document.getElementById('contenuto');
+if (!D || !D.tipo) {
+  box.innerHTML = '<div class="err">Questo link non è completo. Chiedi allo studio di rimandartelo.</div>';
+} else {
+  const pre = D.pre || {}, comm = D.commessa || {}, studio = D.studio || {};
+  document.title = 'Raccolta dati ' + (D.tipo === 'impresa' ? 'impresa' : 'committente') + ' — ' + (studio.nome || 'Studio Tecnico');
+  document.getElementById('titolo').textContent = D.tipo === 'impresa' ? 'Dati dell’impresa' : 'Dati del committente';
+  document.getElementById('sottotitolo').textContent = (studio.nome || 'Studio Tecnico SCS') + (comm.codice ? ' · pratica ' + comm.codice : '');
+  let h = '<div class="card intro">Buongiorno, per preparare la pratica (SCIA o altro titolo edilizio) ci servono i dati qui sotto. '
+    + 'Quelli che conosciamo sono già scritti: controllali e completa gli altri. Alla fine premi <b>«Invia allo studio»</b>.'
+    + (comm.oggetto ? '<p class="nota"><b>Lavori:</b> ' + esc(comm.oggetto) + '</p>' : '') + '</div>';
+  if (D.tipo === 'impresa') {
+    h += blocco('L’impresa', IMPRESA, pre)
+      + blocco('Il legale rappresentante', LEGALE, pre)
+      + blocco('Posizioni assicurative e previdenziali', POSIZIONI, pre, 'Servono per la verifica della regolarità contributiva (DURC) e per la notifica preliminare.');
+  } else {
+    h += '<div class="card"><h2>Il committente è</h2><div class="griglia"><div><select id="f_soggetto" data-k="soggetto">'
+      + '<option value="persona"' + (pre.soggetto !== 'societa' ? ' selected' : '') + '>Una persona</option>'
+      + '<option value="societa"' + (pre.soggetto === 'societa' ? ' selected' : '') + '>Una società, un ente o un condominio</option></select></div></div></div>'
+      + blocco('La società / l’ente', SOCIETA, pre, '', 'solo-societa')
+      + blocco('I tuoi dati', PERSONA, pre, '', 'solo-persona')
+      + blocco('Chi firma per la società', PERSONA, pre, 'Legale rappresentante, amministratore o titolare.', 'solo-societa').replace(/f_/g, 'g_')
+      + blocco('Residenza', RESIDENZA, pre)
+      + blocco('Contatti', CONTATTI, pre)
+      + blocco('Documento d’identità', DOCUMENTO, pre, 'Il documento di chi firma la pratica.')
+      + blocco('L’immobile', IMMOBILE, pre, 'Dalla visura catastale, se l’hai.');
+  }
+  h += '<div class="card"><label for="f_note">Note per lo studio</label><textarea id="f_note" data-k="note" rows="3"></textarea>'
+    + '<p class="nota">Compilato da (nome e cognome)</p><input id="f_compilato_da" data-k="compilato_da" value=""></div>'
+    + '<button class="btn btn-p" id="invia">Invia allo studio</button>'
+    + '<button class="btn btn-s" id="scarica">Scarica il file (per mandarlo dopo)</button>'
+    + '<div class="ok" id="fatto"></div>';
+  box.innerHTML = h;
+
+  const sogg = document.getElementById('f_soggetto');
+  const aggiornaSoggetto = () => document.body.classList.toggle('societa', !!sogg && sogg.value === 'societa');
+  if (sogg) { sogg.onchange = aggiornaSoggetto; aggiornaSoggetto(); }
+
+  /* i dati compilati: i campi visibili (quelli della sezione nascosta non contano) */
+  function raccogli() {
+    const out = {};
+    document.querySelectorAll('[data-k]').forEach(i => {
+      if (i.closest('.card') && getComputedStyle(i.closest('.card')).display === 'none') return;
+      const v = String(i.value || '').trim(); if (!v) return;
+      const k = (i.id.startsWith('g_') ? 'firm_' : '') + i.dataset.k;
+      out[k] = v;
+    });
+    return out;
+  }
+  function fileRisposta() {
+    const dati = raccogli();
+    const pacco = { formato: 'scs-raccolta-dati', v: 1, tipo: D.tipo, commessa: comm.codice || '', id: D.id || '',
+      compilato_il: new Date().toISOString(), dati };
+    const righe = Object.keys(dati).map(k => '<tr><th>' + esc(k) + '</th><td>' + esc(dati[k]) + '</td></tr>').join('');
+    const html = '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+      + '<title>Dati ' + esc(D.tipo) + ' ' + esc(comm.codice || '') + '</title>'
+      + '<style>body{font-family:Arial,sans-serif;font-size:14px;padding:16px}th{text-align:left;padding:4px 10px 4px 0;color:#667085;font-weight:normal}td{padding:4px 0}</style></head><body>'
+      + '<h1 style="font-size:18px">Dati ' + (D.tipo === 'impresa' ? 'dell’impresa' : 'del committente') + (comm.codice ? ' — pratica ' + esc(comm.codice) : '') + '</h1>'
+      + '<p>Da caricare nel gestionale dello studio: «Carica dati ricevuti».</p><table>' + righe + '</table>'
+      + '<script type="application/json" id="scs-raccolta-dati">' + JSON.stringify(pacco).replace(/</g, '\\u003c') + '<\/script></body></html>';
+    const nome = 'Dati_' + (D.tipo === 'impresa' ? 'impresa' : 'committente') + '_' + String(comm.codice || 'pratica').replace(/[^\w.-]+/g, '_') + '.html';
+    return { html, nome, n: Object.keys(dati).length };
+  }
+  function scarica(r) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([r.html], { type: 'text/html' })); a.download = r.nome;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  const fatto = msg => { const f = document.getElementById('fatto'); f.style.display = 'block'; f.innerHTML = msg; };
+  document.getElementById('invia').onclick = async () => {
+    const r = fileRisposta();
+    if (!r.n) return alert('Non hai compilato niente.');
+    const file = new File([r.html], r.nome, { type: 'text/html' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Dati per la pratica ' + (comm.codice || ''),
+          text: 'Dati per la pratica ' + (comm.codice || '') + (studio.email ? ' — per ' + studio.email : '') });
+        return fatto('Fatto. Se hai scelto WhatsApp o la mail, assicurati che il messaggio sia partito.');
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    scarica(r);
+    fatto('Il file <b>' + esc(r.nome) + '</b> è stato scaricato. Mandalo allo studio' + (studio.email ? ' a <b>' + esc(studio.email) + '</b>' : '')
+      + ' come allegato, via email o WhatsApp.');
+  };
+  document.getElementById('scarica').onclick = () => { const r = fileRisposta(); if (!r.n) return alert('Non hai compilato niente.');
+    scarica(r); fatto('File <b>' + esc(r.nome) + '</b> scaricato.'); };
+}
+</script>
+</body>
+</html>
