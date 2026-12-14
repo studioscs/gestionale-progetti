@@ -5982,11 +5982,89 @@ function launchOpts(){
     must(/Ancona/.test(txt)&&/mario\.rossi@pec\.it/.test(txt),'dati ricevuti non mostrati');
     await p.click('#ric-ok'); await p.waitForTimeout(600);
     const g=await p.evaluate(pid=>{ const r=__DB.projects.find(x=>x.id===pid); return {ds:r.dati_scia,pec:r.cliente_pec}; },PID_MOD);
-    must(g.ds&&g.ds.committente&&g.ds.committente.nascita_luogo==='Ancona'&&g.ds.committente.categoria==='A/2','dati_scia: '+JSON.stringify(g.ds));
+    const c0=g.ds&&g.ds.committenti&&g.ds.committenti[0];
+    must(c0&&c0.nascita_luogo==='Ancona'&&c0.categoria==='A/2'&&c0.id,'dati_scia: '+JSON.stringify(g.ds));
     must(g.pec==='mario.rossi@pec.it','la PEC mancante non è entrata nella commessa: '+g.pec);
-    must(/Ancona/.test(await p.textContent('#page')),'la sezione Dati per SCIA non li mostra');
+    must(/ricevuto il/.test(await p.textContent('#page')),'i soggetti coinvolti non mostrano il committente ricevuto');
     /* e il modulo li sa usare */
     must(await p.evaluate(pid=>valoreDato('sc.nascita_luogo',contestoModulo(pid)),PID_MOD)==='Ancona','il modulo non legge i dati ricevuti');
+  });
+
+  /* ---------------- SOGGETTI COINVOLTI E SCA (2026.12.14.07) ---------------- */
+  await t('soggetti: un secondo titolare dal link «altro committente» si aggiunge e non tocca il cliente',async()=>{
+    const url=await p.evaluate(pid=>linkRaccolta(pid,'cliente','nuovo'),PID_MOD);
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'..','raccolta-dati.html')+url.slice(url.indexOf('#')));
+    must(await q.inputValue('#f_cf')==='','il link per un altro committente ripropone il cliente');
+    await q.fill('#f_cognome','VERDI'); await q.fill('#f_nome','ANNA'); await q.fill('#f_cf','VRDNNA82B41A271X');
+    await q.fill('#f_nascita_luogo','Macerata'); await q.fill('#f_comune','Tolentino');
+    const [dl]=await Promise.all([q.waitForEvent('download'),q.click('#scarica')]);
+    const file=path.join(__dirname,'raccolta-prova.html'); fs.copyFileSync(await dl.path(),file); await q.close();
+    const prima=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).client,PID_MOD);
+    await p.setInputFiles('#ric-file',file);
+    await p.waitForSelector('#m-ricevuti.show');
+    must(await p.inputValue('#ric-dest')==='nuovo','un soggetto nuovo non è proposto come nuovo');
+    must(!(await p.$('[data-ricusa]')),'un secondo titolare propone di cambiare la scheda del cliente');
+    await p.click('#ric-ok'); await p.waitForTimeout(600);
+    const g=await p.evaluate(pid=>{ const r=__DB.projects.find(x=>x.id===pid); return {l:r.dati_scia.committenti,client:r.client}; },PID_MOD);
+    must(g.l.length===2&&g.l[1].cognome==='VERDI'&&g.l[0].nascita_luogo==='Ancona','elenco: '+JSON.stringify(g.l));
+    must(g.client===prima,'il cliente è cambiato');
+    /* lo stesso file ricaricato aggiorna, non duplica */
+    await p.setInputFiles('#ric-file',file); await p.waitForSelector('#m-ricevuti.show');
+    must(await p.inputValue('#ric-dest')===g.l[1].id,'lo stesso codice fiscale non è riconosciuto');
+    await p.click('#ric-ok'); await p.waitForTimeout(600);
+    must(await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.committenti.length,PID_MOD)===2,'il soggetto è stato duplicato');
+    const txt=await p.textContent('#page');
+    must(/Soggetti coinvolti/.test(txt)&&/VERDI ANNA/.test(txt),'l’anagrafica non mostra il secondo titolare');
+  });
+  await t('soggetti: si aggiungono a mano due imprese e un tecnico',async()=>{
+    for(const [rs,piva] of [['EDILE ROSSI SRL','01234567890'],['IMPIANTI BIANCHI SNC','09876543210']]){
+      await p.click('[data-sgnuovo="impresa"]'); await p.waitForSelector('#m-sogg.show');
+      await p.fill('#sg-body [data-sg="ragione_sociale"]',rs); await p.fill('#sg-body [data-sg="piva"]',piva);
+      await p.click('#sg-ok'); await p.waitForTimeout(400);
+    }
+    await p.click('[data-sgnuovo="tecnico"]'); await p.waitForSelector('#m-sogg.show');
+    must(await p.inputValue('#sg-body [data-sg="ruolo"]')==='Direttore dei lavori','ruolo predefinito');
+    await p.click('#sg-ok'); await p.waitForTimeout(200);
+    must(await p.isVisible('#m-sogg.show'),'salva un tecnico senza nome');
+    for(const [k,v] of [['cognome','NERI'],['nome','LUCA'],['cf','NRELCU75C10L191Z'],['ordine','Ingegneri'],['ordine_prov','Macerata'],['ordine_num','A1234'],['pec','luca.neri@pec.it']])
+      await p.fill('#sg-body [data-sg="'+k+'"]',v);
+    await p.click('#sg-ok'); await p.waitForTimeout(400);
+    const ds=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia,PID_MOD);
+    must(ds.imprese.length===2&&ds.tecnici.length===1&&ds.tecnici[0].ordine_num==='A1234','elenchi: '+JSON.stringify(ds));
+    /* la seconda impresa diventa la prima */
+    await p.click('[data-sgsu="impresa|'+ds.imprese[1].id+'"]'); await p.waitForTimeout(400);
+    const g=await p.evaluate(pid=>{ const p=__DB.projects.find(x=>x.id===pid); return {i:p.dati_scia.imprese[0].ragione_sociale,
+      v:valoreDato('si.ragione_sociale',contestoModulo(pid)),t:valoreDato('te.ordine_num',contestoModulo(pid))}; },PID_MOD);
+    must(g.i==='IMPIANTI BIANCHI SNC'&&g.v==='IMPIANTI BIANCHI SNC'&&g.t==='A1234','ordine o moduli: '+JSON.stringify(g));
+  });
+  await t('SCA: senza data di fine lavori non si stampa; con la data il PDF ha titolari, tecnico e scelte',async()=>{
+    await p.click('[data-act="sca"]'); await p.waitForSelector('#m-sca.show');
+    const txt=await p.textContent('#sca-body');
+    must(/Sezione A: .*ROSSI/i.test(txt)&&/Sezione C: .*VERDI/i.test(txt),'titolari non mostrati: '+txt.slice(0,400));
+    must(/data di fine lavori/i.test(txt),'non chiede la data di fine lavori');
+    let scaricato=false; const h=()=>{scaricato=true;}; p.on('download',h);
+    await p.click('#sca-pdf'); await p.waitForTimeout(500); p.off('download',h);
+    must(!scaricato,'stampa senza data di fine lavori');
+    await p.fill('#sca-body [data-sca="data_fine"]','2026-11-30'); await p.dispatchEvent('#sca-body [data-sca="data_fine"]','change');
+    await p.selectOption('#sca-body [data-sca="titolo_tipo"]','Permesso di costruire');
+    await p.fill('#sca-body [data-sca="titolo_prot"]','PDC 45/2025');
+    await p.check('#sca-body input[name="sca-q1"][value="1.2"]');
+    await p.check('#sca-body [data-sca="imp_elettrico"]'); await p.check('#sca-body [data-sca="imp_elettrico_dico"]');
+    for(const q of ['q2|2.1','q3|3.2','q4|4.2','q5|5.1','q6|6.1','q7|7.1']){ const [k,v]=q.split('|'); await p.check('#sca-body input[name="sca-'+k+'"][value="'+v+'"]'); }
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.click('#sca-pdf')]);
+    must(/^SCA-agibilita_.*\.pdf$/.test(dl.suggestedFilename()),'nome: '+dl.suggestedFilename());
+    fs.copyFileSync(await dl.path(),path.join(__dirname,'sca-prova.pdf'));
+    const t=(await pdfParse(fs.readFileSync(await dl.path()))).text.replace(/\s+/g,' ');
+    for(const x of ['SEGNALAZIONE CERTIFICATA PER L’AGIBILITÀ','ROSSI','VERDI ANNA','VRDNNA82B41A271X','NERI LUCA','A1234','30/11/2026','PDC 45/2025','SEZIONE C','SEZIONE D','Attestato di qualificazione energetica'])
+      must(t.indexOf(x)>=0,'nel PDF manca «'+x+'»');
+    const sca=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.sca,PID_MOD);
+    must(sca&&sca.data_fine==='2026-11-30'&&sca.q3==='3.2'&&sca.imp_elettrico,'scelte non salvate: '+JSON.stringify(sca));
+    await p.evaluate(()=>closeM('m-sca'));
+    /* riaperta, ritrova le scelte */
+    await p.click('[data-act="sca"]'); await p.waitForSelector('#m-sca.show');
+    must(await p.inputValue('#sca-body [data-sca="data_fine"]')==='2026-11-30','la data non è ricordata');
+    await p.evaluate(()=>closeM('m-sca'));
   });
 
   /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */

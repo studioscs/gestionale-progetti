@@ -1212,7 +1212,7 @@ una migrazione nuova deve usare `private.` per queste funzioni.**
 
 ## Moduli PDF dei Comuni e raccolta dati (migrazione 056)
 
-Nella commessa, scheda **Anagrafica**, il riquadro **«Dati per SCIA e moduli»**:
+Nella commessa, scheda **Anagrafica**, il riquadro **«Soggetti coinvolti e moduli»**:
 
 - **Compila modulo PDF**: si sceglie il modulo del Comune (un PDF con i campi da
   compilare). L'app legge i campi e propone per ciascuno il dato giusto,
@@ -1236,6 +1236,48 @@ Nella commessa, scheda **Anagrafica**, il riquadro **«Dati per SCIA e moduli»*
   commessa (`dati_scia`, mostrati nel riquadro) e si sceglie quali portare
   anche nella scheda del cliente e nella commessa (spuntati quelli che
   mancavano; quelli diversi li decidi tu).
+
+### Soggetti coinvolti (più committenti, imprese e tecnici)
+
+Nello stesso riquadro ci sono tre elenchi: **committenti / titolari**,
+**imprese** e **tecnici** (in `projects.dati_scia`: `committenti`, `imprese`,
+`tecnici`, ognuno con il suo `id`; nessuna migrazione). Si aggiungono a mano
+(«＋ Aggiungi»), con il link di raccolta («per un altro committente», «per
+un'altra impresa») o caricando il file ricevuto: lo stesso codice fiscale (o
+partita IVA) aggiorna il soggetto che c'è già, altrimenti se ne aggiunge uno
+nuovo; la scelta si può cambiare. Solo il **primo committente** aggiorna la
+scheda del cliente e la commessa. Se non c'è ancora nessun committente vale il
+cliente della commessa. Il **primo** di ogni elenco (si riordina con ↑) è
+quello che i moduli PDF usano come committente, impresa, tecnico. Per un
+tecnico si possono riprendere quelli già scritti in altre commesse o le
+persone dello studio. I dati scritti prima di questa versione (un solo
+committente e una sola impresa) diventano il primo dell'elenco.
+
+### SCA: segnalazione certificata per l'agibilità (fine lavori)
+
+Il pulsante **«SCA agibilità»** apre il modulo unificato della Regione Marche
+(DGR 1660/2025, aggiornato al «Salva casa») e scarica il PDF compilato
+(pdfmake), con il testo del modulo:
+
+- **sezione A**: il primo titolare (se è una società, anche i dati della
+  ditta e del firmatario), l'eventuale procuratore, l'immobile con i dati
+  catastali (fino a 4 righe), il titolo edilizio, la **fine lavori** («vale
+  come comunicazione di fine lavori», con la **data obbligatoria**:
+  senza, il PDF non si scarica; oppure «già presentata» con protocollo),
+  agibilità totale o parziale (art. 24 c. 4 lett. a/b);
+- **sezione B**: il tecnico scelto fra i tecnici della commessa (direttore dei
+  lavori o professionista abilitato), i casi dei commi 5-bis/5-ter/5-quater e
+  i punti 1–8 (impianti con la tabella, statica, energia, barriere, catasto,
+  toponomastica, antincendio, ascensori);
+- **sezione C**: tutti gli altri titolari;
+- **sezione D**: gli allegati, spuntati da soli secondo le scelte (procura,
+  planimetria se parziale, conformità e collaudo impianti, collaudo statico,
+  AQE, numerazione civica, SCIA antincendio).
+
+Le scelte si salvano nella commessa (`dati_scia.sca`) e si ritrovano la volta
+dopo. Il modulo ufficiale non ha un quadro per l'impresa esecutrice e ha un
+solo tecnico che firma: le imprese e gli altri tecnici restano nei soggetti
+coinvolti, per gli altri moduli.
 
 ## La parte economica solo all'amministrazione (migrazione 057)
 

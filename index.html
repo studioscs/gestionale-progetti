@@ -303,6 +303,7 @@ tbody tr:hover td { background:#f0f4f9; }
 .chip { display:inline-block; font-size:10px; padding:2px 7px; border-radius:8px; font-weight:600; background:#E9ECEF; color:#495057; }
 .chip-a { background:rgba(176,42,55,.12); color:#B02A37; }
 .chip-c { background:rgba(46,117,182,.12); color:#2E75B6; }
+.sez { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:14px 0 6px; }
 .chip-n { background:rgba(25,135,84,.12); color:#0A3622; }
 
 /* ---------- MODAL ---------- */
@@ -1273,6 +1274,30 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
   </div>
 </div>
 
+<div class="ov" id="m-sogg">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="sg-t">Soggetto</h3><button class="mx" data-close="m-sogg">&#10005;</button></div>
+    <div class="mb" id="sg-body"></div>
+    <div class="mf">
+      <button class="btn btn-d" id="sg-del" style="margin-right:auto">Togli</button>
+      <button class="btn" data-close="m-sogg">Annulla</button>
+      <button class="btn btn-p" id="sg-ok">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov ro-ok" id="m-sca">
+  <div class="modal modal-lg">
+    <div class="mh"><h3>SCA · segnalazione certificata per l’agibilità</h3><button class="mx" data-close="m-sca">&#10005;</button></div>
+    <div class="mb" id="sca-body"></div>
+    <div class="mf">
+      <button class="btn" data-close="m-sca">Chiudi</button>
+      <button class="btn" id="sca-salva">Salva le scelte</button>
+      <button class="btn btn-p ro-ok" id="sca-pdf">&#128196; Scarica il PDF</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="m-spesa">
   <div class="modal modal-sm">
     <div class="mh"><h3 id="msp-t">Nuova spesa anticipata</h3><button class="mx" data-close="m-spesa">&#10005;</button></div>
@@ -1795,7 +1820,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.06';
+const VERSIONE = '2026.12.14.07';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -12897,6 +12922,22 @@ const RACCOLTA_CAMPI = {
 };
 const nomeCampoRaccolta = (tipo, k) => ((RACCOLTA_CAMPI[tipo] || []).find(x => x[0] === k) || [k, k])[1];
 const datiScia = p => (p && p.dati_scia && typeof p.dati_scia === 'object') ? p.dati_scia : {};
+/* piu' committenti, piu' imprese, piu' tecnici: tre elenchi in dati_scia */
+const LISTE_SOGG = { committente: 'committenti', impresa: 'imprese', tecnico: 'tecnici' };
+const idSogg = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function soggettiDi(p, tipo) {
+  const ds = datiScia(p), l = ds[LISTE_SOGG[tipo]];
+  if (Array.isArray(l)) return l;
+  /* fino alla 2026.12.14.06 c'erano un solo committente e una sola impresa */
+  const vecchio = ds[tipo];
+  return vecchio && typeof vecchio === 'object' && Object.keys(vecchio).length ? [Object.assign({ id: 'v-' + tipo }, vecchio)] : [];
+}
+/* una copia di dati_scia da modificare, con gli elenchi gia' nel formato nuovo */
+function datiSciaNuovi(p) {
+  const ds = JSON.parse(JSON.stringify(datiScia(p)));
+  Object.keys(LISTE_SOGG).forEach(t => { ds[LISTE_SOGG[t]] = soggettiDi(p, t).map(x => Object.assign({}, x)); delete ds[t]; });
+  return ds;
+}
 const dataLeggibile = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? fdate(v) : String(v || '');
 
 /* --- il link --- */
@@ -12904,12 +12945,17 @@ function base64url(testo) {
   const b = btoa(unescape(encodeURIComponent(testo)));
   return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function linkRaccolta(pid, tipo) {
+function linkRaccolta(pid, tipo, sid) {
   const p = byId(S.projects, pid); if (!p) return '';
-  const ctx = contestoModulo(pid), gia = datiScia(p)[tipo === 'impresa' ? 'impresa' : 'committente'] || {};
+  const lista = soggettiDi(p, tipo === 'impresa' ? 'impresa' : 'committente');
+  const ctx = contestoModulo(pid), gia = Object.assign({}, sid === 'nuovo' ? {} : (sid ? lista.find(x => x.id === sid) : lista[0]) || {});
+  delete gia.id; delete gia.ricevuto_il; delete gia.compilato_da;
   let pre;
   if (tipo === 'impresa') pre = Object.assign({}, gia);
-  else {
+  else if (sid === 'nuovo') {
+    const cat = catastoDa(p.dati_catastali);
+    pre = { soggetto: 'persona', imm_indirizzo: p.indirizzo || '', imm_comune: p.comune || '', foglio: cat.foglio, particella: cat.particella, sub: cat.sub };
+  } else {
     const cli = ctx.cli, cat = catastoDa(p.dati_catastali), persona = !!cli.cognome;
     pre = Object.assign({ soggetto: persona ? 'persona' : (cli.piva ? 'societa' : 'persona'),
       cognome: cli.cognome, nome: cli.nome, cf: persona ? cli.cf : '', ragione_sociale: persona ? '' : cli.denominazione,
@@ -12932,16 +12978,21 @@ function apriLinkRaccolta(pid) {
   el('rac-body').innerHTML = '<div class="hint" style="margin-bottom:12px">Il link apre una pagina da compilare dal telefono o dal computer, '
       + 'con i dati che già conosciamo. Chi la compila rimanda un file: lo carichi con <b>«Carica dati ricevuti»</b>. '
       + 'La pagina non scrive niente nel gestionale da sola.</div>'
-    + ['cliente', 'impresa'].map(t => {
-        const url = linkRaccolta(pid, t);
+    + [].concat(
+        (soggettiDi(p, 'committente').length ? soggettiDi(p, 'committente') : [{ id: '' }]).map((x, i) => ['cliente', x.id, 'Per il committente' + (x.id ? ': ' + (nomeSogg('committente', x) || '') : ' (il cliente)')]),
+        [['cliente', 'nuovo', 'Per un altro committente / titolare (comproprietario…)']],
+        soggettiDi(p, 'impresa').map(x => ['impresa', x.id, 'Per l’impresa: ' + (nomeSogg('impresa', x) || '')]),
+        [['impresa', 'nuovo', soggettiDi(p, 'impresa').length ? 'Per un’altra impresa' : 'Per l’impresa']]
+      ).map(([t, sid, titolo]) => {
+        const url = linkRaccolta(pid, t, sid), chiave = t + '|' + sid;
         const testo = 'Buongiorno, per la pratica ' + (p.codice || '') + ' le chiediamo di compilare i dati a questo link e di premere «Invia allo studio» alla fine: ' + url;
-        return '<div class="card mb16" style="padding:12px"><b>' + (t === 'impresa' ? 'Per l’impresa' : 'Per il cliente (committente)') + '</b>'
+        return '<div class="card mb16" style="padding:12px"><b>' + esc(titolo) + '</b>'
           + '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">'
-          + '<button class="btn btn-sm" type="button" data-raccopia="' + t + '">&#128203; Copia il link</button>'
+          + '<button class="btn btn-sm" type="button" data-raccopia="' + esc(chiave) + '">&#128203; Copia il link</button>'
           + '<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(testo) + '">WhatsApp</a>'
           + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Dati per la pratica ' + (p.codice || '')) + '&body=' + encodeURIComponent(testo) + '">Email</a>'
           + '<a class="btn btn-sm" target="_blank" rel="noopener" href="' + esc(url) + '">Apri la pagina</a></div>'
-          + '<input class="fc" readonly style="margin-top:8px;font-size:12px" data-racurl="' + t + '" value="' + esc(url) + '"></div>';
+          + '<input class="fc" readonly style="margin-top:8px;font-size:12px" data-racurl="' + esc(chiave) + '" value="' + esc(url) + '"></div>';
       }).join('');
   openM('m-raccolta');
 }
@@ -12989,24 +13040,36 @@ async function caricaDatiRicevuti(pid, file) {
   if (!pacco) return alert('«' + file.name + '» non è un file di raccolta dati dello studio.');
   const p = byId(S.projects, pid) || {};
   if (pacco.id && pacco.id !== pid && !confirm('Questo file è stato compilato per un’altra commessa (' + (pacco.commessa || '?') + '). Lo carico lo stesso in ' + (p.codice || 'questa') + '?')) return;
-  const tipo = pacco.tipo === 'impresa' ? 'impresa' : 'committente';
-  RICEVUTI = { pid, pacco, tipo, mod: modificheDaRaccolta(pid, pacco).out };
-  const d = pacco.dati, gia = datiScia(p)[tipo] || {};
+  const tipo = pacco.tipo === 'impresa' ? 'impresa' : 'committente', lista = soggettiDi(p, tipo);
+  /* lo stesso soggetto (stesso codice fiscale o nome) si aggiorna, altrimenti se ne aggiunge uno */
+  const uguale = cercaSoggetto(lista, pacco.dati || {}, tipo);
+  RICEVUTI = { pid, pacco, tipo, dest: uguale ? uguale.id : 'nuovo', tutteMod: modificheDaRaccolta(pid, pacco).out };
+  disegnaRicevuti();
+  openM('m-ricevuti');
+}
+function disegnaRicevuti() {
+  const { pid, pacco, tipo } = RICEVUTI, p = byId(S.projects, pid) || {}, lista = soggettiDi(p, tipo);
+  /* scheda del cliente e commessa si aggiornano solo con il primo committente (il cliente) */
+  const primo = tipo === 'committente' && (RICEVUTI.dest === 'nuovo' ? !lista.length : lista[0] && lista[0].id === RICEVUTI.dest);
+  RICEVUTI.mod = primo ? RICEVUTI.tutteMod : [];
+  const d = pacco.dati, gia = lista.find(x => x.id === RICEVUTI.dest) || {};
   const righe = Object.keys(d).map(k => { const prima = gia[k], diverso = prima !== undefined && String(prima) !== String(d[k]);
     return '<tr><td style="font-size:12px;color:var(--mut)">' + esc(nomeCampoRaccolta(tipo, k)) + '</td><td style="font-size:12.5px">' + esc(dataLeggibile(d[k]))
       + (diverso ? '<div style="font-size:11px;color:var(--ora)">prima: ' + esc(dataLeggibile(prima)) + '</div>' : '') + '</td></tr>'; }).join('');
   el('ric-t').textContent = 'Dati ricevuti — ' + (tipo === 'impresa' ? 'impresa' : 'committente') + (pacco.commessa ? ' · ' + pacco.commessa : '');
   el('ric-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Compilato ' + (d.compilato_da ? 'da <b>' + esc(d.compilato_da) + '</b> ' : '')
-      + 'il ' + fdate(String(pacco.compilato_il || '').slice(0, 10)) + '. Tutti i dati entrano in <b>«Dati per SCIA»</b> della commessa'
+      + 'il ' + fdate(String(pacco.compilato_il || '').slice(0, 10)) + '. Tutti i dati entrano nei <b>soggetti coinvolti</b> della commessa'
       + (RICEVUTI.mod.length ? '; qui sotto scegli quali portare anche nella <b>scheda del cliente</b> e nella <b>commessa</b> '
         + '(spuntati quelli che mancavano; quelli diversi da quanto già scritto li decidi tu).' : '.') + '</div>'
+    + '<div class="fg mb16"><label class="fl">' + (tipo === 'impresa' ? 'Impresa' : 'Committente / titolare') + '</label><select class="fc" id="ric-dest">'
+      + lista.map(x => '<option value="' + esc(x.id) + '"' + (x.id === RICEVUTI.dest ? ' selected' : '') + '>Aggiorna ' + esc(nomeSogg(tipo, x) || '—') + '</option>').join('')
+      + '<option value="nuovo"' + (RICEVUTI.dest === 'nuovo' ? ' selected' : '') + '>Aggiungi come ' + (lista.length ? 'nuovo soggetto' : 'primo ' + (tipo === 'impresa' ? 'impresa' : 'committente')) + '</option></select></div>'
     + (RICEVUTI.mod.length ? '<div class="tw mb16"><table class="tsm"><thead><tr><th></th><th>Dove</th><th>Dato</th><th>Adesso</th><th>Ricevuto</th></tr></thead><tbody>'
         + RICEVUTI.mod.map((m, i) => '<tr><td><input type="checkbox" data-ricusa="' + i + '"' + (m.usa ? ' checked' : '') + '></td>'
           + '<td style="font-size:12px">' + (m.dove === 'cliente' ? 'Scheda cliente' : 'Commessa') + '</td><td style="font-size:12px">' + esc(m.et) + '</td>'
           + '<td style="font-size:12px;color:var(--mut)">' + (m.attuale ? esc(m.attuale) : '<i>vuoto</i>') + '</td><td style="font-size:12.5px"><b>' + esc(m.nuovo) + '</b></td></tr>').join('')
         + '</tbody></table></div>' : '')
     + '<div class="sez">Tutti i dati ricevuti</div><div class="tw"><table class="tsm"><tbody>' + righe + '</tbody></table></div>';
-  openM('m-ricevuti');
 }
 async function confermaDatiRicevuti() {
   if (!RICEVUTI || !canW()) return;
@@ -13015,9 +13078,12 @@ async function confermaDatiRicevuti() {
   const scelte = RICEVUTI.mod.filter(m => m.usa);
   setLoading('ric-ok', true);
   try {
-    /* 1. tutto in dati_scia */
-    const ds = Object.assign({}, datiScia(p));
-    ds[tipo] = Object.assign({}, ds[tipo] || {}, pacco.dati, { ricevuto_il: pacco.compilato_il || new Date().toISOString() });
+    /* 1. tutto nei soggetti coinvolti (dati_scia) */
+    const ds = datiSciaNuovi(p), lista = ds[LISTE_SOGG[tipo]];
+    const nuovi = Object.assign({}, pacco.dati, { ricevuto_il: pacco.compilato_il || new Date().toISOString() });
+    const i = lista.findIndex(x => x.id === RICEVUTI.dest);
+    if (i >= 0) lista[i] = Object.assign({}, lista[i], nuovi);
+    else lista.push(Object.assign({ id: idSogg() }, nuovi));
     const aggP = { dati_scia: ds };
     scelte.filter(m => m.dove === 'commessa').forEach(m => { aggP[m.k] = m.nuovo; });
     /* 2. i dati del cliente: nella scheda se c'e' (arrivano da li' a tutte le sue commesse), altrimenti nella commessa */
@@ -13040,24 +13106,572 @@ async function confermaDatiRicevuti() {
     toast('Dati ricevuti caricati' + (scelte.length ? ': ' + scelte.length + ' aggiornati in scheda e commessa' : ''), 'success');
   } finally { setLoading('ric-ok', false); }
 }
-/* La sezione «Dati per SCIA» nell'anagrafica della commessa */
+/* La sezione «Soggetti coinvolti e moduli» nell'anagrafica della commessa */
 function datiSciaPanel(p) {
-  const ds = datiScia(p);
-  const sez = (tipo, tit) => {
-    const d = ds[tipo] || {}, k = Object.keys(d).filter(x => x !== 'ricevuto_il' && d[x]);
-    return '<div><div class="sez" style="margin-top:0">' + tit + (d.ricevuto_il ? ' <span style="font-weight:400;color:var(--mut);font-size:11px">ricevuti il ' + fdate(String(d.ricevuto_il).slice(0, 10)) + '</span>' : '') + '</div>'
-      + (k.length ? '<table class="tsm" style="width:100%">' + k.map(x => '<tr><td style="font-size:12px;color:var(--mut);padding:3px 8px 3px 0">' + esc(nomeCampoRaccolta(tipo, x))
-          + '</td><td style="font-size:12.5px;padding:3px 0;overflow-wrap:anywhere">' + esc(dataLeggibile(d[x])) + '</td></tr>').join('') + '</table>'
-        : '<div class="hint">Non ancora ricevuti: manda il link.</div>') + '</div>';
-  };
-  return '<div class="card mb16"><div class="card-h"><span class="card-t">Dati per SCIA e moduli</span><span class="row" style="gap:6px;flex-wrap:wrap">'
+  return '<div class="card mb16"><div class="card-h"><span class="card-t">Soggetti coinvolti e moduli</span><span class="row" style="gap:6px;flex-wrap:wrap">'
       + (canW() ? '<button class="btn btn-sm" data-act="raclink">&#128279; Link per raccolta dati</button>'
         + '<label class="btn btn-sm" style="cursor:pointer">&#128229; Carica dati ricevuti<input type="file" accept=".html,.htm,.json,text/html,application/json" id="ric-file" style="display:none"></label>'
-        + '<label class="btn btn-p btn-sm" style="cursor:pointer">&#128221; Compila modulo PDF<input type="file" accept="application/pdf,.pdf" id="mod-file" style="display:none"></label>' : '')
+        + '<label class="btn btn-sm" style="cursor:pointer">&#128221; Compila modulo PDF<input type="file" accept="application/pdf,.pdf" id="mod-file" style="display:none"></label>' : '')
+      + '<button class="btn btn-p btn-sm" data-act="sca">&#128196; SCA agibilità</button>'
       + '</span></div>'
-    + '<div class="hint" style="margin-bottom:10px">Con il <b>link</b> cliente e impresa compilano i loro dati; il file che rimandano si <b>carica</b> qui. '
-      + 'Con <b>Compila modulo PDF</b> scegli il modulo del Comune: si riempie da solo con questi dati e con quelli della commessa.</div>'
-    + '<div class="g2" style="gap:16px">' + sez('committente', 'Committente') + sez('impresa', 'Impresa esecutrice') + '</div></div>';
+    + '<div class="hint" style="margin-bottom:10px">Committenti, imprese e tecnici possono essere più di uno: il <b>primo</b> di ogni elenco è quello che va nei moduli. '
+      + 'Con il <b>link</b> committenti e imprese compilano i loro dati; il file che rimandano si <b>carica</b> qui. '
+      + '<b>SCA agibilità</b> prepara la segnalazione di fine lavori e agibilità (modulo della Regione Marche).</div>'
+    + '<div class="g3" style="gap:16px">' + elencoSoggettiHtml(p, 'committente', 'Committenti / titolari') + elencoSoggettiHtml(p, 'impresa', 'Imprese')
+      + elencoSoggettiHtml(p, 'tecnico', 'Tecnici') + '</div></div>';
+}
+/* ===========================================================================
+   SOGGETTI COINVOLTI DELLA COMMESSA
+   Per le pratiche edilizie possono esserci piu' committenti (titolari), piu'
+   imprese e piu' tecnici. Stanno in projects.dati_scia, in tre elenchi:
+     committenti [...], imprese [...], tecnici [...]
+   ognuno con un id. Il primo di ogni elenco e' quello che i moduli PDF usano
+   come «committente», «impresa», «tecnico»; la SCA li usa tutti.
+   =========================================================================== */
+const TECNICO_CAMPI = [
+  ['ruolo', 'Ruolo'], ['cognome', 'Cognome'], ['nome', 'Nome'], ['cf', 'Codice fiscale'],
+  ['nascita_luogo', 'Nato/a a'], ['nascita_prov', 'Provincia di nascita'], ['nascita_data', 'Data di nascita'],
+  ['indirizzo', 'Residenza: indirizzo'], ['civico', 'Residenza: n.'], ['cap', 'Residenza: CAP'], ['comune', 'Residenza: comune'], ['provincia', 'Residenza: provincia'],
+  ['studio_indirizzo', 'Studio: indirizzo'], ['studio_civico', 'Studio: n.'], ['studio_cap', 'Studio: CAP'], ['studio_comune', 'Studio: comune'], ['studio_provincia', 'Studio: provincia'],
+  ['ordine', 'Iscritto all’ordine/collegio'], ['ordine_prov', 'Ordine: provincia'], ['ordine_num', 'Ordine: numero'],
+  ['tel', 'Telefono'], ['cell', 'Cellulare'], ['pec', 'PEC'], ['email', 'Email']];
+RACCOLTA_CAMPI.tecnico = TECNICO_CAMPI;
+const RUOLI_TECNICO = ['Direttore dei lavori', 'Progettista', 'Professionista abilitato', 'Coordinatore per la sicurezza', 'Collaudatore', 'Altro'];
+const TIPI_SOGG = { committente: 'Committente / titolare', impresa: 'Impresa', tecnico: 'Tecnico' };
+const nomeSogg = (tipo, s) => !s ? '' : tipo === 'impresa' ? (s.ragione_sociale || '')
+  : tipo === 'committente' && s.soggetto === 'societa' ? (s.ragione_sociale || '')
+  : [s.cognome, s.nome].filter(Boolean).join(' ');
+function cercaSoggetto(lista, d, tipo) {
+  const chiavi = tipo === 'impresa' ? ['piva', 'cf'] : d.soggetto === 'societa' ? ['piva', 'cf_societa'] : ['cf'];
+  for (const k of chiavi) {
+    const v = String(d[k] || '').trim().toUpperCase(); if (!v) continue;
+    const s = lista.find(x => String(x[k] || '').trim().toUpperCase() === v); if (s) return s;
+  }
+  const n = nomeSogg(tipo, d).toUpperCase();
+  return n ? lista.find(x => nomeSogg(tipo, x).toUpperCase() === n) || null : null;
+}
+/* il committente quando non ne e' stato scritto nessuno: quello della commessa */
+function committenteDaCliente(pid) {
+  const cli = contestoModulo(pid).cli, persona = !!cli.cognome;
+  return { id: 'cliente', dalCliente: true, soggetto: persona ? 'persona' : 'societa',
+    cognome: cli.cognome, nome: cli.nome, cf: persona ? cli.cf : '', ragione_sociale: persona ? '' : cli.denominazione,
+    piva: cli.piva, cf_societa: persona ? '' : cli.cf, indirizzo: persona ? cli.indirizzo : '', cap: persona ? cli.cap : '',
+    comune: persona ? cli.comune : '', provincia: persona ? cli.provincia : '',
+    sede_indirizzo: persona ? '' : cli.indirizzo, sede_cap: persona ? '' : cli.cap, sede_comune: persona ? '' : cli.comune,
+    sede_provincia: persona ? '' : cli.provincia, tel: cli.tel, email: cli.email, pec: cli.pec };
+}
+function titolariDi(pid) {
+  const p = byId(S.projects, pid), l = soggettiDi(p, 'committente');
+  return l.length ? l : [committenteDaCliente(pid)];
+}
+/* i tecnici gia' scritti in altre commesse: si ripropongono a un tocco */
+function tecniciNoti(pid) {
+  const visti = {}, out = [];
+  S.projects.forEach(p => { if (p.id === pid) return; soggettiDi(p, 'tecnico').forEach(t => {
+    const k = (t.cf || nomeSogg('tecnico', t)).toUpperCase(); if (!k || visti[k]) return; visti[k] = 1; out.push(t); }); });
+  return out;
+}
+async function salvaDatiScia(pid, ds) {
+  const { error } = await SB.from('projects').update({ dati_scia: ds }).eq('id', pid);
+  if (error) { sbErr(error, 'dati della pratica'); return false; }
+  const p = byId(S.projects, pid); if (p) p.dati_scia = ds;
+  return true;
+}
+
+/* --- la finestra di un soggetto --- */
+let SOGG = null;   /* { pid, tipo, id } */
+function campiSoggetto(tipo, s) {
+  const lista = tipo === 'tecnico' ? TECNICO_CAMPI : RACCOLTA_CAMPI[tipo].filter(x => ['compilato_da'].indexOf(x[0]) < 0);
+  return lista.map(([k, et]) => {
+    const v = s[k] == null ? '' : s[k];
+    if (k === 'soggetto') return '<div class="fg"><label class="fl">' + esc(et) + '</label><select class="fc" data-sg="soggetto">'
+      + '<option value="persona"' + (v !== 'societa' ? ' selected' : '') + '>Persona</option>'
+      + '<option value="societa"' + (v === 'societa' ? ' selected' : '') + '>Società, ente o condominio</option></select></div>';
+    if (k === 'ruolo') return '<div class="fg"><label class="fl">' + esc(et) + '</label><select class="fc" data-sg="ruolo">'
+      + RUOLI_TECNICO.map(r => '<option' + (r === v ? ' selected' : '') + '>' + r + '</option>').join('') + '</select></div>';
+    if (k === 'note') return '<div class="fg" style="grid-column:1/-1"><label class="fl">' + esc(et) + '</label><textarea class="fc" rows="2" data-sg="note">' + esc(v) + '</textarea></div>';
+    const tipoIn = /_data$|_scadenza$/.test(k) ? 'date' : 'text';
+    return '<div class="fg"><label class="fl">' + esc(et) + '</label><input class="fc" type="' + tipoIn + '" data-sg="' + k + '" value="' + esc(v) + '"></div>';
+  }).join('');
+}
+function apriSoggetto(pid, tipo, id) {
+  const p = byId(S.projects, pid); if (!p) return;
+  const lista = tipo === 'committente' ? titolariDi(pid) : soggettiDi(p, tipo);
+  const s = (id && lista.find(x => x.id === id)) || (tipo === 'tecnico' ? { ruolo: 'Direttore dei lavori' } : tipo === 'committente' ? { soggetto: 'persona' } : {});
+  SOGG = { pid, tipo, id: id || null };
+  el('sg-t').textContent = (id ? '' : 'Nuovo · ') + TIPI_SOGG[tipo] + (id ? ' · ' + (nomeSogg(tipo, s) || '') : '');
+  const noti = tipo === 'tecnico' && !id ? tecniciNoti(pid) : [];
+  const staff = tipo === 'tecnico' && !id ? (S.profs || []).filter(u => u.attivo !== false && u.role !== 'viewer') : [];
+  el('sg-body').innerHTML = (noti.length || staff.length ? '<div class="ibox mb16" style="font-size:12.5px">'
+      + (noti.length ? 'Tecnici già usati in altre commesse: ' + noti.map((t, i) => '<button class="btn btn-xs" type="button" data-sgnoto="' + i + '">'
+          + esc(nomeSogg('tecnico', t)) + (t.ordine_num ? ' · n. ' + esc(t.ordine_num) : '') + '</button>').join(' ') : '')
+      + (staff.length ? '<div style="margin-top:6px">Dallo studio: ' + staff.map(u => '<button class="btn btn-xs" type="button" data-sgstaff="' + u.id + '">'
+          + esc(u.full_name || u.email) + '</button>').join(' ') + '</div>' : '') + '</div>' : '')
+    + (s.dalCliente ? '<div class="hint mb16">Sono i dati del cliente della commessa: salvando entrano nell’elenco dei titolari, dove li puoi completare (nascita, documento…).</div>' : '')
+    + '<div class="fg2">' + campiSoggetto(tipo, s) + '</div>';
+  SOGG.noti = noti;
+  el('sg-del').style.display = id && !s.dalCliente ? '' : 'none';
+  openM('m-sogg');
+}
+function riempiSoggetto(dati) {
+  Object.keys(dati).forEach(k => { const i = el('sg-body').querySelector('[data-sg="' + k + '"]'); if (i && dati[k] != null && k !== 'id') i.value = dati[k]; });
+}
+function tecnicoDaStaff(uid) {
+  const u = byId(S.profs, uid) || {}, parti = String(u.full_name || '').trim().split(/\s+/);
+  riempiSoggetto({ cognome: parti.length > 1 ? parti.slice(-1)[0] : parti[0] || '', nome: parti.length > 1 ? parti.slice(0, -1).join(' ') : '',
+    email: u.email || '', studio_indirizzo: STUDIO.indirizzo || '', studio_civico: STUDIO.civico || '', studio_cap: STUDIO.cap || '',
+    studio_comune: STUDIO.comune || '', studio_provincia: STUDIO.provincia || '', pec: STUDIO.pecPropria || '', tel: STUDIO.telefono || '' });
+}
+async function salvaSoggetto(elimina) {
+  if (!SOGG || !canW()) return;
+  const { pid, tipo, id } = SOGG, p = byId(S.projects, pid); if (!p) return;
+  const ds = datiSciaNuovi(p), k = LISTE_SOGG[tipo];
+  if (tipo === 'committente' && !ds[k].length && id === 'cliente' && elimina) return closeM('m-sogg');
+  let lista = ds[k];
+  if (elimina) {
+    if (!confirm('Togliere questo soggetto dalla commessa?')) return;
+    lista = lista.filter(x => x.id !== id);
+  } else {
+    const dati = {};
+    qsa('[data-sg]', el('sg-body')).forEach(i => { const v = String(i.value || '').trim(); if (v) dati[i.dataset.sg] = v; });
+    if (!nomeSogg(tipo, dati)) return toast(tipo === 'impresa' || dati.soggetto === 'societa' ? 'Scrivi la ragione sociale.' : 'Scrivi almeno il cognome.', 'error');
+    const i = lista.findIndex(x => x.id === id);
+    if (i >= 0) lista[i] = Object.assign({ id }, dati, lista[i].ricevuto_il ? { ricevuto_il: lista[i].ricevuto_il } : {});
+    else lista.push(Object.assign({ id: idSogg() }, dati));
+  }
+  ds[k] = lista;
+  setLoading('sg-ok', true);
+  try { if (!(await salvaDatiScia(pid, ds))) return; } finally { setLoading('sg-ok', false); }
+  closeM('m-sogg'); SOGG = null; render();
+}
+async function spostaSoggetto(pid, tipo, id, verso) {
+  const p = byId(S.projects, pid); if (!p || !canW()) return;
+  const ds = datiSciaNuovi(p), l = ds[LISTE_SOGG[tipo]], i = l.findIndex(x => x.id === id), j = i + verso;
+  if (i < 0 || j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]];
+  if (await salvaDatiScia(pid, ds)) render();
+}
+function elencoSoggettiHtml(p, tipo, titolo) {
+  const vero = soggettiDi(p, tipo), l = tipo === 'committente' && !vero.length ? titolariDi(p.id) : vero;
+  const w = canW();
+  const riga = (s, i) => {
+    const sotto = tipo === 'tecnico' ? [s.ruolo, s.ordine ? 'ordine ' + s.ordine + (s.ordine_prov ? ' ' + s.ordine_prov : '') + (s.ordine_num ? ' n. ' + s.ordine_num : '') : ''].filter(Boolean).join(' · ')
+      : tipo === 'impresa' ? [s.piva ? 'P.IVA ' + s.piva : '', s.lr_cognome ? 'leg. rappr. ' + [s.lr_cognome, s.lr_nome].filter(Boolean).join(' ') : ''].filter(Boolean).join(' · ')
+      : [s.soggetto === 'societa' ? (s.firm_cognome ? 'firma ' + [s.firm_cognome, s.firm_nome].filter(Boolean).join(' ') : 'società') : (s.cf || ''), s.titolo, s.quota].filter(Boolean).join(' · ');
+    return '<div class="spread" style="padding:6px 0;border-top:1px solid var(--bord);gap:8px">'
+      + '<div style="min-width:0"><b style="font-size:13px">' + esc(nomeSogg(tipo, s) || '—') + '</b>'
+        + (i === 0 && l.length > 1 ? ' <span class="chip">primo</span>' : '')
+        + (s.dalCliente ? ' <span class="chip">dal cliente della commessa</span>' : '')
+        + (s.ricevuto_il ? ' <span class="chip chip-c">ricevuto il ' + fdate(String(s.ricevuto_il).slice(0, 10)) + '</span>' : '')
+        + (sotto ? '<div style="font-size:11.5px;color:var(--mut);overflow-wrap:anywhere">' + esc(sotto) + '</div>' : '') + '</div>'
+      + '<span class="row" style="gap:4px;flex-shrink:0">'
+        + (w && !s.dalCliente && l.length > 1 ? '<button class="btn btn-xs" type="button" data-sgsu="' + tipo + '|' + s.id + '" title="Sposta su"' + (i ? '' : ' disabled') + '>↑</button>' : '')
+        + '<button class="btn btn-xs" type="button" data-sgapri="' + tipo + '|' + s.id + '">' + (w ? 'Modifica' : 'Vedi') + '</button></span></div>';
+  };
+  return '<div><div class="spread" style="margin-bottom:4px"><span class="sez" style="margin:0">' + titolo + ' <span style="color:var(--mut);font-weight:400">(' + l.length + ')</span></span>'
+    + (w ? '<button class="btn btn-xs" type="button" data-sgnuovo="' + tipo + '">＋ Aggiungi</button>' : '') + '</div>'
+    + (l.length ? l.map(riga).join('') : '<div class="hint">Nessuno.</div>') + '</div>';
+}
+
+/* ===========================================================================
+   SEGNALAZIONE CERTIFICATA PER L'AGIBILITA' (SCA / «SCAGI»)
+   Il modulo unificato della Regione Marche (DGR 670/2017, allegato 7, come
+   sostituito dalla DGR 1660/2025 - Accordo in Conferenza Unificata del
+   30/07/2025, decreto «Salva casa»): sezione A (titolare, immobile, titolo,
+   fine lavori), sezione B (attestazione del direttore dei lavori o del
+   professionista abilitato), sezione C (gli altri titolari), sezione D
+   (documentazione allegata). Il testo e' quello del modulo; il gestionale
+   mette i dati che ha e le scelte fatte nella finestra.
+   Le scelte si salvano in projects.dati_scia.sca.
+   =========================================================================== */
+const SCA_IMPIANTI = [['elettrico', 'Elettrico'], ['radiotv', 'Radiotelevisivo ed elettronico'], ['riscaldamento', 'Riscaldamento e/o climatizzazione'],
+  ['idrico', 'Idrico sanitario'], ['gas', 'Trasporto e utilizzazione gas'], ['ascensore', 'Ascensore e montacarichi ecc...'],
+  ['antincendio', 'Impianto protezione antincendio'], ['scariche', 'Impianto protezione scariche atmosf.'], ['lineevita', 'Impianto linee vita (*)'], ['altro', 'Impianto']];
+const SCA_TITOLI = ['Permesso di costruire', 'SCIA', 'SCIA alternativa al permesso di costruire', 'CILA', 'CILAS (Superbonus)', 'Altro'];
+let SCA = null;   /* { pid, v: {...} } */
+function scaPredefinita(p) {
+  const cat = catastoDa(p.dati_catastali);
+  const tec = soggettiDi(p, 'tecnico'), dl = tec.find(t => /direttore/i.test(t.ruolo || '')) || tec[0];
+  return { comune: p.comune || '', sportello: 'SUE', tipo: 'sca', imm_comune: p.comune || '', imm_indirizzo: p.indirizzo || '',
+    ufficio: p.provincia || '', censito: 'fabbricati', cat_1_foglio: cat.foglio, cat_1_mappale: cat.particella, cat_1_sub: cat.sub,
+    fine: 'questa', fine_estensione: 'completa', agib: 'totale', tecnico: dl ? dl.id : '', tecnico_ruolo: 'dl', tecnico_dati: true,
+    q1: '', q2: '', q3: '', q4: '', q5: '', q6: '', q7: '', q8: '', luogo: STUDIO.comune || '', data: todayISO(), informativa: true };
+}
+function apriSca(pid) {
+  const p = byId(S.projects, pid); if (!p) return;
+  SCA = { pid, v: Object.assign(scaPredefinita(p), datiScia(p).sca || {}) };
+  disegnaSca(); openM('m-sca');
+}
+function disegnaSca() {
+  const p = byId(S.projects, SCA.pid) || {}, v = SCA.v;
+  const tit = titolariDi(SCA.pid), tec = soggettiDi(p, 'tecnico');
+  const txt = (k, et, ph, tipo, larga) => '<div class="fg"' + (larga ? ' style="grid-column:1/-1"' : '') + '><label class="fl">' + et + '</label><input class="fc" type="' + (tipo || 'text') + '" data-sca="' + k + '" value="' + esc(v[k] == null ? '' : v[k]) + '" placeholder="' + esc(ph || '') + '"></div>';
+  const rad = (k, opz) => '<div style="display:flex;flex-direction:column;gap:4px;margin:4px 0 8px">' + opz.map(([val, et]) =>
+    '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start"><input type="radio" name="sca-' + k + '" data-sca="' + k + '" value="' + val + '"' + (v[k] === val ? ' checked' : '') + '><span>' + et + '</span></label>').join('') + '</div>';
+  const chk = (k, et) => '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start;margin:3px 0"><input type="checkbox" data-sca="' + k + '"' + (v[k] ? ' checked' : '') + '><span>' + et + '</span></label>';
+  const sel = (k, et, opz) => '<div class="fg"><label class="fl">' + et + '</label><select class="fc" data-sca="' + k + '">' + opz.map(([val, e]) => '<option value="' + esc(val) + '"' + (String(v[k] || '') === String(val) ? ' selected' : '') + '>' + esc(e) + '</option>').join('') + '</select></div>';
+  const sez = t => '<div class="sez">' + t + '</div>';
+  const fineManca = v.fine === 'questa' && !v.data_fine;
+  el('sca-body').innerHTML =
+      '<div class="ibox mb16" style="font-size:12.5px">Modulo unificato della Regione Marche (DGR 1660/2025, aggiornato al «Salva casa»). '
+      + 'Titolari, tecnico e impresa vengono dai <b>soggetti coinvolti</b> della commessa: il primo titolare va nella sezione A, gli altri nella sezione C. '
+      + 'Le scelte qui sotto si salvano nella commessa.</div>'
+    + sez('Destinatario')
+    + '<div class="fg3">' + txt('comune', 'Al Comune di') + sel('sportello', 'Sportello', [['SUE', 'SUE (edilizia)'], ['SUAP', 'SUAP (attività produttive)']])
+      + sel('tipo', 'Tipo', [['sca', 'Segnalazione certificata per l’agibilità'], ['unica', 'SCIA unica (agibilità e altre segnalazioni)']]) + '</div>'
+    + sez('Titolari (' + tit.length + ')')
+    + '<div class="hint">' + tit.map((t, i) => (i ? 'Sezione C: ' : 'Sezione A: ') + '<b>' + esc(nomeSogg('committente', t) || '—') + '</b>'
+        + (t.soggetto === 'societa' ? ' (società: firma ' + esc([t.firm_cognome, t.firm_nome].filter(Boolean).join(' ') || '— da scrivere') + ')' : '')).join('<br>')
+      + '<br>Si cambiano dall’elenco dei soggetti coinvolti, nell’anagrafica della commessa.</div>'
+    + chk('procura', 'C’è un procuratore/delegato che presenta la segnalazione')
+    + (v.procura ? sel('procuratore', 'Procuratore', [['', '— scegli —']].concat(tec.map(t => [t.id, nomeSogg('tecnico', t) + ' (tecnico)'])).concat(tit.map(t => [t.id, nomeSogg('committente', t) + ' (titolare)']))) : '')
+    + sez('Immobile')
+    + '<div class="fg3">' + txt('imm_comune', 'Comune') + txt('imm_cap', 'CAP') + txt('imm_indirizzo', 'Indirizzo') + '</div>'
+    + '<div class="fg3">' + txt('imm_civico', 'N.') + txt('imm_scala', 'Scala') + txt('imm_piano', 'Piano') + '</div>'
+    + '<div class="fg3">' + txt('imm_interno', 'Interno') + txt('ufficio', 'Agenzia del Territorio – ufficio prov. di') + sel('censito', 'Censito al catasto', [['fabbricati', 'Fabbricati'], ['terreni', 'Terreni']]) + '</div>'
+    + [1, 2, 3, 4].map(n => '<div class="fg3" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + txt('cat_' + n + '_foglio', 'Foglio') + txt('cat_' + n + '_mappale', 'Mappale/i')
+        + txt('cat_' + n + '_sub', 'Sub') + txt('cat_' + n + '_sez', 'Sez. urb.') + '</div>').join('')
+    + txt('destinazione', 'Destinazione d’uso', 'es. residenziale, commerciale…')
+    + sez('Titolo che ha legittimato l’intervento')
+    + '<div class="fg3">' + sel('titolo_tipo', 'Titolo', [['', '— scegli —']].concat(SCA_TITOLI.map(x => [x, x]))) + txt('titolo_prot', 'Prot. / n.') + txt('titolo_data', 'del', '', 'date') + '</div>'
+    + (v.titolo_tipo === 'Altro' ? txt('titolo_altro', 'Quale titolo') : '')
+    + sez('Fine lavori')
+    + rad('fine', [['questa', 'La presente segnalazione vale come <b>comunicazione di fine lavori</b>'], ['gia', 'La comunicazione di fine lavori è <b>già stata presentata</b>']])
+    + (v.fine === 'gia'
+        ? '<div class="fg2">' + txt('fine_prot', 'Prot. / n. della comunicazione') + txt('fine_prot_data', 'del', '', 'date') + '</div>'
+        : '<div class="fg2">' + txt('data_fine', 'Lavori ultimati in data *', '', 'date') + sel('fine_estensione', 'Ultimati', [['completa', 'completamente'], ['parziale', 'in forma parziale (planimetria allegata)']]) + '</div>'
+          + (fineManca ? '<div class="hint" style="color:var(--red)">Scrivi la data di fine lavori: senza, il modulo non si stampa.</div>' : ''))
+    + sez('Agibilità richiesta')
+    + rad('agib', [['totale', 'relativa all’immobile oggetto dell’intervento edilizio'], ['edifici', 'parziale relativa a singoli edifici o porzioni della costruzione (art. 24 c. 4 lett. a)'], ['ui', 'parziale relativa a singole unità immobiliari (art. 24 c. 4 lett. b)']])
+    + sez('Sezione B · tecnico che assevera')
+    + (tec.length ? '<div class="fg2">' + sel('tecnico', 'Tecnico', [['', '— scegli —']].concat(tec.map(t => [t.id, nomeSogg('tecnico', t) + (t.ruolo ? ' · ' + t.ruolo : '')])))
+        + sel('tecnico_ruolo', 'In qualità di', [['dl', 'direttore dei lavori'], ['prof', 'professionista abilitato']]) + '</div>'
+        + chk('tecnico_dati', 'Scrivi anche nascita, residenza, studio e ordine (servono se diversi da quelli già nel titolo edilizio)')
+      : '<div class="hint" style="color:var(--ora)">Nessun tecnico fra i soggetti coinvolti: aggiungilo nell’anagrafica della commessa (sezione «Tecnici»).</div>')
+    + '<details style="margin:6px 0"><summary style="cursor:pointer;font-size:12.5px">Casi particolari (art. 24 commi 5-bis, 5-ter, 5-quater)</summary>'
+      + chk('d5bis', 'nei casi di cui all’art. 24, commi 5-bis e 5-ter, trattasi di:')
+      + '<div style="margin-left:22px">' + chk('d5_altezza', 'locali con altezza minima interna inferiore a 2,70 m fino al limite di 2,40 m')
+        + chk('d5_mono', 'alloggio mono-stanza, con superficie minima comprensiva dei servizi')
+        + chk('d5_28', 'inferiore a 28 mq, fino al limite di 20 mq, per una persona') + chk('d5_38', 'inferiore a 38 mq, fino al limite di 28 mq, per due persone')
+        + chk('d5_recupero', 'edifici sottoposti a recupero edilizio e miglioramento delle caratteristiche igienico sanitarie')
+        + chk('d5_alternative', 'ristrutturazione con soluzioni alternative atte a garantire idonee condizioni igienico-sanitarie') + '</div>'
+      + chk('d5quater', 'nei casi di cui all’art. 24, comma 5-quater: conformità ai requisiti igienico-sanitari del provvedimento:')
+      + txt('d5quater_atto', 'Atto normativo o provvedimento') + '</details>'
+    + sez('1) Sicurezza degli impianti')
+    + rad('q1', [['1.1', 'non ha interessato gli impianti'], ['1.2', 'ha interessato i seguenti impianti, con la certificazione indicata']])
+    + (v.q1 === '1.2' ? '<div class="tw"><table class="tsm"><thead><tr><th>Impianto</th><th>Sub</th><th>Già depositato (pg)</th><th>Conformità</th><th>Collaudo</th><th>Atto notorio</th></tr></thead><tbody>'
+        + SCA_IMPIANTI.map(([k, et]) => '<tr><td style="font-size:12px;white-space:nowrap"><label><input type="checkbox" data-sca="imp_' + k + '"' + (v['imp_' + k] ? ' checked' : '') + '> ' + et + '</label>'
+          + (k === 'altro' ? '<input class="fc" style="margin-top:3px;font-size:12px" data-sca="imp_altro_nome" placeholder="quale" value="' + esc(v.imp_altro_nome || '') + '">' : '') + '</td>'
+          + '<td><input class="fc" style="width:60px;font-size:12px" data-sca="imp_' + k + '_sub" value="' + esc(v['imp_' + k + '_sub'] || '') + '"></td>'
+          + '<td><input class="fc" style="width:110px;font-size:12px" data-sca="imp_' + k + '_pg" value="' + esc(v['imp_' + k + '_pg'] || '') + '"></td>'
+          + ['dico', 'coll', 'notorio'].map(c => '<td style="text-align:center">' + (c === 'notorio' && (k === 'lineevita' || k === 'altro') ? '' : '<input type="checkbox" data-sca="imp_' + k + '_' + c + '"' + (v['imp_' + k + '_' + c] ? ' checked' : '') + '>') + '</td>').join('')
+          + '</tr>').join('') + '</tbody></table></div>' : '')
+    + sez('2) Sicurezza statica e sismica')
+    + rad('q2', [['2.1', 'non ha interessato le strutture dell’edificio'], ['2.2.1', 'ha interessato le strutture: si allega certificato di collaudo statico'], ['2.2.2', 'ha interessato le strutture: si allega la dichiarazione di regolare esecuzione']])
+    + sez('3) Prestazione energetica')
+    + rad('q3', [['3.1', 'non è soggetto ai requisiti minimi di prestazione energetica'], ['3.2', 'è soggetto: si allega attestato di qualificazione energetica (AQE)']])
+    + sez('4) Barriere architettoniche')
+    + rad('q4', [['4.1', 'non è soggetto alle prescrizioni'], ['4.2', 'edificio privato soggetto (artt. 77 e seguenti): opere conformi'], ['4.3', 'edificio privato aperto al pubblico soggetto (artt. 82 e seguenti): opere conformi']])
+    + sez('5) Documentazione catastale')
+    + rad('q5', [['5.1', 'non comporta variazione dell’iscrizione catastale'], ['5.2', 'comporta variazione: estremi della dichiarazione di aggiornamento catastale']])
+    + (v.q5 === '5.2' ? '<div class="fg2">' + txt('q5_prot', 'Prot. / n.') + txt('q5_data', 'del', '', 'date') + '</div>' : '')
+    + sez('6) Toponomastica')
+    + rad('q6', [['6.1', 'non comporta variazione di numerazione civica'], ['6.2.1', 'comporta variazione: si allega richiesta di numerazione civica'], ['6.2.2', 'comporta variazione: richiesta già presentata']])
+    + (v.q6 === '6.2.2' ? '<div class="fg2">' + txt('q6_prot', 'Prot. / n.') + txt('q6_data', 'del', '', 'date') + '</div>' : '')
+    + sez('7) Prevenzione incendi')
+    + rad('q7', [['7.1', 'non hanno comportato variazioni alle condizioni di sicurezza antincendio'], ['7.2', 'hanno comportato variazioni: si allega SCIA ai sensi dell’art. 4 d.P.R. 151/2011']])
+    + sez('8) Ascensori o montacarichi (facoltativo)')
+    + rad('q8', [['', 'non compilare'], ['8.1', 'la segnalazione vale come comunicazione per la matricola'], ['8.2', 'la comunicazione è già stata presentata']])
+    + (v.q8 === '8.2' ? '<div class="fg2">' + txt('q8_prot', 'Prot. / n.') + txt('q8_data', 'del', '', 'date') + '</div>' : '')
+    + sez('Allegati (sezione D)')
+    + '<div class="hint">Si spuntano da soli secondo le scelte qui sopra; questi li decidi tu:</div>'
+    + chk('all_identita', 'Copia del documento di identità del/i titolare/i e/o del tecnico')
+    + (v.tipo === 'unica' ? chk('all_versamento_altre', 'Attestazione di versamento per le ulteriori segnalazioni') : '')
+    + sez('Firma')
+    + '<div class="fg2">' + txt('luogo', 'Luogo') + txt('data', 'Data', '', 'date') + '</div>'
+    + chk('informativa', 'Dichiara di aver letto l’informativa sul trattamento dei dati personali');
+}
+function leggiSca() {
+  if (!SCA) return;
+  qsa('[data-sca]', el('sca-body')).forEach(i => {
+    const k = i.dataset.sca;
+    if (i.type === 'checkbox') SCA.v[k] = i.checked;
+    else if (i.type === 'radio') { if (i.checked) SCA.v[k] = i.value; }
+    else SCA.v[k] = i.value;
+  });
+}
+async function salvaSca() {
+  if (!SCA || !canW()) return true;
+  leggiSca();
+  const p = byId(S.projects, SCA.pid); if (!p) return false;
+  const ds = datiSciaNuovi(p); ds.sca = Object.assign({}, SCA.v);
+  return salvaDatiScia(SCA.pid, ds);
+}
+
+/* --- il PDF --- */
+function scaPdf(pid, v) {
+  const p = byId(S.projects, pid) || {};
+  const tit = titolariDi(pid), tec = soggettiDi(p, 'tecnico');
+  const t0 = tit[0] || {}, altri = tit.slice(1);
+  const tecnico = tec.find(t => t.id === v.tecnico) || null;
+  const proc = v.procura ? (tec.concat(tit)).find(x => x.id === v.procuratore) || null : null;
+  const SOT = '________________';
+  const val = (x, n) => (x !== undefined && x !== null && String(x).trim() !== '') ? { text: String(x), bold: true } : (n ? '_'.repeat(n) : SOT);
+  const dt = x => x ? fdate(x) : '___/___/______';
+  const stato = prov => prov ? 'Italia' : '';
+  const casella = on => ({ width: 10, canvas: [{ type: 'rect', x: 0, y: 1.5, w: 7, h: 7, lineWidth: 0.6 }]
+    .concat(on ? [{ type: 'line', x1: 1, y1: 2.5, x2: 6, y2: 7.5, lineWidth: 0.9 }, { type: 'line', x1: 6, y1: 2.5, x2: 1, y2: 7.5, lineWidth: 0.9 }] : []) });
+  const chk = (on, testo, ind) => ({ columns: [casella(on), { width: '*', text: testo }], columnGap: 3, margin: [ind || 0, 2, 0, 2] });
+  const riga = (...parti) => ({ text: parti.flatMap(x => Array.isArray(x) ? x : [x]), margin: [0, 2, 0, 2] });
+  const H = t => ({ text: t, style: 'h', margin: [0, 10, 0, 4] });
+  const box = (titolo, contenuto, nota) => ({ table: { widths: ['*'], body: [[{ text: [titolo, nota ? { text: ' ' + nota, bold: false, italics: true, fontSize: 7.5 } : ''], style: 'boxh', fillColor: '#e8e8e8' }], [{ stack: contenuto, margin: [2, 2, 2, 4] }]] },
+    layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6 }, margin: [0, 6, 0, 4] });
+  const nota = t => ({ text: t, fontSize: 7, italics: true, margin: [0, 2, 0, 2], color: '#333' });
+  const anagrafica = (s, soc) => soc ? [
+      riga('Cognome e Nome ', val([s.firm_cognome, s.firm_nome].filter(Boolean).join(' '), 40)),
+      riga('codice fiscale ', val(s.firm_cf, 20)),
+      riga('nato a ', val(s.firm_nascita_luogo, 24), '   prov. ', val(s.firm_nascita_prov, 4), '   stato ', val(stato(s.firm_nascita_prov), 12), '   nato il ', val(s.firm_nascita_data ? fdate(s.firm_nascita_data) : '', 12)),
+      riga('residente in ', val(s.comune, 24), '   prov. ', val(s.provincia, 4), '   stato ', val(stato(s.provincia), 12)),
+      riga('indirizzo ', val(s.indirizzo, 36), '   n. ____   C.A.P. ', val(s.cap, 6)),
+      riga('PEC / posta elettronica ', val(s.pec || s.email, 36)), riga('Telefono fisso / cellulare ', val(s.tel, 24))]
+    : [riga('Cognome e Nome ', val([s.cognome, s.nome].filter(Boolean).join(' '), 40)),
+      riga('codice fiscale ', val(s.cf, 20)),
+      riga('nato a ', val(s.nascita_luogo, 24), '   prov. ', val(s.nascita_prov, 4), '   stato ', val(stato(s.nascita_prov), 12), '   nato il ', val(s.nascita_data ? fdate(s.nascita_data) : '', 12)),
+      riga('residente in ', val(s.comune, 24), '   prov. ', val(s.provincia, 4), '   stato ', val(stato(s.provincia), 12)),
+      riga('indirizzo ', val(s.indirizzo, 36), '   n. ____   C.A.P. ', val(s.cap, 6)),
+      riga('PEC / posta elettronica ', val(s.pec || s.email, 36)), riga('Telefono fisso / cellulare ', val(s.tel, 24))];
+  const ditta = s => s.soggetto === 'societa' ? [
+      riga('in qualità di ', val(s.firm_qualita || 'legale rappresentante', 30)),
+      riga('della ditta / società ', val(s.ragione_sociale, 40)),
+      riga('codice fiscale / p. IVA ', val([s.cf_societa, s.piva].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' / '), 30)),
+      riga('Iscritta alla C.C.I.A.A. di ', val(s.cciaa_prov, 20), '   prov. ____   n. ', val(s.rea, 12)),
+      riga('con sede in ', val(s.sede_comune, 24), '   prov. ', val(s.sede_provincia, 4), '   indirizzo ', val(s.sede_indirizzo, 30)),
+      riga('PEC / posta elettronica ', val(s.pec || s.email, 30), '   C.A.P. ', val(s.sede_cap, 6)),
+      riga('Telefono fisso / cellulare ', val(s.tel, 24))] : [riga('in qualità di ____________   della ditta / società ______________________________'), riga('codice fiscale / p. IVA ______________________________')];
+  const procuratore = s => !s ? [riga('Cognome ________________   Nome ________________'), riga('codice fiscale ________________'),
+      riga('Nato/a a ________________ prov. ____ Stato ________ il ___/___/______'), riga('residente in ________________ prov. ____ Stato ________'),
+      riga('indirizzo ________________ n. ____ C.A.P. ______'), riga('PEC / posta elettronica ________________'), riga('Telefono fisso / cellulare ________________')]
+    : [riga('Cognome ', val(s.cognome || s.firm_cognome, 20), '   Nome ', val(s.nome || s.firm_nome, 20)), riga('codice fiscale ', val(s.cf || s.firm_cf, 20)),
+      riga('Nato/a a ', val(s.nascita_luogo || s.firm_nascita_luogo, 20), '   prov. ', val(s.nascita_prov || s.firm_nascita_prov, 4), '   Stato ', val(stato(s.nascita_prov || s.firm_nascita_prov), 10), '   il ', val((s.nascita_data || s.firm_nascita_data) ? fdate(s.nascita_data || s.firm_nascita_data) : '', 12)),
+      riga('residente in ', val(s.comune, 20), '   prov. ', val(s.provincia, 4), '   Stato ', val(stato(s.provincia), 10)),
+      riga('indirizzo ', val(s.indirizzo, 30), '   n. ', val(s.civico, 4), '   C.A.P. ', val(s.cap, 6)),
+      riga('PEC / posta elettronica ', val(s.pec || s.email, 30)), riga('Telefono fisso / cellulare ', val(s.cell || s.tel, 20))];
+  const catRighe = [1, 2, 3, 4].filter(n => n === 1 || v['cat_' + n + '_foglio'] || v['cat_' + n + '_mappale']).map(n =>
+    [{ text: 'FOGLIO ' }, val(v['cat_' + n + '_foglio'], 6), '   MAPPALE/LI ', val(v['cat_' + n + '_mappale'], 10), '   SUB¹ ', val(v['cat_' + n + '_sub'], 6), '   SEZ. URB.² ', val(v['cat_' + n + '_sez'], 6)]);
+  const titoloTxt = v.titolo_tipo === 'Altro' ? v.titolo_altro : v.titolo_tipo;
+  const informativa = (n0) => [
+    { text: 'INFORMATIVA SUL TRATTAMENTO DEI DATI PERSONALI (Art. 13 del Reg. UE n. 2016/679 del 27 aprile 2016)', bold: true, margin: [0, 10, 0, 4] },
+    { text: ['Il Reg. UE n. 2016/679 del 27 aprile 2016', { text: String(n0), sup: true }, ' stabilisce norme relative alla protezione delle persone fisiche con riguardo al trattamento dei dati personali. Pertanto, come previsto dall’art.13 del Regolamento, si forniscono le seguenti informazioni:'] },
+    riga({ text: 'Titolare del Trattamento: ', bold: true }, 'Comune di ', val(v.comune, 30), ' (nella figura dell’organo individuato quale titolare)'),
+    riga('Indirizzo ________________________________'), riga('Indirizzo mail/PEC ________________________________'),
+    { text: [{ text: 'Finalità del trattamento. ', bold: true }, 'Il trattamento dei dati è necessario per l’esecuzione di un compito di interesse pubblico o connesso all’esercizio di pubblici poteri di cui è investito il titolare del trattamento', { text: String(n0 + 1), sup: true }, '. Pertanto i dati personali saranno utilizzati dal titolare del trattamento nell’ambito del procedimento per il quale la dichiarazione viene resa.'], margin: [0, 2, 0, 2] },
+    { text: [{ text: 'Modalità del trattamento. ', bold: true }, 'I dati saranno trattati da persone autorizzate, con strumenti cartacei e informatici.'], margin: [0, 2, 0, 2] },
+    { text: [{ text: 'Destinatari dei dati. ', bold: true }, 'I dati potranno essere comunicati a terzi nei casi previsti dalla Legge 7 agosto 1990, n. 241 (Nuove norme in materia di procedimento amministrativo e di diritto di accesso ai documenti amministrativi), ove applicabile, e in caso di controlli sulla veridicità delle dichiarazioni (art.71 del D.P.R. 28 dicembre 2000 n.445 (Testo unico delle disposizioni legislative e regolamentari in materia di documentazione amministrativa).'], margin: [0, 2, 0, 2] },
+    riga('Responsabile del trattamento ________________________________', { text: String(n0 + 2), sup: true }),
+    { text: [{ text: 'Diritti. ', bold: true }, 'L’interessato può in ogni momento esercitare i diritti di accesso e di rettifica dei dati personali nonché ha il diritto di presentare reclamo al Garante per la protezione dei dati personali. Ha inoltre il diritto alla cancellazione dei dati e alla limitazione al loro trattamento nei casi previsti dal regolamento.'], margin: [0, 2, 0, 2] },
+    riga('Per esercitare tali diritti tutte le richieste devono essere rivolte al Comune di ', val(v.comune, 20)),
+    riga('indirizzo mail ________________________________'), riga('Il responsabile della protezione dei dati è contattabile all’indirizzo mail ________________'),
+    { text: [{ text: 'Periodo di conservazione dei dati. ', bold: true }, 'I dati personali saranno conservati per un periodo non superiore a quello necessario per il perseguimento delle finalità sopra menzionate o comunque non superiore a quello imposto dalla legge per la conservazione dell’atto o del documento che li contiene.'], margin: [0, 2, 0, 2] },
+    chk(!!v.informativa, 'Il/la sottoscritto/a dichiara di aver letto l’informativa sul trattamento dei dati personali pubblicata sul sito istituzionale del SUAP/SUE.'),
+    nota(n0 + ' Nel caso di piattaforme telematiche l’informativa sul trattamento dei dati personali può essere resa disponibile tramite apposito link (da indicare) o pop up o altra soluzione telematica.'),
+    nota((n0 + 1) + ' Le finalità del trattamento possono essere ulteriormente specificate in relazione ai settori di intervento.'),
+    nota((n0 + 2) + ' Indicazione eventuale.')];
+  const firma = chi => ({ columns: [{ text: ['Data e luogo  ', val([v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', '), 24)] }, { text: chi + '\n\n______________________________', alignment: 'center' }], margin: [0, 14, 0, 6] });
+  const parziale = v.agib !== 'totale' || v.fine_estensione === 'parziale';
+  const imp = v.q1 === '1.2' ? SCA_IMPIANTI.filter(([k]) => v['imp_' + k]) : [];
+
+  const A = [
+    { columns: [{ width: '*', text: 'Modulistica edilizia — Regione Marche', fontSize: 8, color: '#555' }, { width: 'auto', text: 'F. SEGNALAZIONE CERTIFICATA PER L’AGIBILITÀ', fontSize: 8, bold: true }] },
+    { table: { widths: ['*', '*'], body: [
+      [{ stack: [riga({ text: 'Al Comune di ', bold: true }, val(v.comune, 24)), chk(v.sportello === 'SUAP', 'SUAP'), chk(v.sportello !== 'SUAP', 'SUE'), riga('Indirizzo ________________'), riga('PEC / Posta elettronica ________________')] },
+       { stack: [riga('Pratica edilizia ________________'), riga('del ___/___/______'), riga('Protocollo ________________'), { text: 'da compilare a cura del SUE/SUAP', italics: true, fontSize: 7 }] }],
+      [{ colSpan: 2, stack: [chk(v.tipo !== 'unica', { text: 'SEGNALAZIONE CERTIFICATA PER L’AGIBILITÀ', bold: true }), chk(v.tipo === 'unica', [{ text: 'SCIA UNICA', bold: true }, ' (segnalazione certificata per l’agibilità e altre segnalazioni/comunicazioni)'])] }, {}]] },
+      layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6 }, margin: [0, 6, 0, 6] },
+    { text: 'SEGNALAZIONE CERTIFICATA PER L’AGIBILITÀ', style: 'tit' },
+    { text: '(art. 24, d.P.R. 6 giugno 2001, n. 380, art. 19 legge 7 agosto 1990, n. 241)', alignment: 'center', fontSize: 8, margin: [0, 0, 0, 6] },
+    box('DATI DEL TITOLARE', anagrafica(t0, t0.soggetto === 'societa'), '(in caso di più titolari, la sezione è ripetibile nell’allegato “SOGGETTI COINVOLTI”)'),
+    box('DATI DELLA DITTA O SOCIETÀ', ditta(t0), '(eventuale)'),
+    box('DATI DEL PROCURATORE/DELEGATO', procuratore(proc), '(compilare in caso di conferimento di procura)'),
+    H('DICHIARAZIONI — SEZIONE A'),
+    { text: 'Il/la sottoscritto/a, consapevole delle sanzioni penali previste dalla legge per le false dichiarazioni e attestazioni (art. 76 del d.P.R. n. 445/2000 e Codice Penale), sotto la propria responsabilità' },
+    { text: 'RELATIVAMENTE A', style: 'h2' },
+    box('DATI IDENTIFICATIVI DELL’IMMOBILE (*)', [
+      riga('UBICAZIONE DELL’IMMOBILE — COMUNE DI ', val(v.imm_comune, 24), '   C.A.P. ', val(v.imm_cap, 6)),
+      riga('INDIRIZZO ', val(v.imm_indirizzo, 36), '   N.° ', val(v.imm_civico, 4)),
+      riga('SCALA ', val(v.imm_scala, 4), '   PIANO ', val(v.imm_piano, 4), '   INTERNO ', val(v.imm_interno, 4)),
+      riga('IDENTIFICATIVI CATASTALI — AGENZIA DEL TERRITORIO – UFFICIO PROVINCIALE DI ', val(v.ufficio, 16)),
+      { columns: [{ width: 'auto', text: 'CENSITO AL CATASTO:  ' }, { width: 'auto', columns: [casella(v.censito !== 'terreni'), { width: 'auto', text: 'FABBRICATI   ' }, casella(v.censito === 'terreni'), { width: 'auto', text: 'TERRENI' }], columnGap: 3 }], margin: [0, 2, 0, 2] }]
+      .concat(catRighe.map(r => riga(r)))
+      .concat([riga('DESTINAZIONE D’USO ', val(v.destinazione, 30), { text: '  (Ad es. residenziale, industriale, commerciale, ecc.)', italics: true, fontSize: 7.5 })]) ),
+    { text: 'DICHIARA', style: 'h2' },
+    riga({ text: 'che il titolo e/o la comunicazione che ha legittimato l’intervento è il seguente (*): ', bold: true }, val(titoloTxt, 20), ' prot. / n. ', val(v.titolo_prot, 12), ' del ', v.titolo_data ? { text: fdate(v.titolo_data), bold: true } : '___/___/______'),
+    { text: 'DICHIARA (*)', style: 'h2' },
+    chk(v.fine === 'gia', ['che la comunicazione di fine lavori è stata già presentata prot. / n. ', val(v.fine === 'gia' ? v.fine_prot : '', 12), ' del ', v.fine === 'gia' && v.fine_prot_data ? { text: fdate(v.fine_prot_data), bold: true } : '___/___/______']),
+    chk(v.fine !== 'gia', ['che la presente segnalazione vale come comunicazione di fine lavori e a tal fine attesta che gli stessi sono stati ultimati in data ', v.fine !== 'gia' && v.data_fine ? { text: fdate(v.data_fine), bold: true } : '___/___/______']),
+    chk(v.fine !== 'gia' && v.fine_estensione !== 'parziale', 'completamente', 14),
+    chk(v.fine !== 'gia' && v.fine_estensione === 'parziale', 'in forma parziale come da planimetria allegata', 14),
+    { text: [{ text: 'Il titolare, ', bold: true }, 'consapevole inoltre che l’utilizzo delle costruzioni può essere iniziato dalla data di presentazione allo sportello unico della segnalazione corredata della documentazione e delle attestazioni di cui all’art 24 comma 5 del d.P.R. 380/2001'], margin: [0, 6, 0, 2] },
+    { text: 'PRESENTA', style: 'h2' },
+    { text: v.tipo === 'unica' ? 'SCIA Unica per:' : 'SCIA per:', bold: true, margin: [0, 2, 0, 2] },
+    chk(v.agib === 'totale', 'l’agibilità relativa all’immobile oggetto dell’intervento edilizio'),
+    chk(v.agib === 'edifici', 'l’agibilità parziale relativa a singoli edifici o a singole porzioni della costruzione (art. 24, comma 4, lett. a) del d.P.R. n. 380/2001)'),
+    chk(v.agib === 'ui', 'l’agibilità parziale relativa a singole unità immobiliari (art. 24, comma 4, lett. b) del d.P.R. n. 380/2001)'),
+    v.tipo === 'unica' ? { text: 'in allegato alla SCIA presenta le altre segnalazioni, comunicazioni, attestazioni, asseverazioni e notifiche necessarie (indicate nel quadro riepilogativo allegato).', margin: [0, 2, 0, 2] } : '',
+    { text: 'ED ALLEGA', style: 'h2' },
+    chk(true, 'SEZIONE B “Attestazione del direttore dei lavori o del professionista abilitato”, sottoscritta dal direttore dei lavori o tecnico abilitato'),
+    chk(true, 'le comunicazioni o segnalazioni di cui alla SEZIONE C “Soggetti Coinvolti” e alla SEZIONE D “Quadro Riepilogativo della documentazione allegata” debitamente firmate sia dal titolare che dal direttore dei lavori o tecnico abilitato'),
+    { text: [{ text: 'Attenzione: ', bold: true }, 'qualora dai controlli successivi il contenuto delle dichiarazioni risulti non corrispondente al vero, oltre alle sanzioni penali, è prevista la decadenza dai benefici ottenuti sulla base delle dichiarazioni stesse (art. 75 del d.P.R. 445/2000).'], margin: [0, 6, 0, 2] },
+    firma('Il/I Dichiarante/i'),
+    nota('¹ Da indicare solo in caso di SCIA per l’agibilità parziale   ² Da indicare ove presente')
+  ].concat(informativa(3));
+
+  /* SEZIONE B */
+  const tc = tecnico || {};
+  const datiTec = v.tecnico_dati !== false && v.tecnico_dati !== 'false';
+  const B = [
+    { text: 'ATTESTAZIONE DEL DIRETTORE DEI LAVORI O DEL PROFESSIONISTA ABILITATO⁶', style: 'tit', pageBreak: 'before' },
+    { text: '(art. 24, comma 5, d.P.R. 6 giugno 2001, n. 380)', alignment: 'center', fontSize: 8 },
+    H('SEZIONE B'), { text: '1 - DATI DEL TECNICO', bold: true },
+    { text: 'La/Il sottoscritta/o in qualità di:', margin: [0, 2, 0, 2] },
+    chk(v.tecnico_ruolo !== 'prof', 'direttore dei lavori'), chk(v.tecnico_ruolo === 'prof', 'professionista abilitato⁷'),
+    riga('Cognome e Nome ', val([tc.cognome, tc.nome].filter(Boolean).join(' '), 40)),
+    riga('codice fiscale ', val(tc.cf, 20)),
+    { text: '(I campi seguenti sono da compilare solo qualora i dati del direttore dei lavori o del professionista abilitato siano diversi da quelli indicati nei titoli/comunicazioni riferiti all’immobile oggetto della presente segnalazione)', italics: true, fontSize: 7.5, margin: [0, 2, 0, 2] },
+    riga('nato a ', val(datiTec ? tc.nascita_luogo : '', 20), '   prov. ', val(datiTec ? tc.nascita_prov : '', 4), '   stato ', val(datiTec ? stato(tc.nascita_prov) : '', 10), '   nato il ', val(datiTec && tc.nascita_data ? fdate(tc.nascita_data) : '', 12)),
+    riga('residente in ', val(datiTec ? tc.comune : '', 20), '   prov. ', val(datiTec ? tc.provincia : '', 4), '   stato ', val(datiTec ? stato(tc.provincia) : '', 10)),
+    riga('indirizzo ', val(datiTec ? tc.indirizzo : '', 30), '   n. ', val(datiTec ? tc.civico : '', 4), '   C.A.P. ', val(datiTec ? tc.cap : '', 6)),
+    riga('con studio in ', val(datiTec ? tc.studio_comune : '', 20), '   prov. ', val(datiTec ? tc.studio_provincia : '', 4), '   stato ', val(datiTec ? stato(tc.studio_provincia) : '', 10)),
+    riga('indirizzo ', val(datiTec ? tc.studio_indirizzo : '', 30), '   n. ', val(datiTec ? tc.studio_civico : '', 4), '   C.A.P. ', val(datiTec ? tc.studio_cap : '', 6)),
+    riga('Iscritto all’ordine/collegio ', val(datiTec ? tc.ordine : '', 20), '   di ', val(datiTec ? tc.ordine_prov : '', 12), '   al n. ', val(datiTec ? tc.ordine_num : '', 8)),
+    riga('Telefono ', val(datiTec ? tc.tel : '', 14), '   fax ________   cell. ', val(datiTec ? tc.cell : '', 14)),
+    riga('posta elettronica certificata ', val(datiTec ? tc.pec : '', 30)),
+    { text: 'In qualità di persona esercente un servizio di pubblica necessità ai sensi degli artt. 359 e 481 del Codice Penale, esperiti i necessari accertamenti di carattere urbanistico, edilizio, statico, igienico ed a seguito del sopralluogo nell’immobile, consapevole di essere passibile di sanzione penale nel caso di falsa asseverazione circa l’esistenza dei requisiti o dei presupposti di cui al comma 1 dell’art. 19 della l. n. 241/90', margin: [0, 6, 0, 2] },
+    nota('⁶ Qualora non sia stato nominato il direttore dei lavori   ⁷ Idem'),
+    { text: 'ASSEVERA', style: 'h2' },
+    chk(v.agib === 'totale', [{ text: 'l’agibilità relativa', bold: true }, ' all’immobile oggetto dell’intervento ', { text: 'edilizio di cui alla SEZIONE A', bold: true }]),
+    chk(v.agib === 'edifici', [{ text: 'l’agibilità parziale relativa a singoli edifici o singole porzioni della costruzione di cui alla SEZIONE A,', bold: true }, ' purché funzionalmente autonomi, qualora siano state realizzate e collaudate le opere di urbanizzazione primaria relative all’intero intervento edilizio e siano state completate e collaudate le parti strutturali connesse, nonché collaudati e certificati gli impianti relativi alle parti comuni, condizioni previste dall’art. 24, comma 4, lett. a) del d.P.R. n. 380/2001. ', { text: 'I singoli edifici o le singole porzioni della costruzione', bold: true }, ' risultano puntualmente individuati nell’elaborato planimetrico allegato']),
+    chk(v.agib === 'ui', [{ text: 'l’agibilità parziale relativa a singole unità immobiliari (U.I.) di cui alla SEZIONE A', bold: true }, ' purché siano completate e collaudate le opere strutturali connesse, siano certificati gli impianti e siano completate le parti comuni e le opere di urbanizzazione primaria dichiarate funzionali rispetto all’edificio oggetto di agibilità parziale, condizioni previste dall’art. 24, comma 4, lett. b) del d.P.R. n. 380/2001. Le singole unità immobiliari risultano puntualmente individuate nell’elaborato planimetrico allegato']),
+    { text: 'E', bold: true, alignment: 'center', margin: [0, 4, 0, 4] },
+    { text: 'la sussistenza delle condizioni di sicurezza, igiene, salubrità, risparmio energetico degli edifici e degli impianti negli stessi installati, relativamente all’intervento oggetto del titolo edilizio/comunicazione, valutate secondo quanto dispone la normativa vigente, nonché la conformità dell’opera al progetto presentato;', bold: true },
+    chk(!!v.d5bis, [{ text: 'nei casi di cui all’articolo 24, comma 5-bis e 5-ter, DPR 380/2001,', bold: true }, ' trattasi di:']),
+    chk(!!v.d5_altezza, 'locali con un’altezza minima interna inferiore a 2,70 metri fino al limite massimo di 2,40 metri;', 14),
+    chk(!!v.d5_mono, 'alloggio mono-stanza, con una superficie minima, comprensiva dei servizi,', 14),
+    chk(!!v.d5_28, 'inferiore a 28 metri quadrati, fino al limite massimo di 20 metri quadrati, per una persona', 28),
+    chk(!!v.d5_38, 'inferiore a 38 metri quadrati, fino al limite massimo di 28 metri quadrati, per due persone.', 28),
+    { text: 'che soddisfano il requisito dell’adattabilità, in relazione alle specifiche funzionali e dimensionali, previsto dal regolamento – D.M. 14 giugno 1989, n. 236 e ricorrendo almeno una delle seguenti condizioni', margin: [14, 2, 0, 2] },
+    chk(!!v.d5_recupero, 'i locali sono situati in edifici che sono stati sottoposti, nell’ambito dell’intervento edilizio a cui si riferisce la presente SCIA, a recupero edilizio e miglioramento delle caratteristiche igienico sanitarie;', 14),
+    chk(!!v.d5_alternative, 'è stata realizzata una ristrutturazione con soluzioni alternative atte a garantire, in relazione al numero degli occupanti, idonee condizioni igienico-sanitarie dell’alloggio, nell’ambito dell’intervento edilizio a cui si riferisce la presente SCIA.', 14),
+    chk(!!v.d5quater, [{ text: 'nei casi di cui all’articolo 24, comma 5-quater, del DPR 380/2001, la conformità del progetto ai requisiti igienico-sanitari', bold: true }, ' previsti a legislazione vigente dal seguente provvedimento ', val(v.d5quater ? v.d5quater_atto : '', 30), { text: ' (specificare l’atto normativo o il provvedimento).', italics: true }]),
+    { text: 'A TAL FINE ATTESTA', style: 'h2' },
+    { text: '1) Sicurezza degli impianti', bold: true }, { text: 'che l’intervento:' },
+    chk(v.q1 === '1.1', '1.1 non ha interessato gli impianti'),
+    chk(v.q1 === '1.2', '1.2 ha interessato i seguenti impianti dotati della certificazione di seguito indicata'),
+    { table: { headerRows: 1, widths: [34, '*', 70, 52, 46, 46], body: [
+      ['Subalt n.', 'Tipo di impianto', 'Documento già depositato in Comune', 'Dichiarazione di conformità (o di rispondenza⁸)', 'Collaudo (ove richiesto)', 'Atto notorio (art. 6 DPR n. 392/1994)'].map(t => ({ text: t, fontSize: 7, bold: true }))]
+      .concat(SCA_IMPIANTI.map(([k, et]) => { const on = v.q1 === '1.2' && !!v['imp_' + k];
+        return [{ text: on ? (v['imp_' + k + '_sub'] || '') : '', bold: true }, { columns: [casella(on), { text: k === 'altro' ? 'Impianto ' + (on && v.imp_altro_nome ? v.imp_altro_nome : '___') : et }], columnGap: 3 },
+          { text: 'pg ' + (on && v['imp_' + k + '_pg'] ? v['imp_' + k + '_pg'] : ''), fontSize: 7.5 },
+          { columns: [casella(on && !!v['imp_' + k + '_dico'])] }, { columns: [casella(on && !!v['imp_' + k + '_coll'])] },
+          (k === 'lineevita' || k === 'altro') ? '' : { columns: [casella(on && !!v['imp_' + k + '_notorio'])] }]; })) },
+      layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5 }, fontSize: 7.5, margin: [0, 4, 0, 4] },
+    nota('⁸ La dichiarazione di rispondenza è prevista per gli impianti di cui alla L. 46/1990 e solo per interventi precedenti alla data di entrata in vigore del D.M. 37/2008.'),
+    { text: '2) Sicurezza statica e sismica', bold: true, margin: [0, 6, 0, 0] }, { text: 'che l’intervento:' },
+    chk(v.q2 === '2.1', ['2.1 ', { text: 'non ha interessato', bold: true }, ' le strutture dell’edificio']),
+    chk(v.q2 === '2.2.1' || v.q2 === '2.2.2', ['2.2 ', { text: 'ha interessato', bold: true }, ' le strutture dell’edificio e pertanto:']),
+    chk(v.q2 === '2.2.1', ['2.2.1 ', { text: 'si allega certificato di collaudo statico', bold: true }, ' (previsto dall’art. 67 del d.P.R. n. 380/2001 e dal d.m. 17 gennaio 2018 per le nuove costruzioni e per gli interventi di miglioramento e adeguamento di edifici esistenti)'], 14),
+    chk(v.q2 === '2.2.2', ['2.2.2 ', { text: 'si allega la dichiarazione di regolare esecuzione', bold: true }, ' (prevista dall’art. 67, commi 8-bis e 8-ter del d.P.R. n. 380/2001 per le riparazioni e gli interventi locali su edifici esistenti e gli interventi privi di rilevanza nei riguardi della pubblica incolumità)'], 14),
+    { text: '3) Prestazione energetica degli edifici (d.lgs. n. 192/2005)', bold: true, margin: [0, 6, 0, 0] }, { text: 'che l’intervento:' },
+    chk(v.q3 === '3.1', ['3.1 ', { text: 'non è soggetto', bold: true }, ' all’osservanza dei requisiti minimi di prestazione energetica']),
+    chk(v.q3 === '3.2', ['3.2 ', { text: 'è soggetto', bold: true }, ' all’osservanza dei requisiti minimi di prestazione energetica, e pertanto si allega attestato di qualificazione energetica (AQE) dell’edificio o dell’unità immobiliare, redatto da tecnico abilitato']),
+    { text: '4) Barriere architettoniche', bold: true, margin: [0, 6, 0, 0] }, { text: 'che l’intervento:' },
+    chk(v.q4 === '4.1', ['4.1 ', { text: 'non è soggetto', bold: true }, ' alle prescrizioni sull’abbattimento delle barriere architettoniche di cui al d.P.R. n. 380/2001 e al d.m. 14 giugno 1989, n. 236 o della corrispondente normativa regionale']),
+    chk(v.q4 === '4.2', ['4.2 interessa un ', { text: 'edificio privato', bold: true }, ' ed ', { text: 'è soggetto', bold: true }, ' alle prescrizioni degli articoli 77 e seguenti del d.P.R. n. 380/2001 e del d.m. n. 236/1989, e pertanto le opere realizzate sono conformi alla normativa in materia di superamento delle barriere architettoniche ai sensi art.11 del d.m. n. 236/1989 e a quanto previsto nel titolo edilizio']),
+    chk(v.q4 === '4.3', ['4.3 interessa un ', { text: 'edificio privato aperto al pubblico', bold: true }, ' ed ', { text: 'è soggetto', bold: true }, ' alle prescrizioni degli articoli 82 e seguenti del d.P.R. n. 380/2001 e del d.m. 236/1989 e pertanto le opere realizzate sono conformi alla normativa in materia di superamento delle barriere architettoniche ai sensi dell’art. 82, comma 4, del d.P.R. n. 380/2001.']),
+    { text: '5) Documentazione catastale', bold: true, margin: [0, 6, 0, 0] }, { text: 'che l’intervento:' },
+    chk(v.q5 === '5.1', '5.1 non comporta variazione dell’iscrizione catastale'),
+    chk(v.q5 === '5.2', ['5.2 comporta variazione dell’iscrizione catastale e: si comunicano gli estremi dell’avvenuta Dichiarazione di aggiornamento catastale prot./n. ', val(v.q5 === '5.2' ? v.q5_prot : '', 12), ' del ', v.q5 === '5.2' && v.q5_data ? { text: fdate(v.q5_data), bold: true } : '___/___/______']),
+    { text: '6) Toponomastica', bold: true, margin: [0, 6, 0, 0] }, { text: 'che l’intervento:' },
+    chk(v.q6 === '6.1', '6.1 non comporta variazione di numerazione civica'),
+    chk(v.q6 === '6.2.1' || v.q6 === '6.2.2', '6.2 comporta variazione di numerazione civica, e'),
+    chk(v.q6 === '6.2.1', '6.2.1 si allega richiesta di assegnazione o aggiornamento di numerazione civica', 14),
+    chk(v.q6 === '6.2.2', ['6.2.2 si comunicano gli estremi della richiesta di assegnazione o aggiornamento di numerazione civica, già presentata all’amministrazione comunale, prot./n. ', val(v.q6 === '6.2.2' ? v.q6_prot : '', 12), ' del ', v.q6 === '6.2.2' && v.q6_data ? { text: fdate(v.q6_data), bold: true } : '___/___/______'], 14),
+    { text: 'DICHIARAZIONI, AI FINI DELL’AGIBILITÀ, SUL RISPETTO DI OBBLIGHI IMPOSTI ESCLUSIVAMENTE DALLA NORMATIVA REGIONALE', bold: true, italics: true, margin: [0, 8, 0, 2] },
+    { text: 'ALTRE SEGNALAZIONI E COMUNICAZIONI', bold: true, margin: [0, 4, 0, 2] },
+    { text: '7) Prevenzione incendi', bold: true }, { text: 'I lavori realizzati:' },
+    chk(v.q7 === '7.1', ['7.1 ', { text: 'non hanno', bold: true }, ' comportato variazioni alle condizioni di sicurezza antincendio dell’immobile e non è previsto lo svolgimento di attività soggette al controllo dei Vigili del Fuoco, ai sensi del d.P.R. n. 151/2011, allegato I']),
+    chk(v.q7 === '7.2', ['7.2 ', { text: 'hanno comportato', bold: true }, ' variazioni alle condizioni di sicurezza antincendio dell’immobile ed è previsto lo svolgimento di attività soggette al controllo dei Vigili del Fuoco e pertanto si allega SCIA, ai sensi dell’art. 4, comma 1, del d.P.R. n. 151/2011']),
+    { text: '8) Impianto di ascensori o montacarichi⁹', bold: true, margin: [0, 6, 0, 0] },
+    { text: 'Con riferimento agli impianti di ascensori (o ai montacarichi o altro apparecchio di sollevamento rispondenti alla definizione di ascensore, la cui velocità di spostamento non supera 0,15 m/s, non destinati ad un servizio pubblico di trasporto):' },
+    chk(v.q8 === '8.1', '8.1 la presente segnalazione ha il valore e gli effetti di comunicazione al Comune, o alla provincia autonoma competente, ai sensi dell’art. 12, commi 1, 2 e 2-bis, del d.P.R. n. 162/1999, come modificato dal d.P.R. n. 23/2017, ai fini dell’assegnazione all’impianto della matricola'),
+    chk(v.q8 === '8.2', ['8.2 la comunicazione, presentata prima della segnalazione certificata di agibilità, è reperibile presso l’amministrazione comunale, prot./n. ', val(v.q8 === '8.2' ? v.q8_prot : '', 12), ' del ', v.q8 === '8.2' && v.q8_data ? { text: fdate(v.q8_data), bold: true } : '___/___/______']),
+    nota('⁹ La compilazione del quadro è facoltativa. La comunicazione, ai sensi dell’art. 12, comma 2 del d.P.R. n. 162/1999, come modificato dal d.P.R. n. 23/2017, deve essere effettuata entro 60 giorni dalla data di dichiarazione di conformità dell’impianto.'),
+    chk(!!v.informativa, 'di aver letto l’informativa sul trattamento dei dati personali posta al termine del presente modulo'),
+    firma('Il Professionista Abilitato¹⁰'),
+    nota('¹⁰ Direttore dei lavori o altro tecnico incaricato dal titolare.')
+  ].concat(informativa(11));
+
+  /* SEZIONE C: gli altri titolari (il modulo la vuole solo se sono piu' di uno) */
+  const C = [{ text: 'SOGGETTI COINVOLTI', style: 'tit', pageBreak: 'before' }, H('SEZIONE C'),
+    { text: '1. TITOLARI (compilare solo in caso di più di un titolare)', bold: true, margin: [0, 0, 0, 4] }]
+    .concat((altri.length ? altri : [{}, {}]).map(s => box('TITOLARE', [
+      riga('Cognome e Nome ', val(s.soggetto === 'societa' ? [s.firm_cognome, s.firm_nome].filter(Boolean).join(' ') + (s.ragione_sociale ? ' per ' + s.ragione_sociale : '') : [s.cognome, s.nome].filter(Boolean).join(' '), 40)),
+      riga('codice fiscale ', val(s.soggetto === 'societa' ? (s.firm_cf || s.cf_societa) : s.cf, 20)),
+      { text: '(I seguenti campi sono da compilare solo qualora i dati siano diversi da quelli indicati nei titoli/comunicazioni che hanno legittimato l’intervento)', italics: true, fontSize: 7.5 },
+      riga('nato a ', val(s.nascita_luogo || s.firm_nascita_luogo, 20), '   prov. ', val(s.nascita_prov || s.firm_nascita_prov, 4), '   stato ', val(stato(s.nascita_prov || s.firm_nascita_prov), 10)),
+      riga('nato il ', val((s.nascita_data || s.firm_nascita_data) ? fdate(s.nascita_data || s.firm_nascita_data) : '', 12)),
+      riga('residente in ', val(s.comune || s.sede_comune, 20), '   prov. ', val(s.provincia || s.sede_provincia, 4), '   Stato ', val(stato(s.provincia || s.sede_provincia), 10)),
+      riga('Indirizzo ', val(s.indirizzo || s.sede_indirizzo, 30), '   n. ____   C.A.P. ', val(s.cap || s.sede_cap, 6)),
+      riga('posta elettronica ', val(s.pec || s.email, 30))])))
+    .concat([firma('Il/I Dichiarante/i')]).concat(informativa(14));
+
+  /* SEZIONE D: quadro riepilogativo */
+  const rigaD = (on, den, quadro, casi) => [{ columns: [casella(on)] }, { text: den, fontSize: 7.5 }, { text: quadro, fontSize: 7.5, alignment: 'center' }, { text: casi, fontSize: 7 }];
+  const conImp = imp.length > 0;
+  const D = [{ text: 'SEZIONE D', style: 'tit', pageBreak: 'before' }, { text: 'Quadro Riepilogativo della documentazione', alignment: 'center', bold: true, margin: [0, 0, 0, 6] },
+    { table: { headerRows: 2, widths: [30, '*', 50, 150], body: [
+      [{ text: 'DOCUMENTAZIONE ALLEGATA ALLA SEGNALAZIONE CERTIFICATA PER L’AGIBILITÀ', colSpan: 4, bold: true, fontSize: 8, fillColor: '#e8e8e8' }, {}, {}, {}],
+      ['ATTI ALLEGATI (*)', 'DENOMINAZIONE ALLEGATO', 'QUADRO INFORMATIVO DI RIFERIMENTO', 'CASI IN CUI È PREVISTO L’ALLEGATO'].map(t => ({ text: t, bold: true, fontSize: 7 })),
+      rigaD(!!v.procura, 'Procura/delega', '-', 'Nel caso di procura/delega a presentare la segnalazione'),
+      rigaD(true, 'Ricevuta di versamento dei diritti di segreteria', '-', 'Sempre obbligatorio'),
+      rigaD(!!v.all_identita, 'Copia del documento di identità del/i titolare/i e/o del tecnico', '-', 'Solo se i soggetti coinvolti non hanno sottoscritto digitalmente e/o in assenza di procura/delega.'),
+      rigaD(parziale, 'Copia di elaborato planimetrico, del progetto ed eventuali varianti, depositato in Comune con individuazione delle opere parzialmente concluse', '-', 'Sempre obbligatorio in caso di SCIA di agibilità parziale e/o agibilità parziale relativa a singoli edifici o singole porzioni della costruzione o singole unità immobiliari'),
+      [{ text: 'DOCUMENTAZIONE RELATIVA ALL’ATTESTAZIONE DEL DIRETTORE DEI LAVORI O DEL PROFESSIONISTA ABILITATO', colSpan: 4, bold: true, fontSize: 7.5 }, {}, {}, {}],
+      rigaD(conImp && imp.some(([k]) => v['imp_' + k + '_dico']), 'Dichiarazione di conformità degli impianti o dichiarazione di rispondenza, ex art. 7 d.m. n. 37/2008', '1)', 'Se l’intervento ha comportato installazione, trasformazione o ampliamento di impianti tecnologici, ai sensi del d.m. n. 37/2008'),
+      rigaD(conImp && imp.some(([k]) => v['imp_' + k + '_coll']), 'Certificato di collaudo o previsto degli impianti installati (art. 9 d.m. n. 37/2008)', '1)', 'Se l’intervento ha comportato installazione, trasformazione o ampliamento di impianti tecnologici, ai sensi del d.m. n. 37/2008'),
+      rigaD(v.q2 === '2.2.1' || v.q2 === '2.2.2', 'Certificato di collaudo statico o dichiarazione di regolare esecuzione', '2)', 'Se i lavori hanno interessato le strutture e se l’intervento prevede la realizzazione di opere in conglomerato cementizio armato, normale e precompresso ed a struttura metallica ai sensi degli artt. 65 e 67 del d.P.R. n. 380/2001'),
+      rigaD(v.q3 === '3.2', 'Attestato di qualificazione energetica (AQE)', '3)', 'Se l’intervento è soggetto all’osservanza dei requisiti minimi di prestazione energetica dell’edificio o dell’unità immobiliare ai sensi dell’art. 6 del d.lgs n. 192/2005'),
+      rigaD(v.q6 === '6.2.1', 'Documentazione necessaria per l’assegnazione o aggiornamento di numerazione civica', '6)', '')] },
+      layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5 } },
+    { table: { headerRows: 2, widths: [30, '*', 50, 150], body: [
+      [{ text: 'ULTERIORE DOCUMENTAZIONE PER LA PRESENTAZIONE DI ALTRE SEGNALAZIONI, COMUNICAZIONI O NOTIFICHE (SCIA UNICA)', colSpan: 4, bold: true, fontSize: 8, fillColor: '#e8e8e8' }, {}, {}, {}],
+      ['ATTI ALLEGATI (*)', 'DENOMINAZIONE ALLEGATO', 'QUADRO INFORMATIVO DI RIFERIMENTO', 'CASI IN CUI È PREVISTO L’ALLEGATO'].map(t => ({ text: t, bold: true, fontSize: 7 })),
+      rigaD(v.q7 === '7.2', 'SCIA ai sensi dell’art. 4 comma 1 del d.P.R. n. 151/2011 per le attività indicate nell’allegato I', '7)', 'In caso di presentazione contestuale di SCIA ai sensi dell’art. 4 comma 1 del d.P.R. n. 151/2011'),
+      rigaD(v.tipo === 'unica' && !!v.all_versamento_altre, 'Attestazione di versamento relativa ad oneri, diritti etc... connessa alla ulteriore segnalazione presentata', '-', 'Ove prevista')] },
+      layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5 }, margin: [0, 10, 0, 0] },
+    firma('Il/I Dichiarante/i')];
+
+  return { pageSize: 'A4', pageMargins: [40, 40, 40, 46],
+    info: { title: 'Segnalazione certificata per l’agibilità ' + (p.codice || '') },
+    footer: (n, tot) => ({ columns: [{ text: 'SCA — ' + (p.codice || '') + ' ' + (v.imm_comune || ''), fontSize: 7, color: '#777' }, { text: n + ' / ' + tot, alignment: 'right', fontSize: 7, color: '#777' }], margin: [40, 14, 40, 0] }),
+    defaultStyle: { fontSize: 8.5, lineHeight: 1.15 },
+    styles: { tit: { fontSize: 11, bold: true, alignment: 'center', margin: [0, 4, 0, 2] }, h: { fontSize: 10, bold: true, alignment: 'center' },
+      h2: { fontSize: 9.5, bold: true, alignment: 'center', margin: [0, 8, 0, 4] }, boxh: { fontSize: 8.5, bold: true } },
+    content: A.concat(B, C, D) };
+}
+async function stampaSca() {
+  if (!SCA) return;
+  leggiSca();
+  const v = SCA.v;
+  if (v.fine !== 'gia' && !v.data_fine) { disegnaSca(); return toast('Scrivi la data di fine lavori.', 'error'); }
+  const manca = [];
+  if (!v.titolo_tipo) manca.push('il titolo edilizio');
+  ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'].forEach(q => { if (!v[q]) manca.push('il punto ' + q.slice(1)); });
+  if (!v.tecnico) manca.push('il tecnico');
+  if (manca.length && !confirm('Mancano ' + manca.join(', ') + '.\n\nStampo lo stesso? Le righe vuote restano da compilare a mano.')) return;
+  await salvaSca();
+  let pm; try { pm = await caricaPdfMake(); } catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
+  const p = byId(S.projects, SCA.pid) || {};
+  pm.createPdf(scaPdf(SCA.pid, v)).download('SCA-agibilita_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf');
 }
 
 /* ===========================================================================
@@ -13137,12 +13751,13 @@ const DATI_MODULO = [
 const ESCLUSI_SCIA = ['soggetto', 'note', 'compilato_da'];
 DATI_MODULO.push(['Dati SCIA · committente', RACCOLTA_CAMPI.committente.filter(x => ESCLUSI_SCIA.indexOf(x[0]) < 0).map(x => ['sc.' + x[0], x[1]])]);
 DATI_MODULO.push(['Dati SCIA · impresa', RACCOLTA_CAMPI.impresa.filter(x => ESCLUSI_SCIA.indexOf(x[0]) < 0).map(x => ['si.' + x[0], x[1]])]);
+DATI_MODULO.push(['Dati SCIA · tecnico', TECNICO_CAMPI.map(x => ['te.' + x[0], x[1]])]);
 const NOMI_DATI_MODULO = Object.fromEntries(DATI_MODULO.flatMap(g => g[1].map(x => [x[0], g[0] + ' · ' + x[1]])));
 function valoreDato(k, ctx) {
   if (k === 'oggi') return fdate(todayISO());
   const [g, n] = k.split('.');
   if (g === 'p') return String(ctx.p[n] || '');
-  if (g === 'sc' || g === 'si') return dataLeggibile((datiScia(ctx.p)[g === 'si' ? 'impresa' : 'committente'] || {})[n] || '');
+  if (g === 'sc' || g === 'si' || g === 'te') return dataLeggibile((soggettiDi(ctx.p, { sc: 'committente', si: 'impresa', te: 'tecnico' }[g])[0] || {})[n] || '');
   if (g === 'st') return String({ denominazione: STUDIO.denominazione, piva: STUDIO.piva, cf: STUDIO.codiceFiscale || STUDIO.piva,
     indirizzo: [STUDIO.indirizzo, STUDIO.civico].filter(Boolean).join(' '), cap: STUDIO.cap, comune: STUDIO.comune,
     provincia: STUDIO.provincia, pec: STUDIO.pecPropria, email: STUDIO.email, tel: STUDIO.telefono }[n] || '');
@@ -17350,6 +17965,30 @@ document.addEventListener('DOMContentLoaded', () => {
   el('mod-go').onclick = compilaModulo;
   el('rac-body').addEventListener('click', e => { const b = e.target.closest('[data-raccopia]'); if (b) copiaLinkRaccolta(b.dataset.raccopia); });
   el('ric-ok').onclick = confermaDatiRicevuti;
+  el('ric-body').addEventListener('change', e => { if (e.target.id === 'ric-dest' && RICEVUTI) { RICEVUTI.dest = e.target.value; disegnaRicevuti(); } });
+  /* soggetti coinvolti: i pulsanti dell'anagrafica */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu]'); if (!b || !S.projId) return;
+    if (b.dataset.sgnuovo) return apriSoggetto(S.projId, b.dataset.sgnuovo, null);
+    const [t, id] = (b.dataset.sgapri || b.dataset.sgsu).split('|');
+    if (b.dataset.sgsu) return spostaSoggetto(S.projId, t, id, -1);
+    apriSoggetto(S.projId, t, id);
+  });
+  el('sg-body').addEventListener('click', e => {
+    const n = e.target.closest('[data-sgnoto]'); if (n && SOGG) return riempiSoggetto(SOGG.noti[Number(n.dataset.sgnoto)]);
+    const u = e.target.closest('[data-sgstaff]'); if (u) tecnicoDaStaff(u.dataset.sgstaff);
+  });
+  el('sg-ok').onclick = () => salvaSoggetto(false);
+  el('sg-del').onclick = () => salvaSoggetto(true);
+  /* SCA: le scelte che cambiano la finestra la ridisegnano subito */
+  el('sca-body').addEventListener('change', e => {
+    if (!SCA) return; leggiSca();
+    if (e.target.type === 'radio' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT' || e.target.dataset.sca === 'data_fine') {
+      const y = el('sca-body').scrollTop; disegnaSca(); el('sca-body').scrollTop = y; }
+  });
+  el('sca-salva').onclick = async () => { if (!canW()) return closeM('m-sca'); setLoading('sca-salva', true);
+    try { if (await salvaSca()) { toast('Scelte della SCA salvate', 'success'); closeM('m-sca'); } } finally { setLoading('sca-salva', false); } };
+  el('sca-pdf').onclick = stampaSca;
   /* sul telefono il cassetto del menu si chiude: dietro c'e' la pagina che lavora */
   el('sn-ripr').onclick = () => { if (!isAd()) return; chiudiMenu(); el('ripr-file').value = ''; el('ripr-file').click(); };
   el('ripr-file').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) apriRipristino(f); };
@@ -17841,6 +18480,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'fattprev') return scaglioniDalPreventivo(S.projId);
       if (/^tt/.test(a))    return azioneTestatina(a, Number(n.dataset.tti));
       if (a === 'raclink')  return apriLinkRaccolta(S.projId);
+      if (a === 'sca')      return apriSca(S.projId);
       if (a === 'nuovaspesa') return openSpesa(null, S.projId);
       if (a === 'nuovoesterno') return openOre(S.projId, null, 'ext');
       if (a === 'expand')   { fasiOf(S.projId).forEach(x => S.openGrp.add(x.id)); return render(); }
