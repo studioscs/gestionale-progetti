@@ -651,7 +651,7 @@ function launchOpts(){
                         ['Deposito sismico','1299.50']]){
       await p.click('#fa-addriga');
       await p.fill('#fa-righe [data-fk="descrizione"] >> nth=-1',d);
-      await p.fill('#fa-righe [data-fk="importo"] >> nth=-1',v);
+      await p.fill('#fa-righe [data-fk="unitario"] >> nth=-1',v);
     }
     await p.waitForTimeout(200);
     must(/5\.?000/.test(await p.textContent('#fa-righe')),
@@ -688,10 +688,35 @@ function launchOpts(){
     must(g.n===2,'nel database restano '+g.n+' righe invece di 2');
     must(g.imponibile===3700.5,'l imponibile non ha seguito: '+g.imponibile);
   });
+  await t('quantità nei servizi: 2 dichiarazioni ENEA da 300 € fanno 600 €',async()=>{
+    await p.locator('tbody tr[data-fatt]').first().click(); await p.waitForSelector('#m-fatt.show');
+    await p.click('#fa-addriga');
+    await p.fill('#fa-righe [data-fk="descrizione"] >> nth=-1','Redazione e trasmissione dichiarazione ENEA');
+    await p.fill('#fa-righe [data-fk="quantita"] >> nth=-1','2');
+    await p.fill('#fa-righe [data-fk="unitario"] >> nth=-1','300');
+    await p.waitForTimeout(150);
+    must(/600,00/.test(await p.textContent('#fa-righe [data-frigtot] >> nth=-1')),'il totale della riga non è 600: '+await p.textContent('#fa-righe [data-frigtot] >> nth=-1'));
+    await isaScelta(); await p.click('#fa-save2'); await p.waitForTimeout(900);
+    const g=await p.evaluate(()=>{ const r=__DB.commessa_fattura_righe.find(x=>/ENEA/.test(x.descrizione));
+      const f=r&&__DB.commessa_fatture.find(x=>x.id===r.fattura_id);
+      const d=f&&Object.assign(datiFattura(f),{numero:'99/FE',data:todayISO(),progressivo:99});
+      const x=d?xmlDaDati(d).xml||'':'';
+      const linea=(x.match(/<DettaglioLinee>(?:(?!<\/DettaglioLinee>).)*ENEA(?:(?!<\/DettaglioLinee>).)*<\/DettaglioLinee>/)||[''])[0];
+      return {imp:r&&r.importo, q:r&&r.quantita, linea, pdf:JSON.stringify(pdfDefinizione(docProforma(d)))}; });
+    must(g.imp===600&&g.q===2,'salvata: importo '+g.imp+', quantità '+g.q);
+    must(/<Quantita>2\.00<\/Quantita><PrezzoUnitario>300\.00<\/PrezzoUnitario><PrezzoTotale>600\.00<\/PrezzoTotale>/.test(g.linea),'riga XML: '+g.linea);
+    must(/ENEA/.test(g.pdf)&&/"2"|"text":"2"|2,00|"2,00"/.test(g.pdf),'nel PDF manca la quantità 2');
+    /* riaprendo, quantità e prezzo sono quelli scritti */
+    await p.locator('tbody tr[data-fatt]').first().click(); await p.waitForSelector('#m-fatt.show');
+    must(await p.inputValue('#fa-righe [data-fk="quantita"] >> nth=-1')==='2'&&await p.inputValue('#fa-righe [data-fk="unitario"] >> nth=-1')==='300',
+      'riaprendo: '+await p.inputValue('#fa-righe [data-fk="quantita"] >> nth=-1')+' × '+await p.inputValue('#fa-righe [data-fk="unitario"] >> nth=-1'));
+    await p.click('#fa-righe [data-frigdel] >> nth=-1');
+    await isaScelta(); await p.click('#fa-save2'); await p.waitForTimeout(900);
+  });
   await t('un servizio senza descrizione non si salva',async()=>{
     await p.locator('tbody tr[data-fatt]').first().click(); await p.waitForSelector('#m-fatt.show');
     await p.click('#fa-addriga');
-    await p.fill('#fa-righe [data-fk="importo"] >> nth=-1','300');
+    await p.fill('#fa-righe [data-fk="unitario"] >> nth=-1','300');
     await isaScelta(); await p.click('#fa-save2'); await p.waitForTimeout(500);
     must(await p.isVisible('#m-fatt'),'la finestra si è chiusa nonostante la riga senza nome');
     must(await p.evaluate(()=>__DB.commessa_fattura_righe.length)===2,'ha salvato una riga senza descrizione');
@@ -1110,7 +1135,7 @@ function launchOpts(){
     await p.waitForSelector('#m-fatt.show');
     await p.click('#fa-addriga');
     await p.fill('#fa-righe [data-fk="descrizione"] >> nth=-1','Direzione lavori');
-    await p.fill('#fa-righe [data-fk="importo"] >> nth=-1','1500');
+    await p.fill('#fa-righe [data-fk="unitario"] >> nth=-1','1500');
     must(await p.locator('#fa-righe [data-fk="isa_tipo"]').count()>0,'la riga non ha la tendina ISA');
     await p.selectOption('#fa-righe [data-fk="isa_tipo"] >> nth=-1','C12');
     await p.selectOption('#fa-righe [data-fk="anno_competenza"] >> nth=-1','2026');

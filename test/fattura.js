@@ -867,6 +867,21 @@ console.log('— SCAGLIONI DALLE MODALITÀ DI PAGAMENTO DEL PREVENTIVO —');
   t('senza modalità di pagamento: niente proposta',ctx.rateDaPagamento({voci:[{descrizione:'x',importo:1}],articoli:[]})===null,null);
 }
 
+console.log('— QUANTITÀ NELLE RIGHE DEI SERVIZI —');
+{
+  const linee=x=>(x.match(/<DettaglioLinee>[\s\S]*?<\/DettaglioLinee>/g)||[]);
+  const dq=Object.assign({},dR,{imponibile:700,righe:[{descrizione:'Dichiarazione ENEA',importo:600,quantita:2},{descrizione:'Sopralluogo',importo:100,quantita:3}]});
+  const r=ctx.xmlDaDati(dq);
+  t('XML con le quantità generato',!r.errori,r.errori);
+  const l=linee(r.xml).filter(x=>!/<Quantita>0\.00/.test(x));
+  t('2 × 300,00 = 600,00',/<Quantita>2\.00<\/Quantita><PrezzoUnitario>300\.00<\/PrezzoUnitario><PrezzoTotale>600\.00/.test(l[0]),l[0]);
+  t('3 × 33,33333333 = 100,00 (lo SdI lo controlla al centesimo)',/<Quantita>3\.00<\/Quantita><PrezzoUnitario>33\.33333333<\/PrezzoUnitario><PrezzoTotale>100\.00/.test(l[1]),l[1]);
+  t('senza quantità resta 1',/<Quantita>1\.00<\/Quantita>/.test(linee(ctx.xmlDaDati(Object.assign({},dR,{righe:[{descrizione:'x',importo:dR.imponibile}]})).xml).filter(x=>!/<Quantita>0\.00/.test(x))[0]||''),null);
+  if(haXsd){ fs.writeFileSync('/tmp/fatt-quantita.xml',r.xml);
+    let out=''; try{out=execSync('xmllint --noout --schema '+XSD+' /tmp/fatt-quantita.xml 2>&1').toString();}catch(e){out=String(e.stdout||e);}
+    t('con le quantità: VALIDO secondo lo schema ufficiale',/validates/.test(out),out); }
+}
+
 console.log('— CLIENTE STRANIERO —');
 {
   const comm=x=>(x.match(/<CessionarioCommittente>[\s\S]*?<\/CessionarioCommittente>/)||[''])[0];

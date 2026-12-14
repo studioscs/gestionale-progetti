@@ -71,6 +71,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 50. [`sql/051_dati_studio.sql`](sql/051_dati_studio.sql) — dati dello studio (polizza, recapiti, IBAN) modificabili dall'app; la legge ogni utente attivo, la scrive solo un amministratore
 51. [`sql/052_clienti_esteri.sql`](sql/052_clienti_esteri.sql) — clienti stranieri: la nazione del cliente in anagrafica e nella commessa
 52. [`sql/053_sezioni_commesse.sql`](sql/053_sezioni_commesse.sql) — le commesse divise in sezioni (progetti, perizie, CTU/CTP, gare, propedeutiche)
+53. [`sql/054_quantita_servizi.sql`](sql/054_quantita_servizi.sql) — la quantità nelle righe dei servizi di fattura e proforma
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -790,6 +791,18 @@ servizio` mette una riga, ognuna con la sua descrizione e il suo importo.
 Il gestionale si rifiuta di generare l'XML se un servizio è senza descrizione
 (uscirebbe una riga vuota) o se le righe non sommano l'imponibile del documento
 — in quel caso lo SdI scarterebbe la fattura, ed è meglio accorgersene prima.
+
+### Quantità nei servizi (migrazione 054)
+
+Ogni servizio dello scaglione ha **Q.tà × Prezzo unitario = Totale**: due
+dichiarazioni ENEA da 300 € si scrivono «Q.tà 2 × 300» e la riga vale 600 €. In
+fattura elettronica escono `<Quantita>2.00</Quantita>`, `<PrezzoUnitario>300.00`
+e `<PrezzoTotale>600.00` (se la quantità non divide il totale in centesimi il
+prezzo unitario porta fino a 8 decimali, come ammette lo schema); nel PDF di
+proforma e fattura la colonna Q.TÀ riporta la quantità. Copiando le voci dal
+preventivo la quantità viene con loro. L'importo salvato della riga resta il
+totale, quindi imponibile, ISA e competenza non cambiano; le righe di prima hanno
+quantità 1.
 
 ## Percorsi privati asciutti, opera pubblica articolata
 

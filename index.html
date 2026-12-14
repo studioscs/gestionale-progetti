@@ -1758,7 +1758,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.10.02';
+const VERSIONE = '2026.12.14.01';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2019,7 +2019,8 @@ const MIGRAZIONI = {
   '043_intestatario_fattura': ['intestatario'],
   '044_motivo_incasso':      ['motivo_incasso'],
   '052_clienti_esteri':      ['nazione','cliente_nazione'],
-  '053_sezioni_commesse':    ['sezione']
+  '053_sezioni_commesse':    ['sezione'],
+  '054_quantita_servizi':    ['quantita']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -4826,6 +4827,17 @@ function righeFattura(fid) {
 const ANTICIPO_RE = /(anticipat|diritti\s+di\s+segreteria|marc[ah]\s+(da\s+)?bollo|imposta\s+di\s+bollo|\bbolli\b|(tributi|diritti|spese)\s+(speciali\s+)?catastal)/i;
 const eAnticipazione = descr => ANTICIPO_RE.test(String(descr || ''));
 const totRighe = rr => r2(rr.filter(r => !r.art15).reduce((a, r) => a + Number(r.importo || 0), 0));
+/* QUANTITA' E PREZZO UNITARIO DI UNA RIGA (migrazione 054)
+   L'importo della riga e' il suo totale; la quantita' (1 se non detta) dice
+   quante volte: due dichiarazioni ENEA da 300 € = quantita' 2, importo 600.
+   Il prezzo unitario se ne ricava. */
+const qtaDi = r => { const q = Number(r && r.quantita); return q > 0 ? q : 1; };
+const unitarioDi = r => { const q = qtaDi(r); return q === 1 ? Number(r.importo || 0) : Number(r.importo || 0) / q; };
+const fmtQta = q => String(Math.round(q * 10000) / 10000).replace('.', ',');
+/* Un numero per l'XML con 2 decimali, o fino a 8 se ne servono (prezzo
+   unitario di una riga con quantita' che non divide il totale in centesimi) */
+const nPrezzo = v => { const c = Math.round(v * 100) / 100;
+  return Math.abs(v - c) < 1e-9 ? c.toFixed(2) : String(Number(v.toFixed(8))).replace(/^(-?\d+)$/, '$1.00'); };
 const totAnticipiRighe = rr => r2(rr.filter(r => r.art15).reduce((a, r) => a + Number(r.importo || 0), 0));
 
 /* ---------------------------------------------------------------------------
@@ -5318,7 +5330,7 @@ function datiFatturaCommessa(f) {
     /* I servizi elencati nella stessa fattura: uno per riga, con il suo importo.
        Vuoto = fattura a riga unica, come prima. */
     righe       : righeFattura(f.id).filter(r => !r.art15).map(r => ({
-                    descrizione: r.descrizione || '', importo: r2(r.importo || 0) })),
+                    descrizione: r.descrizione || '', importo: r2(r.importo || 0), quantita: qtaDi(r) })),
     /* Le anticipazioni art. 15 da farsi restituire con questa fattura. */
     spese       : speseDaMettere(f).map(x => ({
                     id: x.id, descrizione: etichettaSpesa(x), importo: r2(x.importo || 0),
@@ -5565,7 +5577,7 @@ function xmlDaDati(d) {
      con IVA 22%, e un riepilogo IVA vuoto da giustificare). */
   const soloSpese = !(c.imponibile > 0) && c.anticipazioni > 0;
   const linee = soloSpese ? [] : (d.righe && d.righe.length)
-    ? d.righe.map(r => ({ descrizione: r.descrizione || d.descrizione, importo: r2(r.importo || 0) }))
+    ? d.righe.map(r => ({ descrizione: r.descrizione || d.descrizione, importo: r2(r.importo || 0), quantita: qtaDi(r) }))
     : [{ descrizione: d.oggetto || d.descrizione, importo: c.imponibile }];
   const scarto = linee.length ? r2(c.imponibile - r2(linee.reduce((a, r) => a + r.importo, 0))) : 0;
   if (scarto) linee[linee.length - 1].importo = r2(linee[linee.length - 1].importo + scarto);
@@ -5724,8 +5736,12 @@ function xmlDaDati(d) {
           /* Zero sulla premessa: e' questo che la fa uscire senza numeri.
              Uno sulle righe vere, scritto esplicitamente invece che lasciato
              sottinteso, cosi' il documento dice sempre quello che intende. */
-          + el2('Quantita', n2(r.premessa ? 0 : 1))
-          + el2('PrezzoUnitario', n2(r.importo)) + el2('PrezzoTotale', n2(r.importo))
+          /* La quantita' della riga (2 dichiarazioni ENEA): il prezzo unitario
+             e' il totale diviso la quantita', e il loro prodotto torna il
+             totale - lo SdI lo controlla al centesimo. */
+          + el2('Quantita', n2(r.premessa ? 0 : r.spesa ? 1 : qtaDi(r)))
+          + '<PrezzoUnitario>' + (r.premessa || r.spesa ? n2(r.importo) : nPrezzo(unitarioDi(r))) + '</PrezzoUnitario>'
+          + el2('PrezzoTotale', n2(r.importo))
           /* Le anticipazioni art. 15 stanno fuori campo IVA e portano la loro
              natura; tutto il resto segue l'aliquota del documento. */
           + el2('AliquotaIVA', n2(r.spesa ? 0 : d.aliquotaIva))
@@ -8252,7 +8268,7 @@ function fontiDescrizione(pid) {
       if (ogg) voci.push({ testo: ogg, nota: 'oggetto del preventivo' });
       (pv.voci || []).filter(v => pulisci(v.descrizione)).forEach((v, i) => {
         const c1 = contiDocumento([v]).righe[0];
-        voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0 }); });
+        voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0, quantita: qtaDi(v) }); });
     } else {
       /* senza il preventivo (chi non lo vede, o atto scritto a mano): le voci dalle note dell'atto */
       String(c.note || '').split('\n').forEach(r => { const m = r.match(/^\s*([A-Z]{1,2})\.\s+(.*?)\s+—\s+([\d.]+,\d{2})\s*€\s*$/);
@@ -8267,7 +8283,7 @@ function fontiDescrizione(pid) {
     if (ogg) voci.push({ testo: ogg, nota: 'oggetto del preventivo' });
     (pv.voci || []).filter(v => pulisci(v.descrizione)).forEach((v, i) => {
       const c1 = contiDocumento([v]).righe[0];
-      voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0 }); });
+      voci.push({ lettera: lettera(i), testo: pulisci(v.descrizione), importo: c1 ? c1.imponibile : Number(v.importo) || 0, quantita: qtaDi(v) }); });
     if (voci.length) out.push({ tit: 'Preventivo ' + numeroPreventivo(pv) + ' del ' + fdate(pv.data), voci });
   });
   return out;
@@ -8301,7 +8317,7 @@ function eseguiCopiaDescrizione() {
   el('fa-desc').value = prima && !confirm('Sostituisco la descrizione già scritta?\n\nOK = sostituisci · Annulla = aggiungi in coda') ? prima + ' — ' + testo : testo;
   if (el('mcd-servizi') && el('mcd-servizi').checked && voci.length) {
     voci.forEach(v => FATT_RIGHE.push({ descrizione: (v.lettera ? v.lettera + '. ' : '') + v.testo, importo: r2(v.importo || 0),
-      isa_tipo: '', anno_competenza: '', art15: false }));
+      quantita: qtaDi(v), unitario: r2(unitarioDi(v)), isa_tipo: '', anno_competenza: '', art15: false }));
     disegnaRigheFatt(); aggiornaCalcolo();
   }
   closeM('m-copiadesc'); COPIADESC = null;
@@ -10431,6 +10447,7 @@ function openFatt(id, presetPid) {
   FATT_DUP = null;
   el('fa-xml').style.display  = id ? 'inline-flex' : 'none';
   FATT_RIGHE = righeFattura(id).map(r => ({ id:r.id, descrizione:r.descrizione, importo:r.importo,
+                                            quantita: qtaDi(r), unitario: r2(unitarioDi(r)),
                                             isa_tipo:r.isa_tipo || '', anno_competenza:r.anno_competenza || '',
                                             art15: !!r.art15, art15Mano: true }));
   FATT_ISA_PREV = { isa: el('fa-isa').value, anno: el('fa-anno').value };
@@ -10563,9 +10580,19 @@ function disegnaRigheFatt() {
         + '<div class="row" style="gap:8px;align-items:center">'
           + '<input class="fc" style="flex:1" data-frig="' + i + '" data-fk="descrizione" '
             + 'placeholder="Es. Pratica edilizia (SCIA)" value="' + esc(r.descrizione || '') + '">'
-          + '<input class="fc" type="number" step="0.01" style="width:120px" data-frig="' + i + '" '
-            + 'data-fk="importo" placeholder="€" value="' + (r.importo === '' || r.importo === null ? '' : r.importo) + '">'
           + '<button class="btn btn-xs btn-d" type="button" data-frigdel="' + i + '" title="Togli">&#10005;</button>'
+        + '</div>'
+        /* quantita' × prezzo unitario = totale della riga */
+        + '<div class="row" style="gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">'
+          + '<label style="font-size:12px;color:var(--mut)">Q.tà</label>'
+          + '<input class="fc" type="number" step="any" min="0" style="width:72px" data-frig="' + i + '" data-fk="quantita" '
+            + 'title="Quante volte: es. 2 dichiarazioni ENEA" value="' + (r.quantita === '' ? '' : (r.quantita || 1)) + '">'
+          + '<span style="color:var(--mut)">×</span>'
+          + '<input class="fc" type="number" step="0.01" style="width:120px" data-frig="' + i + '" data-fk="unitario" '
+            + 'placeholder="prezzo €" title="Prezzo unitario" value="' + (r.unitario === '' || r.unitario === null || r.unitario === undefined
+                ? (r.importo === '' || r.importo === null || r.importo === undefined ? '' : r2(unitarioDi(r))) : r.unitario) + '">'
+          + '<span style="color:var(--mut)">=</span>'
+          + '<b data-frigtot="' + i + '" style="white-space:nowrap">' + feuro(Number(r.importo) || 0) + '</b>'
         + '</div>'
         + '<label class="row" style="gap:6px;margin-top:6px;font-size:12px;cursor:pointer' + (r.art15 ? ';color:var(--blue)' : '') + '">'
           + '<input type="checkbox" data-frig="' + i + '" data-fk="art15"' + (r.art15 ? ' checked' : '') + '>'
@@ -10834,7 +10861,7 @@ async function dividiScaglione(fid, pay, gruppi) {
     for (let i = 0; i < g.righe.length; i++) {
       const r = g.righe[i];
       const riga = { fattura_id: data.id, descrizione: String(r.descrizione).trim(), importo: Number(r.importo) || 0,
-        ordine: i, isa_tipo: r.isa_tipo || isa, anno_competenza: g.anno, art15: false };
+        quantita: qtaDi(r), ordine: i, isa_tipo: r.isa_tipo || isa, anno_competenza: g.anno, art15: false };
       const { error: e } = r.id
         ? await SB.from('commessa_fattura_righe').update(riga).eq('id', r.id)
         : await SB.from('commessa_fattura_righe').insert(Object.assign({ created_by: S.me.id }, riga));
@@ -10862,6 +10889,7 @@ async function salvaRigheFatt(fid, voci, spostate) {
     const r = voci[i];
     const riga = { descrizione: String(r.descrizione).trim(),
                    importo: Number(r.importo) || 0, ordine: i,
+                   quantita: r.art15 ? 1 : qtaDi(r),
                    /* la voce senza una sua tipologia prende quella dello scaglione */
                    isa_tipo: r.art15 ? null : (r.isa_tipo || el('fa-isa').value || null),
                    anno_competenza: r.art15 ? null : (Number(r.anno_competenza) || Number(el('fa-anno').value) || null),
@@ -11174,7 +11202,7 @@ function riferimentiFattura(d) {
 function docProforma(d) {
   const soloSpese = !(Number(d.imponibile) > 0) && totSpese(speseNelFile(d)) > 0;
   const voci = soloSpese ? [] : (d.righe && d.righe.length)
-    ? d.righe.map(r => ({ descrizione: r.descrizione || d.descrizione, importo: r.importo, quantita: 1 }))
+    ? d.righe.map(r => ({ descrizione: r.descrizione || d.descrizione, importo: unitarioDi(r), quantita: qtaDi(r) }))
     : [{ descrizione: d.oggetto || d.descrizione, importo: d.imponibile, quantita: 1 }];
   const quando = d.proformaData || todayISO();
   return {
@@ -11306,7 +11334,8 @@ function disegnaRevisione() {
                 + 'border-radius:6px;padding:8px 10px">'
               + tutte.map((r, i) => '<div class="spread" style="gap:12px;align-items:flex-start'
                   + (r.premessa ? ';color:var(--mut)' : '') + '">'
-                  + '<span>' + (i + 1) + '. ' + esc(r.descrizione) + '</span>'
+                  + '<span>' + (i + 1) + '. ' + esc(r.descrizione)
+                    + (!r.premessa && qtaDi(r) !== 1 ? ' <span style="color:var(--mut)">(' + fmtQta(qtaDi(r)) + ' × ' + feuro(unitarioDi(r)) + ')</span>' : '') + '</span>'
                   + '<b style="white-space:nowrap">'
                   + (r.premessa ? '<span style="font-weight:400">senza importo</span>' : feuro(r.importo))
                   + '</b></div>').join('')
@@ -16602,7 +16631,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* I servizi della fattura. Scrivendo si aggiorna solo il totale e non si
      ridisegna l'elenco: ridisegnarlo farebbe perdere il cursore a ogni tasto. */
   el('fa-addriga').onclick = () => {
-    FATT_RIGHE.push({ descrizione:'', importo:'', art15:false, isa_tipo: el('fa-isa').value || '',
+    FATT_RIGHE.push({ descrizione:'', importo:'', quantita:1, unitario:'', art15:false, isa_tipo: el('fa-isa').value || '',
                       anno_competenza: el('fa-anno').value === '' ? '' : Number(el('fa-anno').value) });
     disegnaRigheFatt();
     const campi = el('fa-righe').querySelectorAll('[data-fk="descrizione"]');
@@ -16616,16 +16645,23 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.type !== 'change') return;
       r.art15 = e.target.checked; r.art15Mano = true; return disegnaRigheFatt();
     }
-    r[k] = (k === 'importo' || k === 'anno_competenza')
+    r[k] = (k === 'importo' || k === 'anno_competenza' || k === 'quantita' || k === 'unitario')
       ? (e.target.value === '' ? '' : Number(e.target.value))
       : e.target.value;
+    /* quantita' o prezzo cambiati: il totale della riga si ricalcola */
+    if (k === 'quantita' || k === 'unitario') {
+      const u = Number(r.unitario);
+      r.importo = r.unitario === '' || isNaN(u) ? '' : r2(qtaDi(r) * u);
+      const t = el('fa-righe').querySelector('[data-frigtot="' + i + '"]');
+      if (t) t.textContent = feuro(Number(r.importo) || 0);
+    }
     /* Scrivendo «diritti di segreteria», «marca da bollo», «anticipata per vs.
        conto»... la riga diventa da sola una spesa anticipata art. 15. */
     if (k === 'descrizione' && !r.art15Mano && e.type === 'change' && eAnticipazione(r.descrizione) !== !!r.art15) {
       r.art15 = eAnticipazione(r.descrizione); return disegnaRigheFatt();
     }
     if (k === 'isa_tipo' || k === 'anno_competenza') barraIsaTutte();
-    if (k === 'anno_competenza' || (k === 'importo' && e.type === 'change')) boxDatePerAnno();
+    if (k === 'anno_competenza' || ((k === 'importo' || k === 'quantita' || k === 'unitario') && e.type === 'change')) boxDatePerAnno();
     const tot = el('fa-righe').querySelector('.spread b');
     if (tot) tot.textContent = feuro(totRighe(FATT_RIGHE));
     aggiornaCalcolo();
