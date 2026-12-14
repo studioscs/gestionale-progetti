@@ -6179,6 +6179,40 @@ function launchOpts(){
     });
   }
 
+  /* ---------------- COMPILA IL PORTALE (pulsante nei preferiti) ---------------- */
+  await t('Portale del Comune: «Dati per il portale» e il pulsante dei preferiti riempiono una pagina come quella dello sportello',async()=>{
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',b:'b.1',c:'c.1',d:'d.1',d1:'d.1.1',data_inizio:'2027-01-15',f:'f.1',h:'h.2',titolo:'proprietario',
+      censito:'imm.fabbricati',imm_foglio:'14',imm_mappale:'321',imm_sub:'5',tipo_intervento:'Manutenzione straordinaria',opere:'Rifacimento del bagno in prova',
+      'urb.prg':true,'urb.prg.zona':'B1','urb.prg.art':'12',note:'Nota di prova'}); disegnaModuloRegione(); });
+    must(await p.isVisible('#mreg-portale'),'manca il pulsante «Dati per il portale»');
+    await p.click('#mreg-portale'); await p.waitForSelector('#m-portale.show');
+    const dati=await p.inputValue('#portale-json'), D=JSON.parse(dati);
+    must(D.gestionale===1&&D.campi.length>10&&D.caselle.length>=6,'dati: '+dati.slice(0,300));
+    const href=await p.getAttribute('#portale-link','href');
+    must(/^javascript:/.test(href),'il pulsante non è un segnalibro');
+    new Function(decodeURIComponent(href.slice(11)));   /* il testo del pulsante e' JavaScript valido */
+    const fn=await p.evaluate(()=>riempiPortale.toString());
+    await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html'));
+    const r=await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati); },[fn,dati]);
+    const val=id=>q.inputValue('#'+id), chk=id=>q.isChecked('#'+id);
+    must(await val('tit-cognome')==='ROSSI','cognome del titolare: '+await val('tit-cognome')+'\n'+JSON.stringify(r));
+    must(await val('titolo')==='Proprietario','titolo: '+await val('titolo'));
+    for(const id of ['t-cila','a1','b1','c1','d1','d11','f1','h3','prg']) must(await chk(id),'casella non spuntata: '+id+'\n'+JSON.stringify(r.mancati));
+    for(const id of ['t-altre','a2','h2','d2','f2']) must(!(await chk(id)),'casella spuntata per sbaglio: '+id);
+    must(await val('d11-data')==='15/01/2027','data d.1.1: '+await val('d11-data'));
+    must(await val('loc-tipo')==='UIU'&&await val('loc-fg')==='14'&&await val('loc-part')==='321'&&await val('loc-sub')==='5','catasto: '+[await val('loc-tipo'),await val('loc-fg'),await val('loc-part')]);
+    must(await val('prog-cognome')==='NERI'&&await val('prog-num')==='A1234','progettista: '+await val('prog-cognome'));
+    must(await val('tit-nome')!=='LUCA'&&await val('tit-cognome')!=='NERI','il progettista è finito nel titolare');
+    must(await val('tipo-int')==='Manutenzione straordinaria'&&await val('opere')==='Rifacimento del bagno in prova','descrizione: '+await val('opere'));
+    must(await val('prg-zona')==='B1'&&await val('prg-art')==='12','PRG: '+await val('prg-zona'));
+    must(await val('note')==='Nota di prova','note: '+await val('note'));
+    must(await q.$eval('body',b=>!b.dataset.salvato),'il pulsante ha premuto «Salva»');
+    must(await q.isVisible('text=dati scritti'),'manca il resoconto sulla pagina');
+    await q.close();
+  });
   /* ---------------- MODULI WORD DEL GENIO CIVILE ---------------- */
   const JSZipN=require('jszip');
   const campiDocx=xml=>{ const out=[]; const re=/<w:fldChar\b[^>]*w:fldCharType="(begin|separate|end)"[^>]*?(\/>|>([\s\S]*?)<\/w:fldChar>)|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g; let m,st=null,cur=null;

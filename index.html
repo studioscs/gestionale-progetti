@@ -1305,7 +1305,31 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mf">
       <button class="btn" data-close="m-mreg">Chiudi</button>
       <button class="btn" id="mreg-salva">Salva le scelte</button>
+      <button class="btn ro-ok" id="mreg-portale" title="Per i portali che creano loro il PDF: copia i dati e li scrive nel portale">&#128203; Dati per il portale</button>
       <button class="btn btn-p ro-ok" id="mreg-pdf">&#128196; Scarica il PDF compilato</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov ro-ok" id="m-portale">
+  <div class="modal">
+    <div class="mh"><h3>Compilare il portale del Comune</h3><button class="mx" data-close="m-portale">&#10005;</button></div>
+    <div class="mb">
+      <div class="ibox mb16" style="font-size:12.5px"><span id="portale-info"></span> <b id="portale-copiato"></b></div>
+      <ol style="font-size:13px;line-height:1.6;padding-left:20px;margin:0 0 12px">
+        <li><b>Solo la prima volta:</b> trascina il pulsante blu qui sotto nella <b>barra dei preferiti</b> del browser
+          (se non la vedi: in Chrome ed Edge Ctrl+Maiusc+B, su Mac Cmd+Maiusc+B; in Safari menu Vista › Mostra barra dei preferiti).</li>
+        <li>Apri la pratica sul portale del Comune, alla pagina del modulo da compilare.</li>
+        <li>Premi <b>«Compila portale»</b> nei preferiti e <b>incolla</b> i dati (Ctrl+V, su Mac Cmd+V), poi OK.</li>
+        <li>Il pulsante scrive i dati che riconosce e in un riquadro elenca cosa resta da fare a mano. <b>Controlla</b> e premi tu «Salva».</li>
+      </ol>
+      <div style="text-align:center;margin:14px 0"><a id="portale-link" class="btn btn-p" href="#" style="cursor:grab">&#9998; Compila portale</a></div>
+      <label class="fl">I dati (se servono da copiare a mano)</label>
+      <textarea class="fc" id="portale-json" rows="3" readonly style="font-size:11px"></textarea>
+    </div>
+    <div class="mf">
+      <button class="btn" data-close="m-portale">Chiudi</button>
+      <button class="btn btn-p" id="portale-copia">&#128203; Copia di nuovo i dati</button>
     </div>
   </div>
 </div>
@@ -1832,7 +1856,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.11';
+const VERSIONE = '2026.12.14.12';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13898,6 +13922,7 @@ async function apriModuloRegione(id, pid) {
     MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
   }
   el('mreg-t').textContent = def.titolo;
+  el('mreg-portale').style.display = def.gc ? 'none' : '';
   el('mreg-pdf').innerHTML = def.gc ? '&#128196; Scarica i moduli Word compilati' : '&#128196; Scarica il PDF compilato';
   disegnaModuloRegione(); openM('m-mreg');
 }
@@ -14211,6 +14236,247 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
     footer: (n, t) => ({ text: 'Soggetti coinvolti · ' + n + ' / ' + t, alignment: 'right', fontSize: 7, color: '#777', margin: [40, 12, 40, 0] }) };
 }
 
+/* ===========================================================================
+   COMPILA IL PORTALE (pulsante da mettere nei preferiti del browser)
+   I portali dei Comuni (es. Sportello telematico) creano loro il PDF della
+   pratica e accettano solo quello: i dati vanno scritti nel portale. Il
+   gestionale prepara i dati della pratica («Dati per il portale», copiati
+   negli appunti); il pulsante «Compila portale» nei preferiti, premuto
+   sulla pagina del portale, chiede di incollarli e riempie i campi che
+   riconosce: per sezione e nome del campo, e le caselle per codice (a.1,
+   d.1.1, 1-bis.2…) controllato con le parole della voce. Non preme mai
+   «Salva» e alla fine elenca cosa ha scritto e cosa resta da fare a mano.
+   riempiPortale gira nella pagina del portale: non deve usare niente del
+   gestionale (diventa il testo del pulsante).
+   =========================================================================== */
+async function riempiPortale(datiDati) {
+  const testo = datiDati || prompt('Incolla qui i dati copiati dal gestionale (pulsante «Dati per il portale»)');
+  if (!testo) return;
+  let D; try { D = typeof testo === 'string' ? JSON.parse(testo) : testo; } catch (e) { alert('Questi non sono i dati del gestionale: copiali di nuovo e riprova.'); return; }
+  if (!D || D.gestionale !== 1) { alert('Questi non sono i dati del gestionale: copiali di nuovo e riprova.'); return; }
+  const pausa = ms => new Promise(r => setTimeout(r, ms));
+  const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+  const docs = [document];
+  document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); } catch (e) { } });
+  const visibile = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  const SEZ = (D.sezioni || []).map(([k, r]) => [k, new RegExp(r, 'i')]);
+  /* i testi brevi (possibili etichette), per cercare quello sopra un campo */
+  const brevi = [];
+  docs.forEach(doc => doc.body.querySelectorAll('label,span,div,td,th,b,strong,p,legend,small,h1,h2,h3,h4,h5,h6').forEach(x => {
+    if (x.childElementCount > 2) return; const t = norm(x.textContent); if (t && t.length < 70 && !x.querySelector('input,select,textarea')) brevi.push(x); }));
+  function etichetta(e) {
+    if (e.labels && e.labels.length) { const t = norm(e.labels[0].textContent); if (t) return t; }
+    const a = e.getAttribute('aria-label'); if (a) return norm(a);
+    const r = e.getBoundingClientRect();
+    let best = null, bd = 1e9;
+    brevi.forEach(x => { if (x.ownerDocument !== e.ownerDocument) return; const q = x.getBoundingClientRect(); if (!q.width) return;
+      const dy = r.top - q.bottom; if (dy < -4 || dy > 40) return;
+      if (q.left > r.left + 12 || q.right < r.left + 4) return;
+      const d = dy * 3 + Math.abs(q.left - r.left); if (d < bd) { bd = d; best = x; } });
+    if (best) return norm(best.textContent);
+    let x = e;
+    for (let i = 0; i < 4 && x; i++, x = x.parentElement)
+      for (let p = x.previousElementSibling; p; p = p.previousElementSibling) {
+        if (p.querySelector && p.querySelector('input,select,textarea')) break;
+        const t = norm(p.textContent); if (t && t.length < 80) return t;
+      }
+    return norm(e.placeholder || e.title || e.name || '');
+  }
+  /* tutti i campi nell'ordine della pagina, con la sezione in cui stanno */
+  const campi = [];
+  docs.forEach(doc => {
+    let sez = '';
+    const w = doc.createTreeWalker(doc.body, 5);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.nodeType === 3) {
+        if (/^(SCRIPT|STYLE|OPTION)$/.test(n.parentNode.nodeName)) continue;
+        const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t && t.length < 140) for (const [k, re] of SEZ) if (re.test(t)) { sez = k; break; }
+        continue;
+      }
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) && !/^(hidden|submit|button|file|image|reset)$/.test(n.type) && visibile(n))
+        campi.push({ e: n, sez, eti: null, usato: false });
+    }
+  });
+  const scritti = [], mancati = [];
+  const metti = (e, v) => {
+    const W = e.ownerDocument.defaultView;
+    if (e.tagName === 'SELECT') {
+      const alt = Array.isArray(v) ? v : [v];
+      let ok = null;
+      for (const a of alt) { const n = norm(a); if (!n) continue; const o = [...e.options];
+        ok = o.find(x => norm(x.text) === n || norm(x.value) === n) || o.find(x => norm(x.text).startsWith(n)) || (n.length > 2 ? o.find(x => norm(x.text).includes(n)) : null);
+        if (ok) break; }
+      if (!ok) return false;
+      e.value = ok.value; ok.selected = true;
+    } else {
+      const proto = e.tagName === 'TEXTAREA' ? W.HTMLTextAreaElement.prototype : W.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, String(v));
+    }
+    ['input', 'change'].forEach(t => e.dispatchEvent(new W.Event(t, { bubbles: true })));
+    e.dispatchEvent(new W.Event('blur'));
+    return true;
+  };
+  for (const c of D.campi || []) {
+    if (c.v == null || c.v === '' || (Array.isArray(c.v) && !c.v.length)) continue;
+    const re = new RegExp(c.l, 'i');
+    const tutti = campi.filter(x => !x.usato && (!c.s || x.sez === c.s) && (!c.tipo || (c.tipo === 'select') === (x.e.tagName === 'SELECT')) && !/^(radio|checkbox)$/.test(x.e.type));
+    let x = null;
+    for (const y of tutti) { if (y.eti === null) y.eti = etichetta(y.e); if (re.test(y.eti)) { x = y; break; } }
+    if (!x) { mancati.push(c.n); continue; }
+    if (x.e.value && x.e.tagName !== 'SELECT' && !c.sovrascrivi) { x.usato = true; continue; }
+    let ok = metti(x.e, c.v);
+    for (let i = 0; !ok && x.e.tagName === 'SELECT' && i < 20; i++) { await pausa(200); ok = metti(x.e, c.v); }   /* es. i comuni arrivano dopo la provincia */
+    x.usato = true;
+    if (ok) scritti.push(c.n); else mancati.push(c.n + ' (scelta «' + (Array.isArray(c.v) ? c.v[0] : c.v) + '» non trovata)');
+    if (x.e.tagName === 'SELECT') await pausa(300);
+  }
+  /* le caselle e i pallini: per codice, controllando le parole della voce */
+  /* il testo vicino a una casella, con gli spazi tra un pezzo e l'altro («c.1» e «per la cui…» stanno in celle diverse) */
+  const testoDi = x => { const l = [], w = x.ownerDocument.createTreeWalker(x, 4);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (!/^(SCRIPT|STYLE|OPTION)$/.test(n.parentNode.nodeName)) l.push(n.nodeValue); return norm(l.join(' ')); };
+  const vicino = b => { let x = b.parentElement;
+    for (let i = 0; i < 6 && x; i++, x = x.parentElement) { const t = testoDi(x); if (t) return t.length < 900 ? t : t.slice(0, 900); }
+    return ''; };
+  const RE_COD = /^((?:[a-z]|\d+(?:-bis|-ter|-quater)?)(?:\.\d+)+|[a-z]|\d+-bis)(?![.\d\w])/;
+  const scatole = () => { const l = []; docs.forEach(d => d.querySelectorAll('input[type=radio],input[type=checkbox]').forEach(b => { if (visibile(b)) l.push(b); })); return l; };
+  const scegli = (voce, l) => {
+    let best = null, bs = 0;
+    l.forEach(b => {
+      const t = vicino(b), m = t.match(RE_COD);
+      let s = 0;
+      if (voce.c && m && m[1] === voce.c) s += 1.5;
+      if (voce.t) { if (t === voce.t || t.replace(/^[^a-z0-9]+/, '') === voce.t) s += 3; }
+      (voce.k || []).forEach(k => { if (t.indexOf(k) >= 0) s += 1; });
+      if (voce.c && m && m[1] !== voce.c && !(voce.k || []).length) s = 0;
+      if (s > bs) { bs = s; best = b; }
+    });
+    return bs >= 1.5 ? best : null;
+  };
+  for (const voce of D.caselle || []) {
+    const b = scegli(voce, scatole());
+    if (!b) { mancati.push('casella ' + voce.n); continue; }
+    if (b.disabled) { mancati.push('casella ' + voce.n + ' (non si può ancora spuntare)'); continue; }
+    if (!b.checked) { b.click(); await pausa(250); }
+    scritti.push('casella ' + voce.n);
+    /* una data o un testo subito dopo la casella (es. d.1.1 «in data») */
+    if (voce.dopo) {
+      const d = b.ownerDocument, w = d.createTreeWalker(d.body, 1); w.currentNode = b; let f = null;
+      for (let i = 0, n = w.nextNode(); n && i < 60; n = w.nextNode(), i++) {
+        if (n.tagName === 'INPUT' && /^(radio|checkbox)$/.test(n.type)) break;
+        if ((n.tagName === 'INPUT' && /^(text|date|)$/.test(n.type || '')) || n.tagName === 'TEXTAREA') { f = n; break; } }
+      if (f && metti(f, voce.dopo)) scritti.push(voce.n + ': ' + voce.dopo); else mancati.push(voce.n + ': ' + voce.dopo);
+    }
+    /* una riga di tabella: la casella e poi i campi della riga (es. PRG: specificare, zona, articolo) */
+    if (voce.riga) {
+      let r = b.closest('tr'); if (!r) { r = b.parentElement; for (let i = 0; i < 5 && r && r.querySelectorAll('input[type=text],input:not([type])').length < voce.riga.length; i++) r = r.parentElement; }
+      const ins = r ? [...r.querySelectorAll('input[type=text],input:not([type]),textarea')].filter(visibile) : [];
+      voce.riga.forEach((v, i) => { if (v && ins[i]) { metti(ins[i], v); scritti.push(voce.n + ' ' + (i + 1)); } else if (v) mancati.push(voce.n + ': ' + v); });
+    }
+  }
+  /* il resoconto, in alto a destra; si chiude con la ×. «Salva» lo premi tu */
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;background:#fff;color:#222;border:2px solid #1f5fa8;border-radius:10px;padding:12px 14px;max-width:380px;max-height:70vh;overflow:auto;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+  const li = l => l.map(x => '<li>' + String(x).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;') + '</li>').join('');
+  box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>Gestionale SCS · ' + scritti.length + ' dati scritti</b><a href="#" style="text-decoration:none;font-size:18px;color:#555">&times;</a></div>'
+    + (mancati.length ? '<div style="margin-top:8px;color:#a33"><b>Da completare a mano (' + mancati.length + ')</b><ul style="margin:4px 0 0 18px;padding:0">' + li(mancati) + '</ul></div>' : '<div style="margin-top:6px;color:#2a7">Tutti i dati della pratica sono stati scritti.</div>')
+    + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».</div>';
+  box.querySelector('a').onclick = ev => { ev.preventDefault(); box.remove(); };
+  document.body.appendChild(box);
+  return { scritti, mancati };
+}
+/* le sezioni della pagina del portale (modulistica unificata): da dove a dove vale un nome di campo */
+const SEZIONI_PORTALE = [['tit', '^dati del titolare'], ['soc', '^in qualit. di'], ['sede', '^sede legale$'], ['cciaa', '^iscrizione al registro imprese'],
+  ['dom', '^domiciliazione delle comunicazioni'], ['dich', '^dichiarazioni \\(articoli'], ['loc', '^e\\) localizzazione'], ['contr', '^f\\) calcolo'],
+  ['prog', '^il sottoscritto progettista'], ['tipo', '^1\\) tipologia di intervento'], ['bis1', '^1-bis\\)'], ['urb', '^2\\) strumentazione urbanistica'],
+  ['bis2', '^2-bis\\)'], ['altre', '^3\\) altre comunicazioni'], ['note', '^note:?$'], ['ass', '^asseverazione del progettista']];
+/* il codice di una voce come lo scrive il portale: 1BIS.6.2 -> 1-bis.6.2 */
+const codicePortale = c => String(c || '').replace(/^(\d+)(BIS|TER|QUATER)/i, (m, n, b) => n + '-' + b.toLowerCase()).replace(/^([a-z])-BIS/, '$1-bis');
+const PAROLE_VUOTE_PORTALE = /^(della|delle|dello|degli|nella|nelle|sono|saranno|quanto|presente|intervento|interventi|lavori|comunicazione|ovvero|anche|oppure|prima|dopo|articolo|decreto|presidente|repubblica|legge|comma|secondo|quelli|questa|questo|parte|altri|altre|tutti)$/;
+const parolePortale = l => [...new Set(String(l || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9% ]+/g, ' ').split(/\s+/)
+  .filter(w => w.length >= 5 && !PAROLE_VUOTE_PORTALE.test(w) && !/^\d/.test(w)))].slice(0, 6);
+function datiPortale() {
+  leggiModuloRegione();
+  const { id, pid, v, m } = MREG, def = MODULI_REGIONE[id], p = byId(S.projects, pid) || {};
+  const tit = titolariDi(pid), t0 = tit[0] || {}, soc = t0.soggetto === 'societa', tec = soggettiDi(p, 'tecnico');
+  const chi = soc ? { cognome: t0.firm_cognome, nome: t0.firm_nome, cf: t0.firm_cf, nascita_luogo: t0.firm_nascita_luogo, nascita_data: t0.firm_nascita_data } : t0;
+  const cf = String(chi.cf || '').toUpperCase(), sesso = /^[A-Z]{6}\d{2}[A-Z]\d{2}/.test(cf) ? (+cf.slice(9, 11) > 40 ? 'F' : 'M') : '';
+  const pg = tec.find(x => x.id === v.progettista) || {};
+  const pr = v.procura ? tec.concat(tit).find(x => x.id === v.procuratore) : null;
+  const campi = [];
+  const c = (s, l, val, n, tipo) => campi.push({ s, l, v: val == null ? '' : val, n, tipo });
+  c('tit', '^cognome', chi.cognome, 'titolare: cognome'); c('tit', '^nome', chi.nome, 'titolare: nome'); c('tit', '^codice fiscale', cf, 'titolare: codice fiscale');
+  c('tit', '^data di nascita', dataLeggibile(chi.nascita_data), 'titolare: data di nascita'); c('tit', '^sesso', sesso, 'titolare: sesso', 'select');
+  c('tit', '^luogo di nascita', chi.nascita_luogo, 'titolare: luogo di nascita');
+  c('tit', '^cittadinanza', chi.cittadinanza || t0.cittadinanza || (chi.nascita_luogo ? ['italiana', 'italia'] : ''), 'titolare: cittadinanza', 'select');
+  c('tit', '^provincia', t0.provincia, 'titolare: provincia di residenza', 'select'); c('tit', '^comune', t0.comune, 'titolare: comune di residenza', 'select');
+  c('tit', '^indirizzo', t0.indirizzo, 'titolare: indirizzo'); c('tit', '^civico', t0.civico, 'titolare: civico'); c('tit', '^cap', t0.cap, 'titolare: CAP');
+  c('tit', 'cellulare', t0.cell || t0.tel, 'titolare: cellulare'); c('tit', 'posta elettronica ordinaria', t0.email, 'titolare: email');
+  c('tit', 'posta elettronica certificata', t0.pec, 'titolare: PEC');
+  if (soc) {
+    c('soc', '^ruolo', [t0.firm_qualita || 'legale rappresentante', 'legale rappresentante'], 'società: ruolo del firmatario', 'select');
+    c('soc', 'denominazione|ragione sociale', t0.ragione_sociale, 'società: ragione sociale');
+    c('sede', '^provincia', t0.sede_provincia, 'sede: provincia', 'select'); c('sede', '^comune', t0.sede_comune, 'sede: comune', 'select');
+    c('sede', '^indirizzo', t0.sede_indirizzo, 'sede: indirizzo'); c('sede', '^cap', t0.sede_cap, 'sede: CAP');
+    c('sede', '^codice fiscale', t0.cf_societa || t0.piva, 'società: codice fiscale'); c('sede', '^partita iva', t0.piva, 'società: partita IVA');
+    c('sede', '^telefono', t0.tel, 'società: telefono'); c('sede', 'posta elettronica ordinaria', t0.email, 'società: email'); c('sede', 'posta elettronica certificata', t0.pec, 'società: PEC');
+    c('cciaa', '^provincia', t0.cciaa_prov, 'società: CCIAA', 'select'); c('cciaa', '^numero', t0.rea, 'società: numero REA');
+  }
+  c('dom', '.', (pr && (pr.pec || pr.email)) || t0.pec || t0.email, 'PEC per le comunicazioni');
+  c('', '^titolo richiedente', v.titolo, 'titolo (proprietario…)', 'select');
+  const terreni = v.censito === 'imm.terreni';
+  c('loc', 'p\\.t\\.|u\\.i\\.u', terreni ? ['p.t.', 'terren'] : ['u.i.u', 'fabbricat'], 'immobile: catasto', 'select');
+  c('loc', '^sezione', v.imm_sez, 'immobile: sezione'); c('loc', '^foglio', v.imm_foglio, 'immobile: foglio'); c('loc', '^particella', v.imm_mappale, 'immobile: particella');
+  c('loc', '^subalterno', v.imm_sub, 'immobile: subalterno'); c('loc', '^indirizzo', v.imm_indirizzo, 'immobile: indirizzo'); c('loc', '^civico', v.imm_civico, 'immobile: civico');
+  c('loc', '^cap', v.imm_cap, 'immobile: CAP'); c('loc', '^destinazione', v.imm_destinazione, 'immobile: destinazione d’uso', 'select');
+  c('prog', '^cognome', pg.cognome, 'progettista: cognome'); c('prog', '^nome', pg.nome, 'progettista: nome'); c('prog', '^codice fiscale', pg.cf, 'progettista: codice fiscale');
+  c('prog', '^albo|ordine', pg.ordine, 'progettista: ordine', 'select'); c('prog', '^provincia', pg.ordine_prov, 'progettista: provincia dell’ordine', 'select');
+  c('prog', 'iscrizione', pg.ordine_num, 'progettista: numero di iscrizione');
+  if (id === 'cila') {
+    c('tipo', 'tipo intervento', v.tipo_intervento, 'tipo di intervento'); c('tipo', 'consist|^$|descrizion', v.opere, 'descrizione delle opere');
+    c('bis2', 'casistica', v['2bis_casistica'], '2-bis: casistica');
+  } else {
+    const des = m ? m.voci.flatMap(q => q.voci).find(x => /consist\w*\s+in/i.test(x.l) && v[x.k] && x.campi.some(f => f.righe)) : null;
+    c('tipo', 'consist|^$|descrizion', v.descrizione || (des ? v[des.campi.find(f => f.righe).k] : ''), 'descrizione delle opere');
+  }
+  c('note', '^note|^$', v.note, 'note');
+  /* le caselle */
+  const caselle = [];
+  if (id === 'cila') {
+    const { X } = valoriCila(pid, v), et = {};
+    const giro = l => l.forEach(x => { if (x.o && Array.isArray(x.o)) x.o.forEach(([k, l]) => { et[k] = l; }); if (x.k && x.l) et[x.k] = x.l; if (x.voci) giro(x.voci); if (x.riga) giro(x.riga); });
+    giro(DEF_MREG.cila.scelte);
+    const tipo = { 'tipo.cila': 'cila', 'tipo.altre': 'cila con altre comunicazioni o scia', 'tipo.atti': 'cila con richiesta contestuale di atti presupposti' };
+    const date = { 'd.1.1': v.data_inizio, 'd.2': v.data_corso, 'd.3': v.data_realizzato };
+    const speciali = { '2BIS.2.non_iniziate': '2BIS.2.1', '2BIS.2.sanatoria': '2BIS.2.2' };
+    const urb = { 'urb.prg': 'prg', 'urb.pp': 'piano particolareggiato', 'urb.pdr': 'piano di recupero', 'urb.pip': 'p.i.p', 'urb.peep': 'p.e.e.p.', 'urb.altro': 'altro' };
+    [...X].sort((a, b) => a.length - b.length).forEach(k => {
+      if (tipo[k]) return caselle.push({ t: tipo[k], n: et[k] || k });
+      if (urb[k]) return caselle.push({ t: urb[k], n: et[k] || k, riga: [v[k + '.specifica'], v[k + '.zona'], v[k + '.art']] });
+      const cod = speciali[k] || k;
+      if (!/^([a-z]|\d+(BIS|TER)?)(\.\d+)+$/i.test(cod)) return;
+      caselle.push({ c: codicePortale(cod), k: parolePortale(String(et[k] || '').replace(/^\S+\s/, '')), n: codicePortale(cod) + ' ' + String(et[k] || '').replace(/^\S+\s/, '').slice(0, 50),
+        dopo: date[k] ? fdate(date[k]) : undefined });
+    });
+  } else if (m) {
+    prepMappa(m);
+    m.voci.flatMap(q => q.voci).filter(x => x.c && v[x.k] && voceAttiva(m, v, x)).sort((a, b) => a.c.length - b.c.length).forEach(x => {
+      const d = x.campi.find(f => f.n === 8 && v[f.k]);
+      caselle.push({ c: codicePortale(x.c.replace(/\.$/, '')), k: parolePortale(x.l), n: codicePortale(x.c) + ' ' + String(x.l || '').slice(0, 50), dopo: d ? fdate(v[d.k]) : undefined });
+    });
+  }
+  return { gestionale: 1, modulo: def.nome, commessa: p.codice || '', sezioni: SEZIONI_PORTALE, campi: campi.filter(x => x.v !== '' && x.v != null), caselle };
+}
+const linkPulsantePortale = () => 'javascript:' + encodeURIComponent('(' + riempiPortale.toString() + ')()');
+async function apriDatiPortale() {
+  const d = datiPortale(), testo = JSON.stringify(d);
+  el('portale-json').value = testo;
+  el('portale-link').href = linkPulsantePortale();
+  el('portale-info').innerHTML = '<b>' + d.campi.length + '</b> dati e <b>' + d.caselle.length + '</b> caselle della ' + esc(d.modulo) + ' pronti per il portale.';
+  let copiato = false;
+  try { await navigator.clipboard.writeText(testo); copiato = true; } catch (e) { }
+  el('portale-copiato').textContent = copiato ? '✓ Dati copiati negli appunti.' : 'Copia i dati con il pulsante qui sotto.';
+  openM('m-portale');
+}
 /* ===========================================================================
    MODULI DEL GENIO CIVILE (deposito sismico, Regione Marche)
    Sono documenti Word con i campi da compilare (moduli protetti: si scrive
@@ -18745,6 +19011,11 @@ document.addEventListener('DOMContentLoaded', () => {
   el('mreg-salva').onclick = async () => { if (!canW()) return closeM('m-mreg'); setLoading('mreg-salva', true);
     try { if (await salvaModuloRegione()) { toast('Scelte salvate', 'success'); closeM('m-mreg'); } } finally { setLoading('mreg-salva', false); } };
   el('mreg-pdf').onclick = compilaModuloRegione;
+  el('mreg-portale').onclick = apriDatiPortale;
+  el('portale-link').onclick = e => { e.preventDefault(); toast('Non cliccarlo qui: trascinalo nella barra dei preferiti del browser.', 'info'); };
+  el('portale-copia').onclick = async () => { const t = el('portale-json').value;
+    try { await navigator.clipboard.writeText(t); toast('Dati copiati: ora incollali nel portale', 'success'); }
+    catch (e) { el('portale-json').select(); document.execCommand('copy'); toast('Dati copiati', 'success'); } };
   /* sul telefono il cassetto del menu si chiude: dietro c'e' la pagina che lavora */
   el('sn-ripr').onclick = () => { if (!isAd()) return; chiudiMenu(); el('ripr-file').value = ''; el('ripr-file').click(); };
   el('ripr-file').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) apriRipristino(f); };

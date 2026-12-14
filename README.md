@@ -1348,10 +1348,35 @@ la mappa» avvisa se la Regione cambia un modulo: in quel caso si sostituisce il
 file in `moduli/` e si aggiorna la sua riga in `GC_DOCX`. La libreria JSZip
 (per aprire e richiudere il `.docx`) si carica dal CDN solo quando serve.
 
-**Moduli generati dai portali.** Quando un portale crea lui il PDF dopo la
-compilazione online e accetta solo quel file (firmato digitalmente, senza
-modifiche), non si può riempire fuori e ricaricare: il portale lo riconosce e
-lo rifiuta, ed è giusto così: lì i dati si scrivono nel portale.
+### Compilare il portale del Comune (pulsante nei preferiti)
+
+Alcuni portali (es. lo sportello telematico del Comune) creano loro il PDF
+della pratica dopo la compilazione online e accettano solo quel file, firmato
+digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
+è giusto così. Lì il gestionale **scrive i dati nel portale**:
+
+1. nella finestra del modulo (CILA, SCIA, PdC…) il pulsante **«Dati per il
+   portale»** copia negli appunti i dati della pratica (titolare o società,
+   PEC per le comunicazioni, titolo, immobile e catasto, progettista, tipo di
+   intervento e descrizione, strumenti urbanistici, note) e le voci spuntate;
+2. la finestra che si apre ha il pulsante **«Compila portale»**: si trascina
+   una volta sola nella barra dei preferiti del browser;
+3. sulla pagina del modulo nel portale si preme «Compila portale», si
+   incollano i dati e il pulsante riempie i campi che riconosce: per sezione
+   (`SEZIONI_PORTALE`: «Dati del titolare», «Sede legale», «e) Localizzazione»,
+   «Il sottoscritto progettista»…) e nome del campo, aspettando i comuni che
+   arrivano dopo la provincia; le caselle per **codice** (a.1, d.1.1,
+   1-bis.2…) controllato con le **parole** della voce, perché la numerazione
+   del portale può essere diversa (nella CILA «in prima persona» è h.2 nel
+   modulo e h.3 nel portale); la data accanto a d.1.1 e zona/articolo nella
+   riga del PRG;
+4. alla fine un riquadro dice quanti dati ha scritto e **cosa resta da fare a
+   mano**. «Salva» non lo preme mai: lo preme lo studio dopo aver controllato.
+
+Il pulsante è la funzione `riempiPortale` (in `index.html`), che gira nella
+pagina del portale senza usare niente del gestionale e senza mandare dati da
+nessuna parte. `test/portale_prova.html` è una pagina finta, fatta come quella
+dello sportello, su cui il test lo prova.
 
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
 

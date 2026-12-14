@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Portale di prova</title>
+<style>
+ body{font:14px sans-serif;margin:20px;width:1000px}
+ .sez{border:1px solid #ccc;padding:10px;margin:10px 0}
+ .riga{display:flex;gap:10px;margin:6px 0}
+ .c{display:flex;flex-direction:column;flex:1}
+ .c label{font-size:12px;font-weight:bold}
+ .voce{display:flex;gap:8px;margin:4px 0}
+ .cod{width:60px;font-weight:bold}
+</style></head><body>
+<!-- Una pagina finta che imita il modulo CILA di uno sportello telematico:
+     etichette sopra i campi (non collegate), sezioni con un titolo, codici
+     delle voci in una cella accanto al pallino, comuni che arrivano dopo la
+     provincia. Serve solo ai test del pulsante «Compila portale». -->
+<div class="sez">
+ <label><input type="checkbox" id="t-cila"> CILA</label><br>
+ <label><input type="checkbox" id="t-altre"> CILA con altre comunicazioni o SCIA</label><br>
+ <label><input type="checkbox" id="t-atti"> CILA con richiesta contestuale di atti presupposti</label>
+</div>
+<div class="sez">
+ <div><b>DATI DEL TITOLARE</b> <i>(In caso di più titolari, compilare il modulo secondario "Ulteriori intestatari")</i></div>
+ <div>Il sottoscritto committente dei lavori</div>
+ <div class="riga"><div class="c"><label>Cognome</label><input id="tit-cognome"></div><div class="c"><label>Nome</label><input id="tit-nome"></div><div class="c"><label>Codice Fiscale</label><input id="tit-cf"></div></div>
+ <div class="riga"><div class="c"><label>Data di nascita</label><input id="tit-nascita" placeholder="gg/mm/aaaa"></div>
+  <div class="c"><label>Sesso</label><select id="tit-sesso"><option></option><option value="M">M</option><option value="F">F</option></select></div>
+  <div class="c"><label>Luogo di nascita</label><input id="tit-luogo"></div>
+  <div class="c"><label>Cittadinanza</label><select id="tit-citt"><option></option><option>Francese</option><option>Italiana</option></select></div></div>
+ <div>Residenza</div>
+ <div class="riga"><div class="c"><label>Provincia</label><select id="tit-prov" class="prov"><option></option><option>AN</option><option>MC</option></select></div>
+  <div class="c"><label>Comune</label><select id="tit-com"></select></div>
+  <div class="c"><label>Indirizzo</label><input id="tit-ind"></div><div class="c"><label>Civico</label><input id="tit-civ"></div><div class="c"><label>CAP</label><input id="tit-cap"></div></div>
+ <div class="riga"><div class="c"><label>Telefono cellulare</label><input id="tit-cell"></div><div class="c"><label>Telefono fisso</label><input id="tit-tel"></div>
+  <div class="c"><label>Posta elettronica ordinaria</label><input id="tit-mail"></div><div class="c"><label>Posta elettronica certificata</label><input id="tit-pec"></div></div>
+ <div><b>in qualità di</b> <i>(questa sezione deve essere compilata se il dichiarante non è una persona fisica)</i></div>
+ <div class="riga"><div class="c"><label>Ruolo</label><select id="soc-ruolo"><option></option><option>Legale rappresentante</option><option>Procuratore</option></select></div></div>
+ <div class="riga"><div class="c"><label>Denominazione/Ragione sociale</label><input id="soc-rs"></div></div>
+ <div>Sede legale</div>
+ <div class="riga"><div class="c"><label>Provincia</label><select id="sede-prov" class="prov"><option></option><option>AN</option><option>MC</option></select></div>
+  <div class="c"><label>Comune</label><select id="sede-com"></select></div><div class="c"><label>Indirizzo</label><input id="sede-ind"></div><div class="c"><label>CAP</label><input id="sede-cap"></div></div>
+</div>
+<div class="sez"><div><b>domiciliazione delle comunicazioni relative al procedimento</b></div>
+ <div>Il sottoscritto chiede che le comunicazioni vengano inviate al seguente indirizzo di posta elettronica</div><input id="dom-pec" style="width:90%"></div>
+<div class="sez"><div><b>DICHIARAZIONI (articoli 46 e 47 del Decreto del Presidente della Repubblica 28/12/2000, n. 445)</b></div>
+ <div>a) Titolarità dell'intervento</div>
+ <div class="c"><label>Titolo richiedente (proprietario, comproprietario, ecc.)</label><select id="titolo"><option></option><option>Comproprietario</option><option>Proprietario</option><option>Usufruttuario</option></select></div>
+ <div class="voce"><input type="radio" name="a" id="a1"><span><b>a.1</b> avere titolarità esclusiva all'esecuzione dell'intervento</span></div>
+ <div class="voce"><input type="radio" name="a" id="a2"><span><b>a.2</b> non avere titolarità esclusiva all'esecuzione dell'intervento, ma di disporre della dichiarazione di assenso dei terzi</span></div>
+ <div>b) Opere su parti comuni o modifiche esterne</div>
+ <div class="voce"><input type="radio" name="b" id="b1"><span><b>b.1</b> non riguardano parti comuni</span></div>
+ <div class="voce"><input type="radio" name="b" id="b2"><span><b>b.2</b> riguardano</span></div>
+ <div>c) Presentazione</div>
+ <div class="voce"><span class="cod">c.1</span><input type="radio" name="c" id="c1"><span>per la cui realizzazione non sono necessari altri atti di assenso, altre segnalazioni o comunicazioni</span></div>
+ <div>d) Qualificazione dell'intervento</div>
+ <div class="voce"><span class="cod">d.1</span><input type="radio" name="d" id="d1"><span>intervento descritto di seguito nella dichiarazione del progettista ... e che i lavori avranno inizio:</span></div>
+ <div style="margin-left:40px">
+  <div class="voce"><span class="cod">d.1.1</span><input type="radio" name="d1" id="d11" disabled><span>in data</span></div>
+  <div class="c"><label>Data</label><input id="d11-data" placeholder="gg/mm/aaaa"></div>
+  <div class="voce"><span class="cod">d.1.2</span><input type="radio" name="d1" id="d12" disabled><span>dopo la comunicazione, da parte dello sportello unico, dell'avvenuta acquisizione degli atti di assenso presupposti</span></div>
+ </div>
+ <div class="voce"><span class="cod">d.2</span><input type="radio" name="d" id="d2"><span>intervento in corso di esecuzione, iniziato in data</span></div>
+ <div><b>e) Localizzazione dell'intervento</b></div>
+ <div class="riga"><div class="c"><label>P.T. o U.I.U.</label><select id="loc-tipo"><option></option><option value="PT">Particella terreni (P.T.)</option><option value="UIU">Unità immobiliare urbana (U.I.U.)</option></select></div>
+  <div class="c"><label>Cod. cat.</label><input id="loc-cod" value="H211"></div><div class="c"><label>Sezione</label><input id="loc-sez"></div><div class="c"><label>Foglio</label><input id="loc-fg"></div>
+  <div class="c"><label>Particella</label><input id="loc-part"></div><div class="c"><label>Subalterno</label><input id="loc-sub"></div></div>
+ <div class="riga"><div class="c"><label>Provincia</label><select id="loc-prov"><option>MC</option></select></div><div class="c"><label>Comune</label><select id="loc-com"><option>Recanati</option></select></div>
+  <div class="c"><label>Indirizzo</label><input id="loc-ind"></div><div class="c"><label>Civico</label><input id="loc-civ"></div><div class="c"><label>CAP</label><input id="loc-cap"></div></div>
+ <div><b>f) Calcolo del contributo di costruzione</b></div>
+ <div class="voce"><span class="cod">f.1</span><input type="radio" name="f" id="f1"><span>è a titolo gratuito</span></div>
+ <div class="voce"><span class="cod">f.2</span><input type="radio" name="f" id="f2"><span>è a titolo oneroso, in quanto rientra negli interventi di manutenzione straordinaria</span></div>
+ <div>h) Impresa esecutrice dei lavori</div>
+ <div class="voce"><span class="cod">h.1</span><input type="radio" name="h" id="h1"><span>che i lavori sono/saranno eseguiti dalla impresa/e indicata/e nell'allegato "Soggetti coinvolti"</span></div>
+ <div class="voce"><span class="cod">h.2</span><input type="radio" name="h" id="h2"><span>che l'impresa/e sarà/saranno individuata/e prima dell'inizio dei lavori</span></div>
+ <div class="voce"><span class="cod">h.3</span><input type="radio" name="h" id="h3"><span>che, in quanto opere di modesta entità, i lavori sono eseguiti in prima persona, senza alcun affidamento a ditte esterne</span></div>
+</div>
+<div class="sez"><div><b>DICHIARAZIONI DEL PROGETTISTA</b></div>
+ <div><b>Il sottoscritto progettista</b></div>
+ <div class="riga"><div class="c"><label>Cognome</label><input id="prog-cognome"></div><div class="c"><label>Nome</label><input id="prog-nome"></div><div class="c"><label>Codice Fiscale</label><input id="prog-cf"></div></div>
+ <div class="riga"><div class="c"><label>Albo o Ordine</label><select id="prog-ordine"><option></option><option>Ordine degli Architetti</option><option>Ordine degli Ingegneri</option></select></div>
+  <div class="c"><label>Provincia/Regione</label><select id="prog-prov"><option></option><option>Ancona</option><option>Macerata</option></select></div><div class="c"><label>Numero iscrizione</label><input id="prog-num"></div></div>
+ <div><b>1) Tipologia di intervento e descrizione sintetica delle opere</b></div>
+ <div class="c"><label>Tipo intervento</label><input id="tipo-int"></div>
+ <div>e che consistono in:</div><textarea id="opere" rows="4"></textarea>
+ <div><b>2) Strumentazione urbanistica comunale vigente e in salvaguardia</b></div>
+ <table><tr><th>Strumento urbanistico</th><th>Specificare</th><th>Zona</th><th>Articolo</th></tr>
+  <tr><td><input type="checkbox" id="prg"></td><td>PRG</td><td><input id="prg-spec"></td><td><input id="prg-zona"></td><td><input id="prg-art"></td></tr>
+  <tr><td><input type="checkbox" id="pp"></td><td>PIANO PARTICOLAREGGIATO</td><td><input></td><td><input></td><td><input></td></tr></table>
+ <div><b>NOTE:</b></div>
+ <div class="c"><label>Note</label><textarea id="note"></textarea></div>
+</div>
+<button id="salva" onclick="document.body.dataset.salvato='1'">Salva</button>
+<script>
+ /* i comuni arrivano dopo la scelta della provincia, come nei portali veri */
+ document.querySelectorAll('.prov').forEach(p => p.addEventListener('change', () => {
+   const c = document.getElementById(p.id.replace('prov', 'com'));
+   setTimeout(() => { c.innerHTML = '<option></option>' + (p.value === 'MC' ? '<option>Macerata</option><option>Recanati</option><option>Tolentino</option>' : '<option>Ancona</option><option>Osimo</option>'); }, 400);
+ }));
+ /* d.1.1 e d.1.2 si sbloccano con d.1 */
+ document.getElementById('d1').addEventListener('change', () => { d11.disabled = false; d12.disabled = false; });
+</script>
+</body></html>
