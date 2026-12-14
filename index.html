@@ -254,6 +254,11 @@ textarea.fc { resize:vertical; min-height:64px; }
 .row { display:flex; align-items:center; gap:8px; }
 .spread { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 @media (max-width:1100px) { .g2,.g3 { grid-template-columns:1fr; } }
+/* Testatine: dati e anteprima affiancati, uno sotto l'altro sotto i 1100 px;
+   minmax(0,...) perche' la tabella delle revisioni non allarghi la colonna */
+.tt-g { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.tt-g > * { min-width:0; }
+@media (max-width:1100px) { .tt-g { grid-template-columns:minmax(0,1fr); } }
 
 /* ---------- KPI ---------- */
 .kgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
@@ -1758,7 +1763,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.03';
+const VERSIONE = '2026.12.14.04';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -12643,7 +12648,7 @@ function testatinePanel(p) {
     + '<div class="hint" style="margin-bottom:12px">I dati qui sotto valgono per tutti gli elaborati della commessa; per ciascun elaborato cambiano solo il '
       + '<b>numero</b> e il <b>nome</b>, nell’elenco in fondo. Il <b>committente</b> e il <b>codice commessa</b> vengono dalla commessa: '
       + '<b>' + esc(p.client || '—') + '</b> · <b>' + esc(p.codice || '—') + '</b>.</div>'
-    + '<div class="g2" style="gap:16px;align-items:start">'
+    + '<div class="tt-g">'
     + '<div>'
       + '<div class="fg2">' + campo('Comune', 'comune', 'PORTO SANT’ELPIDIO (FM)') + campo('Luogo', 'luogo', 'VIA COSTA - LOCALITÀ CORVA') + '</div>'
       + campo('Catasto', 'catasto', 'DATI CATASTALI FG. 14 P.LLA 1379')
@@ -12696,6 +12701,8 @@ function testatinePanel(p) {
 /* --- il PDF --- */
 const TT_PT = 72 / 25.4;
 async function immagineComeDato(url) {
+  /* aperta da disco (le prove) il browser non lascia leggere i file accanto */
+  if (location.protocol === 'file:') return null;
   try {
     const r = await fetch(url); if (!r.ok) return null;
     const b = await r.blob();
