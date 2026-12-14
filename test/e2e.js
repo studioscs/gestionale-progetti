@@ -6192,7 +6192,11 @@ function launchOpts(){
     const href=await p.getAttribute('#portale-link','href');
     must(/^javascript:/.test(href),'il pulsante non è un segnalibro');
     new Function(decodeURIComponent(href.slice(11)));   /* il testo del pulsante e' JavaScript valido */
-    const fn=await p.evaluate(()=>riempiPortale.toString());
+    const cod=await p.evaluate(()=>codicePulsantePortale());
+    must(/^javascript:\(async function riempiPortale/.test(cod)&&cod.indexOf('/*')<0,'codice da incollare: '+cod.slice(0,80));
+    new Function(cod.slice(11));
+    must(await p.isVisible('#portale-codice')||await p.$('#portale-come'),'manca «Copia il pulsante»');
+    const fn=cod.slice(12,-3);   /* proprio il testo che si incolla nel segnalibro */
     await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
     const q=await b.newPage();
     await q.goto('file://'+path.join(__dirname,'portale_prova.html'));

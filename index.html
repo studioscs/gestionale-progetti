@@ -1317,13 +1317,26 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mb">
       <div class="ibox mb16" style="font-size:12.5px"><span id="portale-info"></span> <b id="portale-copiato"></b></div>
       <ol style="font-size:13px;line-height:1.6;padding-left:20px;margin:0 0 12px">
-        <li><b>Solo la prima volta:</b> trascina il pulsante blu qui sotto nella <b>barra dei preferiti</b> del browser
-          (se non la vedi: in Chrome ed Edge Ctrl+Maiusc+B, su Mac Cmd+Maiusc+B; in Safari menu Vista › Mostra barra dei preferiti).</li>
+        <li><b>Solo la prima volta</b>, nel browser dove apri il portale, crea il pulsante «Compila portale» nei preferiti
+          (vedi qui sotto come).</li>
         <li>Apri la pratica sul portale del Comune, alla pagina del modulo da compilare.</li>
         <li>Premi <b>«Compila portale»</b> nei preferiti e <b>incolla</b> i dati (Ctrl+V, su Mac Cmd+V), poi OK.</li>
         <li>Il pulsante scrive i dati che riconosce e in un riquadro elenca cosa resta da fare a mano. <b>Controlla</b> e premi tu «Salva».</li>
       </ol>
-      <div style="text-align:center;margin:14px 0"><a id="portale-link" class="btn btn-p" href="#" style="cursor:grab">&#9998; Compila portale</a></div>
+      <details class="mb16" style="border:1px solid var(--bord);border-radius:6px;padding:6px 10px" id="portale-come">
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">Come creare il pulsante «Compila portale» (una volta sola)</summary>
+        <div style="font-size:12.5px;line-height:1.6;margin-top:6px">
+          <p style="margin:0 0 6px"><b>1.</b> Premi <button class="btn btn-sm" id="portale-codice" type="button">&#128203; Copia il pulsante</button></p>
+          <p style="margin:0 0 4px"><b>2. Chrome o Edge</b> (Mac e Windows): fai comparire la barra dei preferiti (Cmd+Maiusc+B su Mac, Ctrl+Maiusc+B su Windows),
+            clic destro sulla barra › <b>Aggiungi pagina…</b>; come nome scrivi <b>Compila portale</b>, nel campo <b>URL</b> incolla (Cmd+V / Ctrl+V) e salva.</p>
+          <p style="margin:0 0 4px"><b>2. Safari</b> (Mac): apri una pagina qualsiasi, menu <b>Segnalibri › Aggiungi segnalibro…</b>, mettilo nei <b>Preferiti</b> e chiamalo
+            <b>Compila portale</b>; poi menu Segnalibri › Modifica segnalibri, clic destro sul segnalibro › <b>Modifica indirizzo</b>, incolla e premi Invio.
+            Se premendolo non succede niente: menu <b>Safari › Impostazioni › Avanzate</b>, spunta «Mostra funzioni per sviluppatori web», poi menu
+            <b>Sviluppo › Consenti JavaScript dal campo di ricerca smart</b>.</p>
+          <p style="margin:0">Se usi il gestionale nel browser (non come app), puoi anche trascinare questo pulsante nella barra dei preferiti:
+            <a id="portale-link" class="btn btn-p btn-sm" href="#" style="cursor:grab">&#9998; Compila portale</a></p>
+        </div>
+      </details>
       <label class="fl">I dati (se servono da copiare a mano)</label>
       <textarea class="fc" id="portale-json" rows="3" readonly style="font-size:11px"></textarea>
     </div>
@@ -1856,7 +1869,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.12';
+const VERSIONE = '2026.12.14.13';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14466,7 +14479,9 @@ function datiPortale() {
   }
   return { gestionale: 1, modulo: def.nome, commessa: p.codice || '', sezioni: SEZIONI_PORTALE, campi: campi.filter(x => x.v !== '' && x.v != null), caselle };
 }
-const linkPulsantePortale = () => 'javascript:' + encodeURIComponent('(' + riempiPortale.toString() + ')()');
+/* il testo del pulsante: la funzione senza commenti e rientri (piu' corto da incollare) */
+const codicePulsantePortale = () => 'javascript:(' + riempiPortale.toString().replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(r => r.trim()).filter(Boolean).join('\n') + ')()';
+const linkPulsantePortale = () => 'javascript:' + encodeURIComponent(codicePulsantePortale().slice(11));
 async function apriDatiPortale() {
   const d = datiPortale(), testo = JSON.stringify(d);
   el('portale-json').value = testo;
@@ -19013,6 +19028,9 @@ document.addEventListener('DOMContentLoaded', () => {
   el('mreg-pdf').onclick = compilaModuloRegione;
   el('mreg-portale').onclick = apriDatiPortale;
   el('portale-link').onclick = e => { e.preventDefault(); toast('Non cliccarlo qui: trascinalo nella barra dei preferiti del browser.', 'info'); };
+  el('portale-codice').onclick = async () => { const t = codicePulsantePortale();
+    try { await navigator.clipboard.writeText(t); toast('Pulsante copiato: ora incollalo come indirizzo del segnalibro', 'success'); }
+    catch (e) { el('portale-json').value = t; el('portale-json').select(); document.execCommand('copy'); toast('Pulsante copiato', 'success'); } };
   el('portale-copia').onclick = async () => { const t = el('portale-json').value;
     try { await navigator.clipboard.writeText(t); toast('Dati copiati: ora incollali nel portale', 'success'); }
     catch (e) { el('portale-json').select(); document.execCommand('copy'); toast('Dati copiati', 'success'); } };

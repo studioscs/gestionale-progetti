@@ -1359,8 +1359,12 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    portale»** copia negli appunti i dati della pratica (titolare o società,
    PEC per le comunicazioni, titolo, immobile e catasto, progettista, tipo di
    intervento e descrizione, strumenti urbanistici, note) e le voci spuntate;
-2. la finestra che si apre ha il pulsante **«Compila portale»**: si trascina
-   una volta sola nella barra dei preferiti del browser;
+2. una volta sola, nel browser dove si apre il portale, si crea il segnalibro
+   **«Compila portale»**: «Copia il pulsante» nella finestra e si incolla come
+   indirizzo (URL) di un segnalibro nuovo nella barra dei preferiti (le
+   istruzioni per Chrome/Edge e Safari sono nella finestra); se il gestionale
+   è aperto nel browser si può anche trascinare il pulsante nella barra, ma
+   dall'app installata no, perché la sua finestra non ha i preferiti;
 3. sulla pagina del modulo nel portale si preme «Compila portale», si
    incollano i dati e il pulsante riempie i campi che riconosce: per sezione
    (`SEZIONI_PORTALE`: «Dati del titolare», «Sede legale», «e) Localizzazione»,
