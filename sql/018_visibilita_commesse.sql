@@ -146,7 +146,8 @@ begin
       and c.relname in ('projects','tasks','commessa_fasi','commessa_pratiche',
                         'commessa_fatture','commessa_sal','commessa_varianti',
                         'time_entries','files','pratica_eventi','task_messaggi',
-                        'clienti','commessa_contratti')
+                        'clienti','commessa_contratti','commessa_spese',
+                        'commessa_fattura_righe')
     group by 1 having count(*) > 1
   loop
     raise warning 'Trovate % politiche di lettura su %: la visibilita'' non era attiva. La rimetto a posto.', r.n, r.tab;
@@ -198,9 +199,10 @@ declare t text;
 begin
   -- commessa_contratti nasce con la migrazione 021: se questo file gira prima,
   -- la tabella non c'e' ancora e viene saltata; rieseguendolo dopo, rientra.
-  foreach t in array array['tasks','commessa_fasi','commessa_pratiche','commessa_fatture',
-                           'commessa_sal','commessa_varianti','time_entries','files',
-                           'commessa_contratti'] loop
+  -- Fatture, contratti, SAL e varianti non sono qui: dalla 057 sono solo
+  -- dell'amministrazione e hanno la loro sezione qui sotto (3b).
+  foreach t in array array['tasks','commessa_fasi','commessa_pratiche',
+                           'time_entries','files'] loop
     if not exists (select 1 from pg_tables where schemaname='public' and tablename=t) then
       raise notice 'Tabella % assente, la salto.', t;
       continue;
@@ -222,6 +224,41 @@ begin
                     with check (private.is_staff())', t);
 
     raise notice 'Visibilita'' per commessa attivata su %', t;
+  end loop;
+end $$;
+
+-- -----------------------------------------------------------------------------
+-- 3b. L'ECONOMIA DELLA COMMESSA (migrazione 057)
+-- Scaglioni e fatture, righe delle fatture, contratti, SAL, varianti e spese
+-- anticipate li legge l'amministrazione e il commercialista, li scrive solo
+-- l'amministrazione. Le regole sono le stesse della 057: rieseguire questo
+-- file non le riapre. Se la 057 non c'e' ancora (database nuovo, migrazioni in
+-- ordine) la sezione si salta: la 057 la applica, e poi si riesegue questo.
+-- -----------------------------------------------------------------------------
+do $$
+declare t text;
+begin
+  if to_regprocedure('private.vede_economia()') is null then
+    raise notice 'Migrazione 057 non ancora eseguita: economia della commessa saltata.';
+    return;
+  end if;
+  foreach t in array array['commessa_fatture','commessa_fattura_righe','commessa_contratti',
+                           'commessa_sal','commessa_varianti','commessa_spese'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    perform public.togli_politiche(t, 'r');
+    perform public.togli_politiche(t, 'a');
+    perform public.togli_politiche(t, 'w');
+    perform public.togli_politiche(t, 'd');
+    perform public.togli_politiche(t, '*');
+    execute format('create policy "eco_read_%1$s" on public.%1$I for select to authenticated
+                    using (private.vede_economia())', t);
+    execute format('create policy "eco_insert_%1$s" on public.%1$I for insert to authenticated
+                    with check (private.is_admin())', t);
+    execute format('create policy "eco_update_%1$s" on public.%1$I for update to authenticated
+                    using (private.is_admin()) with check (private.is_admin())', t);
+    execute format('create policy "eco_delete_%1$s" on public.%1$I for delete to authenticated
+                    using (private.is_admin())', t);
+    raise notice 'Economia della commessa: % solo amministrazione', t;
   end loop;
 end $$;
 
@@ -299,7 +336,8 @@ begin
       and c.relname in ('projects','tasks','commessa_fasi','commessa_pratiche',
                         'commessa_fatture','commessa_sal','commessa_varianti',
                         'time_entries','files','pratica_eventi','task_messaggi',
-                        'clienti','commessa_contratti')
+                        'clienti','commessa_contratti','commessa_spese',
+                        'commessa_fattura_righe')
     group by 1 having count(*) > 1
   loop
     raise warning 'ATTENZIONE: % ha % politiche di lettura. La piu'' permissiva vince: la visibilita'' NON e'' attiva su questa tabella.', r.tab, r.n;
@@ -337,7 +375,7 @@ from (values
   ('projects'),('tasks'),('commessa_fasi'),('commessa_pratiche'),
   ('commessa_fatture'),('commessa_sal'),('commessa_varianti'),
   ('time_entries'),('files'),('pratica_eventi'),('task_messaggi'),
-  ('clienti'),('commessa_contratti')
+  ('clienti'),('commessa_contratti'),('commessa_spese'),('commessa_fattura_righe')
 ) as t(tabella)
 join pg_class c   on c.relname = t.tabella
 join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'

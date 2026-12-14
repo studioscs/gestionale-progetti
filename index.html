@@ -516,6 +516,7 @@ tbody tr:hover td { background:#f0f4f9; }
 .tpl .tt { font-size:13px; font-weight:700; color:var(--navy); }
 .tpl .td { font-size:11.5px; color:var(--mut); margin-top:3px; line-height:1.45; }
 /* SOLA LETTURA (commercialista, viewer): nelle finestre si guarda, non si scrive */
+body.noeco .eco { display:none !important; }
 body.ro .ov:not(.ro-ok) .mb input:not(.ro-ok), body.ro .ov:not(.ro-ok) .mb select:not(.ro-ok),
 body.ro .ov:not(.ro-ok) .mb textarea:not(.ro-ok) { pointer-events:none; background:var(--bg); }
 body.ro .ov:not(.ro-ok) .mf .btn:not([data-close]):not(.ro-ok),
@@ -586,9 +587,9 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <span class="slbl">Il mio lavoro</span>
       <button class="sn on" data-page="oggi"><span class="snic">&#9788;</span>Oggi<span class="snb" id="b-oggi">0</span></button>
       <button class="sn" data-page="scadenzario"><span class="snic">&#9200;</span>Scadenzario<span class="snb" id="b-scad">0</span></button>
-      <button class="sn" data-page="fatturare"><span class="snic">&#128181;</span>Fatturazione<span class="snb" id="b-fatt">0</span></button>
-      <button class="sn" data-page="proforme"><span class="snic">&#128196;</span>Proforma</button>
-      <button class="sn" data-page="fattureemesse"><span class="snic">&#129534;</span>Fatture emesse</button>
+      <button class="sn eco" data-page="fatturare"><span class="snic">&#128181;</span>Fatturazione<span class="snb" id="b-fatt">0</span></button>
+      <button class="sn eco" data-page="proforme"><span class="snic">&#128196;</span>Proforma</button>
+      <button class="sn eco" data-page="fattureemesse"><span class="snic">&#129534;</span>Fatture emesse</button>
       <button class="sn" data-page="preventivi" id="sn-prev"><span class="snic">&#128221;</span>Preventivi</button>
     </div>
     <div class="ssec">
@@ -1763,7 +1764,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.04';
+const VERSIONE = '2026.12.14.05';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -1915,6 +1916,13 @@ const vedeTutto = () => isAd() || !!(S.prof && S.prof.vede_tutto);
    redditivita', preventivi - ma non modifica niente: lo garantisce il
    database (migrazione 039), qui si tolgono solo i pulsanti. */
 const isComm = () => !!S.prof && S.prof.role === 'viewer' && !!S.prof.vede_tutto;
+/* LA PARTE ECONOMICA (migrazione 057): scaglioni e fatture, proforma, contratti,
+   SAL, varianti, spese anticipate, importi delle commesse. La vedono solo
+   l'amministrazione (soci) e il commercialista; la scrive solo l'amministrazione.
+   Ai collaboratori non si mostra niente: menu, schede e colonne con la classe
+   "eco" spariscono (body.noeco), e il database non dà loro nemmeno le righe. */
+const vedeEco = () => isAd() || isComm();
+const PAGINE_ECO = ['fatturare', 'proforme', 'fattureemesse'];
 const eCommercialista = u => !!u && u.role === 'viewer' && !!u.vede_tutto;
 const puoEliminarePratica = () => PERMESSI.eliminaPratica === 'staff' ? canW() : isAd();
 
@@ -3966,6 +3974,7 @@ async function boot() {
   } else {
     S.prof = prof;
     document.body.classList.toggle('ro', !canW());
+    document.body.classList.toggle('noeco', !vedeEco());
     if (!prof.email && user.email) {
       SB.from('profiles').update({ email:user.email }).eq('id', user.id);
       S.prof.email = user.email;
@@ -4201,6 +4210,7 @@ function apriMenu(si) {
 const chiudiMenu = () => apriMenu(false);
 
 function go(page) {
+  if (!vedeEco() && PAGINE_ECO.indexOf(page) >= 0) page = 'oggi';
   S.page = page;
   if (page !== 'project') S.projId = null;
   qsa('.sn').forEach(n => n.classList.toggle('on', n.dataset.page === page));
@@ -4230,6 +4240,8 @@ function render() {
     pratiche:rPratiche, tasks:rTasks, kanban:rKanban, timeline:rTimeline,
     time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme, fattureemesse:rFattureEmesse
   };
+  if (!vedeEco() && PAGINE_ECO.indexOf(S.page) >= 0) S.page = 'oggi';
+  document.body.classList.toggle('noeco', !vedeEco());
   (P[S.page] || rOggi)();
   updBadges();
 }
@@ -6187,13 +6199,16 @@ function schedaCliente(c) {
         ['Amministrativo', ref(c.referente, c.referente_ruolo, c.referente_tel, c.referente_email)],
         ['Operativo', ref(c.referente_tec, c.referente_tec_ruolo, c.referente_tec_tel, c.referente_tec_email)]] },
       { titolo: 'Note', testo: c.note || '' },
-      { titolo: 'Commesse', tabella: { col: ['Codice', 'Commessa', 'Stato', 'Importo'], dx: [3], largo: 1,
+      vedeEco() ? { titolo: 'Commesse', tabella: { col: ['Codice', 'Commessa', 'Stato', 'Importo'], dx: [3], largo: 1,
           righe: comm.map(p => [p.codice || '', p.name, (ST_PROJ[p.status] || [p.status])[0], feuro(p.amount)]),
+          vuoto: 'Nessuna commessa.' } }
+        : { titolo: 'Commesse', tabella: { col: ['Codice', 'Commessa', 'Stato'], dx: [], largo: 1,
+          righe: comm.map(p => [p.codice || '', p.name, (ST_PROJ[p.status] || [p.status])[0]]),
           vuoto: 'Nessuna commessa.' } },
-      { titolo: 'Preventivi', tabella: { col: ['Numero', 'Tipo', 'Stato', 'Totale'], dx: [3], largo: 1,
+      { titolo: 'Preventivi', solo: vedeTutto(), tabella: { col: ['Numero', 'Tipo', 'Stato', 'Totale'], dx: [3], largo: 1,
           righe: prev.map(x => [numeroPreventivo(x), (modelloDi(x.modello) || {}).nome || x.titolo || '',
             (ST_PREV[x.stato] || [x.stato])[0], feuro(totalePreventivo(x))]), vuoto: 'Nessun preventivo.' } }
-    ]
+    ].filter(x => x.solo !== false)
   };
 }
 
@@ -6228,13 +6243,13 @@ function schedaCommessa(pid) {
       { titolo: 'Dati generali', campi: [
         ['Committente', p.client], ['Stato', (ST_PROJ[p.status] || [p.status])[0]],
         ['Responsabile', p.owner_id ? un(p.owner_id) : ''], ['Inizio', fdate(p.start_date)],
-        ['Fine prevista', fdate(p.end_date)], ['Importo', feuro(p.amount)]] },
+        ['Fine prevista', fdate(p.end_date)]].concat(vedeEco() ? [['Importo', feuro(p.amount)]] : []) },
       { titolo: 'Stato di avanzamento generale', barra: pr.pct,
         barraTesto: pr.pct + '% — ' + pr.done + ' attività completate su ' + pr.tot,
         tabella: { col: ['Fase', 'Attività', 'Avanzamento'], dx: [1, 2], largo: 0, righe: fasi, vuoto: 'Nessuna fase.' } },
-      contratti,
-      { titolo: 'Note sui contratti', testo: p.note_contratti || '' },
-      { titolo: 'Fatturazione', tabella: { col: ['Scaglione', 'Stato', 'Fattura', 'Imponibile', 'Totale'], dx: [3, 4], largo: 0,
+      Object.assign(contratti, { eco: 1 }),
+      { titolo: 'Note sui contratti', eco: 1, testo: p.note_contratti || '' },
+      { titolo: 'Fatturazione', eco: 1, tabella: { col: ['Scaglione', 'Stato', 'Fattura', 'Imponibile', 'Totale'], dx: [3, 4], largo: 0,
           righe: ff.map(f => { const c = contiScaglione(f);
             return [descScaglione(f), testoStatoFatt(f),
               f.numero_fattura ? f.numero_fattura + (f.data_fattura ? ' del ' + fdate(f.data_fattura) : '') : (f.data_prevista ? 'prevista ' + fdate(f.data_prevista) : ''),
@@ -6242,7 +6257,7 @@ function schedaCommessa(pid) {
           tot: ff.length ? [['Fatturato (emesse e incassate), imponibile', feuro(somma(f => ['emessa', 'incassata'].indexOf(f.stato) >= 0))],
             ['Incassato', feuro(incassato)], ['Ancora da fatturare, imponibile', feuro(somma(fattAperta))]] : null,
           vuoto: 'Nessuno scaglione di fatturazione.' } }
-    ]
+    ].filter(x => !x.eco || vedeEco())
   };
 }
 
@@ -11704,7 +11719,7 @@ function rProjects() {
       + '<button class="' + (S.pvista === 'lista' ? '' : 'on') + '" data-vista="griglia" title="Schede">▦</button>'
       + '<button class="' + (S.pvista === 'lista' ? 'on' : '') + '" data-vista="lista" title="Elenco">☰</button>'
     + '</div>'
-    + '<button class="btn btn-sm" data-act="reportcomm" title="Commesse senza importo e note sui contratti, stato, avanzamento, responsabili: su carta o in PDF">&#128424;&#65039; Report</button>'
+    + '<button class="btn btn-sm eco" data-act="reportcomm" title="Commesse senza importo e note sui contratti, stato, avanzamento, responsabili: su carta o in PDF">&#128424;&#65039; Report</button>'
     + (canW() ? '<button class="btn btn-p btn-sm" data-act="newproj">＋ Nuova Commessa</button>' : '');
   el('p-ar').value = S.par || '';
   el('p-q').oninput  = e => { S.pq = e.target.value; drawProjects(); };
@@ -11865,7 +11880,7 @@ function elencoProgetti(list) {
 
   return '<div class="card"><div class="tw"><table class="tsm tclick">'
     + '<thead><tr>' + COL_PROG.map(c =>
-        '<th data-ord="' + c.k + '" style="cursor:pointer;white-space:nowrap'
+        '<th data-ord="' + c.k + '"' + (c.k === 'amount' ? ' class="eco"' : '') + ' style="cursor:pointer;white-space:nowrap'
         + (c.num ? ';text-align:right' : '') + '">' + c.l
         + (c.k === ord ? ' <span style="color:var(--blue)">' + (asc ? '▲' : '▼') + '</span>' : '')
         + '</th>').join('') + '</tr></thead><tbody>'
@@ -11890,7 +11905,7 @@ function elencoProgetti(list) {
             + '<div class="pb" style="width:60px"><div class="pbf" style="width:' + pr.pct + '%"></div></div>'
             + '<span style="font-size:11px;color:var(--mut)">' + pr.pct + '%</span></div></td>'
           + '<td style="font-size:12px">' + (p.owner_id ? esc(un(p.owner_id)) : '-') + '</td>'
-          + '<td style="text-align:right;white-space:nowrap">' + (p.amount ? feuro(p.amount) : '-') + '</td>'
+          + '<td class="eco" style="text-align:right;white-space:nowrap">' + (p.amount ? feuro(p.amount) : '-') + '</td>'
           + '<td style="white-space:nowrap' + (isLate(p.end_date) && p.status !== 'completato'
               ? ';color:var(--red);font-weight:600' : '') + '">' + fdate(p.end_date) + '</td>'
           + '<td style="text-align:right">' + (rit
@@ -11962,7 +11977,7 @@ function drawClienti() {
       + '<td style="font-size:12px">' + (c.referente_tec ? esc(c.referente_tec) : '<span style="color:var(--mut2)">-</span>')
         + (c.referente_tec_email ? '<div style="font-size:11px"><a href="mailto:' + esc(c.referente_tec_email) + '">' + esc(c.referente_tec_email) + '</a></div>' : '') + '</td>'
       + '<td style="text-align:center">' + comm.length + (attive ? '<div style="font-size:11px;color:var(--grn)">' + attive + ' attive</div>' : '') + '</td>'
-      + '<td style="text-align:right;font-size:12px">' + (tot ? feuro(tot) : '-') + '</td>'
+      + '<td class="eco" style="text-align:right;font-size:12px">' + (tot ? feuro(tot) : '-') + '</td>'
       + '</tr>';
   }).join('');
 
@@ -11979,7 +11994,7 @@ function drawClienti() {
     + '<div class="card cli-tab"><div class="tw"><table class="tsm"><thead><tr>'
       + '<th>Cliente</th><th>P.IVA / C.F.</th><th>SDI / PEC</th>'
       + '<th>Referente amministrativo</th><th>Referente operativo</th>'
-      + '<th style="text-align:center">Commesse</th><th style="text-align:right">Importo</th>'
+      + '<th style="text-align:center">Commesse</th><th class="eco" style="text-align:right">Importo</th>'
     + '</tr></thead><tbody>' + righe + '</tbody></table></div></div>';
 }
 
@@ -12005,7 +12020,7 @@ function schedaClienteMobile(c) {
     + riga(c.sdi ? 'SDI' : 'PEC', c.sdi ? esc(c.sdi) : c.pec ? esc(c.pec) : (eEstero(c.nazione) ? '' : '<span style="color:var(--ora)">manca SDI/PEC</span>'))
     + riga('Referente', c.referente ? esc(c.referente) + (c.referente_tel ? ' · <a href="tel:' + esc(String(c.referente_tel).replace(/\s/g, '')) + '">' + esc(c.referente_tel) + '</a>' : '') : '')
     + riga('Email', c.referente_email ? '<a href="mailto:' + esc(c.referente_email) + '">' + esc(c.referente_email) + '</a>' : '')
-    + riga('Commesse', comm.length ? comm.length + (attive ? ' (' + attive + ' attive)' : '') + (tot ? ' · ' + feuro(tot) : '') : '')
+    + riga('Commesse', comm.length ? comm.length + (attive ? ' (' + attive + ' attive)' : '') + (tot && vedeEco() ? ' · ' + feuro(tot) : '') : '')
     + '</div>';
 }
 function openCliente(id, presetNome) {
@@ -12331,7 +12346,8 @@ function rProject() {
     ['anagrafica',  'Anagrafica', null],
     ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
     ['ore',         'Ore / costi esterni', null]
-  ];
+  ].filter(t => vedeEco() || (t[0] !== 'fatture' && t[0] !== 'contabilita'));
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'avanzamento';
   el('top-act').innerHTML = bdg(p.status, ST_PROJ)
     + '<button class="btn btn-sm" data-act="schedacomm" title="Avanzamento, contratti e fatturazione: su carta o in PDF">&#128424;&#65039; Scheda</button>'
     + (canW() ? '<button class="btn btn-sm" data-act="editproj">Modifica</button>' : '')
@@ -12349,7 +12365,7 @@ function rProject() {
       + '<div class="pb"><div class="pbf" style="width:' + pr.pct + '%"></div></div></div>'
     + '<div class="pstats">'
       + statBox('Inizio', fdate(p.start_date)) + statBox('Fine prevista', fdate(p.end_date), isLate(p.end_date) && p.status !== 'completato')
-      + statBox('Importo', feuro(p.amount)) + statBox('Responsabile', p.owner_id ? un(p.owner_id) : '-')
+      + (vedeEco() ? statBox('Importo', feuro(p.amount)) : '') + statBox('Responsabile', p.owner_id ? un(p.owner_id) : '-')
       + statBox('Ore', S.time.filter(e => e.project_id === p.id).reduce((a,e) => a + Number(e.hours||0), 0).toFixed(1))
     + '</div></div></div>'
     + '<div class="tabs">' + tabs.map(t =>
@@ -12916,7 +12932,7 @@ function anagraficaPanel(p) {
     + '<div class="card"><div class="card-h"><span class="card-t">Commessa</span></div>'
       + '<div class="fg2">' + f('Codice', p.codice) + f('Cliente', p.client) + '</div>'
       + '<div class="fg2">' + f('CIG', p.cig) + f('CUP', p.cup) + '</div>'
-      + '<div class="fg2">' + f('Importo', feuro(p.amount))
+      + '<div class="fg2">' + (vedeEco() ? f('Importo', feuro(p.amount)) : '')
         + f('Committente', p.ente_pubblico ? 'Ente pubblico' + (p.codice_ufficio ? ' — ufficio ' + p.codice_ufficio : '') : 'Privato') + '</div>'
       + (p.ente_pubblico
           ? '<div class="fg2">' + f('Atto di affidamento',
@@ -15289,15 +15305,15 @@ function drawWizard() {
         + Object.keys(ST_PROJ).map(k => '<option value="' + k + '"' + ((d.status || 'attivo') === k ? ' selected' : '') + '>' + ST_PROJ[k][0] + '</option>').join('')
       + '</select></div>'
       + '<div class="fg"><label class="fl">Responsabile</label><select class="fc" id="w-own">' + uopts + '</select></div>'
-      + (WZ.edit && contrattiOf(WZ.edit).length
+      + '<div class="eco" style="display:contents">' + (WZ.edit && contrattiOf(WZ.edit).length
           ? '<div class="fg"><label class="fl">Importo €</label>'
             + '<input class="fc" type="number" id="w-imp" value="' + esc(d.amount == null ? '' : d.amount) + '" disabled>'
             + '<div class="hint">È la somma degli atti accettati. Si cambia da <b>Fatturazione → Contratto e integrazioni</b>.</div></div>'
-          : fld('Importo €', 'w-imp', d.amount, '', 'number'))
-      + '</div><div class="fg2">'
+          : fld('Importo €', 'w-imp', d.amount, '', 'number')) + '</div>'
+      + '</div><div class="fg2 eco">'
       + fld('Importo contrattuale dei lavori €', 'w-lav', d.importo_lavori, 'appalto dell’impresa', 'number')
       + fld('di cui compenso per DL e CSE €', 'w-cdl', d.compenso_dl, 'matura sui SAL', 'number')
-      + '</div><div class="hint" style="margin:-8px 0 14px">Servono solo se segui la direzione lavori: '
+      + '</div><div class="hint eco" style="margin:-8px 0 14px">Servono solo se segui la direzione lavori: '
       + 'il primo è la base su cui si calcola la percentuale del SAL, il secondo la quota di onorario '
       + 'che ogni SAL rende fatturabile.</div>'
       + '<div class="fg2">'
@@ -17253,6 +17269,7 @@ document.addEventListener('DOMContentLoaded', () => {
           + ', ' + r.schede + (r.schede === 1 ? ' scheda cliente completata' : ' schede cliente completate'), 'success');
       })();
       if (a === 'prevdacomm') return preventivoDaCommessa(S.projId);
+      if (a === 'reportcomm' && !vedeEco()) return;
       if (a === 'reportcomm') return apriStampa(reportCommesse(), nomeFilePdf('Report-commesse', todayISO()));
       if (a === 'schedacomm') { const sc = schedaCommessa(S.projId), p = byId(S.projects, S.projId);
         return apriStampa(sc, nomeFilePdf('Scheda-commessa', (p && (p.codice || p.name)) || '')); }

@@ -73,6 +73,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 52. [`sql/053_sezioni_commesse.sql`](sql/053_sezioni_commesse.sql) — le commesse divise in sezioni (progetti, perizie, CTU/CTP, gare, propedeutiche)
 53. [`sql/054_quantita_servizi.sql`](sql/054_quantita_servizi.sql) — la quantità nelle righe dei servizi di fattura e proforma
 54. [`sql/055_testatine_elaborati.sql`](sql/055_testatine_elaborati.sql) — le testatine (frontespizi) degli elaborati di una commessa
+55. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -1207,6 +1208,23 @@ chi la chiama e numera solo le fatture che quella persona può già modificare.
 Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
+
+## La parte economica solo all'amministrazione (migrazione 057)
+
+Fatturazione, proforma, fatture emesse, scaglioni, «Chiedi di fatturare»,
+contratti, SAL, varianti, spese anticipate e importi delle commesse li vedono
+solo gli **amministratori (soci)** e il **commercialista**; li modificano solo
+gli amministratori. Ai **collaboratori** l'app non mostra niente di tutto
+questo: niente menu Fatturazione / Proforma / Fatture emesse, niente schede
+*Fatturazione* e *Contabilità & SAL* nella commessa, niente colonna o riquadro
+*Importo* (elenco commesse, clienti, anagrafica, modulo della commessa, scheda
+di stampa), niente report delle commesse. Non è solo grafica: con la 057 il
+database non dà ai collaboratori nemmeno le righe di queste sei tabelle
+(`private.vede_economia()`). Gli automatismi (la fase chiusa che chiede di
+fatturare, la quota della direzione lavori sui SAL) continuano a funzionare
+anche quando li fa scattare un collaboratore. L'importo della commessa resta
+una colonna della commessa: l'app non lo mostra, ma non è chiuso dal database.
+La 018 è stata aggiornata con le stesse regole: rieseguirla non le riapre.
 
 ## Testatine degli elaborati (migrazione 055)
 

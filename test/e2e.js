@@ -5906,6 +5906,36 @@ function launchOpts(){
   /* Gli scatti finali non sono un test: se falliscono lo si annota e si va
      avanti, altrimenti un'eccezione qui butta via il resoconto di tutti i
      test precedenti e non si capisce piu' niente. */
+  /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */
+  await t('un collaboratore non vede fatturazione, proforma, fatture emesse e importi',async()=>{
+    await p.evaluate(async()=>{ if(!S.projects.length){
+      await SB.from('projects').insert({codice:'ECO_1',name:'Prova economia',status:'attivo',amount:5000});
+      await loadAll(true); } });
+    const g=await p.evaluate(()=>{ S.prof.role='collaboratore'; S.prof.vede_tutto=false;
+      S.pq=''; S.pst=''; S.par=''; const vistaPrima=S.pvista; S.pvista='lista'; go('projects');
+      const vis=sel=>{ const n=document.querySelector(sel); return !!n && n.offsetParent!==null; };
+      const r={ menu:['fatturare','proforme','fattureemesse'].filter(x=>vis('.sn[data-page="'+x+'"]')),
+        colImp:vis('#page th[data-ord="amount"]') };
+      go('fatturare'); r.pagina=S.page;
+      const pid=S.projects[0].id; goProject(pid,'fatture');
+      r.tab=S.tab; r.tabs=Array.from(document.querySelectorAll('.tab')).map(x=>x.dataset.tab);
+      r.importo=/Importo/.test(document.querySelector('.pstats').textContent);
+      go('clienti'); r.cliImp=Array.from(document.querySelectorAll('#page th')).some(x=>x.offsetParent!==null&&/Importo/.test(x.textContent));
+      const sc=schedaCommessa(pid); r.scheda=sc.sezioni.map(x=>x.titolo);
+      S.prof.role='admin'; go('projects');
+      r.adminMenu=['fatturare','proforme','fattureemesse'].filter(x=>vis('.sn[data-page="'+x+'"]')).length;
+      r.adminCol=vis('#page th[data-ord="amount"]');
+      S.pvista=vistaPrima; go('oggi'); return r; });
+    must(!g.menu.length,'menu economici visibili: '+g.menu.join(','));
+    must(!g.colImp,'colonna Importo nell elenco commesse');
+    must(g.pagina==='oggi','la pagina Fatturazione si apre: '+g.pagina);
+    must(g.tab==='avanzamento'&&!g.tabs.includes('fatture')&&!g.tabs.includes('contabilita'),'schede economiche: '+g.tabs.join(','));
+    must(!g.importo,'importo nella testata della commessa');
+    must(!g.cliImp,'importo nei clienti');
+    must(!g.scheda.includes('Fatturazione')&&!g.scheda.includes('Contratti'),'scheda di stampa: '+g.scheda.join(','));
+    must(g.adminMenu===3&&g.adminCol,'all amministratore mancano i menu o la colonna: '+JSON.stringify(g));
+  });
+
   await t('scatti finali',async()=>{
     /* Un modulo rimasto aperto coprirebbe la pagina: lo si chiude comunque. */
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); });
