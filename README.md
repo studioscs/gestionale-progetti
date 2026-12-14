@@ -1256,7 +1256,7 @@ persone dello studio. Il cestino 🗑 accanto a ogni soggetto lo cancella (dati
 sbagliati): poi si ricarica il file o si riscrive a mano. I dati scritti prima di questa versione (un solo
 committente e una sola impresa) diventano il primo dell'elenco.
 
-### Moduli ufficiali della Regione Marche (CILA)
+### Moduli ufficiali della Regione Marche (CILA, SCIA, permesso di costruire)
 
 I moduli edilizi della Regione Marche sono PDF «piatti» (stampe, senza campi
 da compilare): «Compila modulo PDF» non li può riempire. Per questi il
@@ -1268,22 +1268,55 @@ pagina; in fondo si aggiunge l'allegato **«Soggetti coinvolti»** con tutti i
 titolari, i tecnici (progettista, direttore dei lavori, strutturista, altri) e
 le imprese (con i dati per il DURC).
 
-- **CILA** (Allegato A, `moduli/marche_cila.pdf`): il pulsante «CILA» nel
-  riquadro dei soggetti coinvolti apre la finestra delle scelte (quadri a–i,
-  tipologia e descrizione delle opere, tolleranze 1BIS, strumenti urbanistici,
-  2BIS, note, allegati) e scarica il PDF compilato. Titolare (e ditta, se è una
-  società), procuratore, immobile e progettista vengono dalla commessa; le
-  caselle del quadro riepilogativo si spuntano da sole secondo le scelte. Le
-  scelte restano in `dati_scia.cila`.
+I pulsanti blu nel riquadro dei soggetti coinvolti:
 
-**Un modulo nuovo** (SCIA, permesso di costruire…): si mette il PDF ufficiale
-in `moduli/`, si scrive la sua «ricetta» in `strumenti/` (quale dato va dopo
-quale parola, riga per riga: vedi `strumenti/marche_cila_ricetta.py`) e si
-lancia `python3 strumenti/mappa_modulo.py moduli/<nome>.pdf strumenti/<nome>_ricetta.py`,
-che scrive la mappa. Poi nell'app: la voce in `MODULI_REGIONE`, l'elenco delle
-scelte e la funzione che dai dati ricava testi e caselle (come `valoriCila`).
-Il test «la mappa del modulo ha tutti i punti» controlla che ogni dato abbia
-il suo posto nel modulo.
+| Pulsante | Modulo | PDF | Scelte in |
+|---|---|---|---|
+| CILA | Allegato A | `moduli/marche_cila.pdf` | `dati_scia.cila` |
+| SCIA | Allegato B | `moduli/marche_scia.pdf` | `dati_scia.scia` |
+| SCIA alternativa | Allegato C (alternativa al permesso di costruire) | `moduli/marche_scia_alternativa.pdf` | `dati_scia.scia_alt` |
+| Permesso di costruire | Allegato D | `moduli/marche_pdc.pdf` | `dati_scia.pdc` |
+| SCIA ricostruzione | Allegato E (sisma) | `moduli/marche_scia_ricostruzione.pdf` | `dati_scia.scia_ric` |
+| PdC ricostruzione | Allegato F (sisma) | `moduli/marche_pdc_ricostruzione.pdf` | `dati_scia.pdc_ric` |
+
+In tutti: titolare (e ditta, se è una società; nel permesso di costruire
+cognome e nome su due righe), procuratore, «ha titolo in quanto», immobile con
+i dati catastali, progettista, note, luogo e data vengono dalla commessa e dai
+soggetti coinvolti.
+
+- **CILA**: la finestra delle scelte è scritta a mano (quadri a–i, tipologia
+  e descrizione delle opere, tolleranze 1BIS, strumenti urbanistici, 2BIS,
+  note, allegati); le caselle del quadro riepilogativo si spuntano da sole
+  secondo le scelte.
+- **Gli altri cinque** hanno centinaia di voci ciascuno: la finestra si
+  costruisce **da sola dalle voci del modulo**, quadro per quadro (a), b), …,
+  1), 1BIS), …, 27) e i quadri «Documentazione allegata»), con il codice e il
+  testo di ogni voce come nel modulo. Si spuntano le voci che valgono; gli
+  spazi dentro il testo (numeri, date, importi, «consistono in…») si aprono
+  quando la voce è spuntata, e le voci «figlie» (es. 1TER.2.1) compaiono solo
+  con la voce madre spuntata. Le date a caselle `|__|` si scelgono dal
+  calendario. Prima di scaricare avvisa se una voce spuntata ha la data vuota.
+  Già spuntati all'apertura: il tipo di pratica (la prima voce in testa al
+  modulo), a.1 «titolarità esclusiva» se c'è, e la descrizione delle opere
+  (dall'oggetto della commessa). Nel permesso di costruire le pagine della
+  sezione «Soggetti coinvolti» interna al modulo restano vuote: i soggetti
+  vanno nell'allegato aggiunto in fondo.
+
+**Le mappe** si fanno con `strumenti/mappa_modulo.py`: legge le parole del PDF
+(pdftotext), trova le caselle (quelle scritte come carattere e quelle disegnate,
+dall'immagine della pagina) e le linee delle tabelle (pdfplumber). Ogni modulo
+ha la sua «ricetta» in `strumenti/<nome>_ricetta.py` con i dati della commessa
+(T = testo dopo una parola, C = caselle `|__|`, S = casella da spuntare,
+R = testo lungo su più righe, D = data e luogo); `voci_automatiche()` in fondo
+alla ricetta trova da sola tutte le altre caselle con il loro codice, il testo e
+gli spazi da riempire, e le scrive nella mappa (`voci`). Per rifare una mappa:
+`python3 strumenti/mappa_modulo.py moduli/<nome>.pdf strumenti/<nome>_ricetta.py`.
+
+**Un modulo nuovo**: il PDF ufficiale in `moduli/`, la ricetta (si parte da
+quella di un modulo simile, cambiando le righe: `pdftotext -bbox` dà le
+posizioni), la mappa, e una riga in `MODULI_REGIONE` con `auto: true`. I test
+«la mappa del modulo ha tutti i punti» controllano che ogni dato della commessa
+abbia il suo posto nel modulo.
 
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
 

@@ -6116,9 +6116,65 @@ function launchOpts(){
     const k=new Set([].concat(m.campi,m.celle,m.spunte).map(x=>x.k));
     const usati=await p.evaluate(pid=>{ const v=Object.assign(cilaPredefinita(byId(S.projects,pid)),{procura:true,d:'d.2',f:'f.2',f2:'f.2.2',i:'i.2',i3:'i.3.2','1BIS.6':true,tol6:'1BIS.6.2',tol62:'1BIS.6.2.1',tol621:'1BIS.6.2.1.1','2bis':'2BIS.2','2bis2':'2BIS.2.sanatoria',c:'c.3','urb.prg':true});
       const r=valoriCila(pid,v); return Object.keys(r.T).concat([...r.X]); },PID_MOD);
-    const mancano=usati.filter(x=>!k.has(x));
+    const mancano=usati.filter(x=>!k.has(x)&&!/^(tit\.cognome|tit\.nome_proprio)$/.test(x));
     must(!mancano.length,'punti senza posto nel modulo: '+mancano.join(', '));
   });
+
+  /* i moduli «auto» della Regione: la finestra nasce dalle voci del modulo */
+  for(const M of [{id:'scia',nome:'SCIA',pagine:32},{id:'scia_alt',file:'scia_alternativa',nome:'SCIA-alternativa',pagine:29},{id:'pdc',nome:'Permesso-di-costruire',pagine:37},
+      {id:'scia_ric',file:'scia_ricostruzione',nome:'SCIA-ricostruzione',pagine:33},{id:'pdc_ric',file:'pdc_ricostruzione',nome:'PdC-ricostruzione',pagine:38}]){
+    M.voci=['4.1','5.1'];
+    await t(M.nome+' della Regione: finestra dalle voci del modulo, dati e spunte sopra il modulo, soggetti coinvolti in fondo',async()=>{
+      await p.click('[data-act="mreg"][data-mod="'+M.id+'"]'); await p.waitForSelector('#m-mreg.show');
+      await p.waitForSelector('#mreg-body details[data-mregapri]');
+      const nq=await p.$$eval('#mreg-body details[data-mregapri]',d=>d.length);
+      must(nq>20,'quadri nella finestra: '+nq);
+      const apri=async()=>p.evaluate(()=>document.querySelectorAll('#mreg-body details').forEach(d=>d.open=true));
+      await apri();
+      /* la descrizione delle opere e' gia' spuntata e si scrive nell'area di testo */
+      const des=await p.evaluate(()=>{ if(MREG.m.campi.some(c=>c.k==='descrizione')) return {f:'descrizione'};
+        const x=MREG.m.voci.flatMap(q=>q.voci).find(x=>/consist\w*\s+in/i.test(x.l)&&x.campi.some(f=>f.righe)); return x&&{k:x.k,f:x.campi.find(f=>f.righe).k}; });
+      must(des,'manca la voce della descrizione delle opere');
+      if(des.k&&!(await p.isChecked('[data-mreg="'+des.k+'"]'))){ await p.check('[data-mreg="'+des.k+'"]'); await apri(); }
+      await p.fill('textarea[data-mreg="'+des.f+'"]','Rifacimento del manto di copertura con isolamento termico in prova automatica');
+      /* una voce di primo livello con una data a caselle (b.1 nella SCIA: «i lavori avranno inizio in data») */
+      M.data=await p.evaluate(()=>{ const x=MREG.m.voci.flatMap(q=>q.voci).find(x=>!genitoreVoce(MREG.m,x)&&x.c&&!/^p/.test(x.k)&&x.campi.some(f=>f.n===8)); return x&&x.k; });
+      must(M.data,'nessuna voce con una data a caselle');
+      await p.check('[data-mreg="'+M.data+'"]'); await apri();
+      const fd=await p.evaluate(k=>MREG.m.voci.flatMap(q=>q.voci).find(x=>x.k===k).campi.find(f=>f.n===8).k,M.data);
+      await p.fill('[data-mreg="'+fd+'"]','2027-02-01');
+      for(const k of M.voci){ await p.check('[data-mreg="'+k+'"]'); await apri(); }
+      /* una voce figlia si vede solo con la madre spuntata */
+      const figlia=await p.evaluate(()=>{ const x=MREG.m.voci.flatMap(q=>q.voci).find(x=>genitoreVoce(MREG.m,x)&&!MREG.v[genitoreVoce(MREG.m,x).k]); return x&&x.k; });
+      must(figlia&&!(await p.$('[data-mreg="'+figlia+'"]')),'una voce figlia si vede senza la madre: '+figlia);
+      const [dl]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.click('#mreg-pdf')]);
+      must(new RegExp('^'+M.nome+'_.*\\.pdf$').test(dl.suggestedFilename()),'nome: '+dl.suggestedFilename());
+      const pdf=await pdfParse(fs.readFileSync(await dl.path())), tx=pdf.text.replace(/\s+/g,' ');
+      if(process.env.SALVA_PDF) fs.copyFileSync(await dl.path(),path.join(process.env.SALVA_PDF,dl.suggestedFilename()));
+      must(pdf.numpages>M.pagine,'pagine: '+pdf.numpages);
+      for(const x of ['Rifacimento del manto','SOGGETTI COINVOLTI','VERDI ANNA','NERI LUCA','A1234','IMPIANTI BIANCHI SNC'])
+        must(tx.indexOf(x)>=0,'nel PDF manca «'+x+'»');
+      const sc=await p.evaluate(([pid,id])=>__DB.projects.find(x=>x.id===pid).dati_scia[id],[PID_MOD,M.id]);
+      must(sc&&sc[M.data]===true&&sc[fd]==='2027-02-01'&&M.voci.every(k=>sc[k]===true),'scelte non salvate: '+JSON.stringify(sc).slice(0,300));
+      const g=await p.evaluate(([pid,id,fd])=>{ const r=valoriGenerici(pid,__DB.projects.find(x=>x.id===pid).dati_scia[id],MAPPE_MREG[id]); return {X:[...r.X],d:r.T[fd]}; },[PID_MOD,M.id,fd]);
+      for(const k of [M.data,'sportello.SUE','imm.fabbricati'].concat(M.voci)) must(g.X.indexOf(k)>=0,'casella non spuntata: '+k);
+      must(g.d==='01022027','data nelle caselle: '+g.d);
+      await p.evaluate(()=>closeM('m-mreg'));
+    });
+    await t(M.nome+': la mappa del modulo ha tutti i punti dei dati della commessa',async()=>{
+      const m=JSON.parse(fs.readFileSync(path.join(__dirname,'..','moduli','marche_'+(M.file||M.id)+'.json'),'utf8'));
+      must(m.pagine===M.pagine&&m.voci.length>20,'mappa: '+m.pagine+' '+m.voci.length);
+      const k=new Set([].concat(m.campi,m.celle,m.spunte).map(x=>x.k));
+      const usati=await p.evaluate(([pid,id])=>{ const v=Object.assign(generalePredefinita(byId(S.projects,pid),MAPPE_MREG[id]),{procura:true,note:'n',note_prog:'n'});
+        const t=byId(S.projects,pid), tec=soggettiDi(t,'tecnico'); v.procuratore=tec[0]&&tec[0].id;
+        const r=valoriGenerici(pid,v,MAPPE_MREG[id]); return Object.keys(r.T).concat([...r.X]); },[PID_MOD,M.id]);
+      must(k.has('tit.nome')||(k.has('tit.cognome')&&k.has('tit.nome_proprio')),'il modulo non ha il posto per il nome del titolare');
+      for(const x of ['comune','tit.cf','dit.ragione_sociale','pro.cognome','titolo','imm.indirizzo','imm.foglio','prog.nome','luogo_data','sportello.SUE','imm.fabbricati','note'])
+        must(k.has(x),'il modulo non ha il posto per «'+x+'»');
+      const mancano=usati.filter(x=>!k.has(x)&&!/^(tit\.nome|tit\.cognome|tit\.nome_proprio)$/.test(x));
+      must(!mancano.length,'punti senza posto nel modulo: '+mancano.join(', '));
+    });
+  }
 
   /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */
   await t('un collaboratore non vede fatturazione, proforma, fatture emesse e importi',async()=>{

@@ -1832,7 +1832,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.09';
+const VERSIONE = '2026.12.14.10';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13128,12 +13128,12 @@ function datiSciaPanel(p) {
       + (canW() ? '<button class="btn btn-sm" data-act="raclink">&#128279; Link per raccolta dati</button>'
         + '<label class="btn btn-sm" style="cursor:pointer">&#128229; Carica dati ricevuti<input type="file" accept=".html,.htm,.json,text/html,application/json" id="ric-file" style="display:none"></label>'
         + '<label class="btn btn-sm" style="cursor:pointer">&#128221; Compila modulo PDF<input type="file" accept="application/pdf,.pdf" id="mod-file" style="display:none"></label>' : '')
-      + '<button class="btn btn-p btn-sm" data-act="mreg" data-mod="cila">&#128196; CILA</button>'
+      + Object.keys(MODULI_REGIONE).map(k => '<button class="btn btn-p btn-sm" data-act="mreg" data-mod="' + k + '">&#128196; ' + esc(MODULI_REGIONE[k].nome) + '</button>').join('')
       + '<button class="btn btn-p btn-sm" data-act="sca">&#128196; SCA agibilità</button>'
       + '</span></div>'
     + '<div class="hint" style="margin-bottom:10px">Committenti, imprese e tecnici possono essere più di uno: il <b>primo</b> di ogni elenco è quello che va nei moduli. '
       + 'Con il <b>link</b> committenti e imprese compilano i loro dati; il file che rimandano si <b>carica</b> qui. '
-      + '<b>CILA</b> e <b>SCA agibilità</b> compilano i moduli ufficiali della Regione Marche con questi dati.</div>'
+      + 'I pulsanti blu (' + Object.values(MODULI_REGIONE).map(d => esc(d.nome)).join(', ') + ', SCA agibilità) compilano i moduli ufficiali della Regione Marche con questi dati.</div>'
     + '<div class="g3" style="gap:16px">' + elencoSoggettiHtml(p, 'committente', 'Committenti / titolari') + elencoSoggettiHtml(p, 'impresa', 'Imprese')
       + elencoSoggettiHtml(p, 'tecnico', 'Tecnici') + '</div></div>';
 }
@@ -13710,8 +13710,21 @@ async function stampaSca() {
    titolari, i tecnici e le imprese.
    =========================================================================== */
 const MODULI_REGIONE = {
-  cila: { nome: 'CILA', titolo: 'CILA · comunicazione inizio lavori asseverata', file: 'moduli/marche_cila' }
+  cila: { nome: 'CILA', titolo: 'CILA · comunicazione inizio lavori asseverata', file: 'moduli/marche_cila' },
+  /* auto: la finestra si costruisce dalle voci del modulo (mappa.voci, trovate da strumenti/mappa_modulo.py) */
+  scia: { nome: 'SCIA', titolo: 'SCIA · segnalazione certificata di inizio attività', file: 'moduli/marche_scia', auto: true },
+  scia_alt: { nome: 'SCIA alternativa', titolo: 'SCIA alternativa al permesso di costruire', file: 'moduli/marche_scia_alternativa', auto: true },
+  pdc: { nome: 'Permesso di costruire', titolo: 'PdC · richiesta di permesso di costruire', file: 'moduli/marche_pdc', auto: true },
+  scia_ric: { nome: 'SCIA ricostruzione', titolo: 'SCIA per la ricostruzione (sisma)', file: 'moduli/marche_scia_ricostruzione', auto: true },
+  pdc_ric: { nome: 'PdC ricostruzione', titolo: 'Permesso di costruire per la ricostruzione (sisma)', file: 'moduli/marche_pdc_ricostruzione', auto: true }
 };
+const MAPPE_MREG = {};   /* le mappe gia' lette dal sito */
+async function mappaModuloRegione(id) {
+  if (MAPPE_MREG[id]) return MAPPE_MREG[id];
+  const r = await fetch(urlModuloRegione(MODULI_REGIONE[id].file + '.json'));
+  if (!r.ok) throw new Error('mappa ' + id);
+  return (MAPPE_MREG[id] = await r.json());
+}
 /* aperta da disco (le prove) il browser non legge i file accanto: si chiede al sito */
 const urlModuloRegione = f => (location.protocol === 'file:' ? 'https://studioscs.github.io/gestionale-progetti/' : '') + f;
 let MREG = null;   /* { id, pid, v } */
@@ -13807,11 +13820,82 @@ function cilaPredefinita(p) {
 }
 const DEF_MREG = { cila: { scelte: SCELTE_CILA, predefinita: cilaPredefinita } };
 
+/* --- i moduli «auto» (SCIA, permesso di costruire ...): i dati della commessa
+   come nella CILA, poi tutte le voci del modulo quadro per quadro --- */
+function scelteGeneriche(m) {
+  const haChiave = k => m.campi.some(c => c.k === k) || m.spunte.some(c => c.k === k) || m.celle.some(c => c.k === k);
+  return [
+    { sez: 'Destinatario' },
+    { t: 'txt', k: 'comune', l: 'Al Comune di' },
+    { t: 'radio', k: 'sportello', o: [['sportello.SUE', 'SUE (edilizia)'], ['sportello.SUAP', 'SUAP (attività produttive)']] },
+    { sez: 'Titolare', info: 'titolari' },
+    { t: 'chk', k: 'procura', l: 'C’è un procuratore/delegato che presenta la pratica' },
+    { t: 'sel', k: 'procuratore', l: 'Procuratore', se: v => v.procura, o: 'soggetti' },
+    { t: 'txt', k: 'titolo', l: 'Ha titolo in quanto', ph: 'proprietario, comproprietario, usufruttuario, amministratore di condominio…' },
+    { sez: 'Immobile' },
+    { riga: [{ t: 'txt', k: 'imm_indirizzo', l: 'Sito in (via, piazza…)' }, { t: 'txt', k: 'imm_civico', l: 'N.' }, { t: 'txt', k: 'imm_cap', l: 'CAP' }] },
+    { riga: [{ t: 'txt', k: 'imm_scala', l: 'Scala' }, { t: 'txt', k: 'imm_piano', l: 'Piano' }, { t: 'txt', k: 'imm_interno', l: 'Interno' }] },
+    { t: 'radio', k: 'censito', o: [['imm.fabbricati', 'Catasto fabbricati'], ['imm.terreni', 'Catasto terreni']] },
+    { riga: [{ t: 'txt', k: 'imm_foglio', l: 'Foglio' }, { t: 'txt', k: 'imm_mappale', l: 'Mappale' }, { t: 'txt', k: 'imm_sub', l: 'Sub' }] },
+    { riga: [{ t: 'txt', k: 'imm_sez', l: 'Sez.' }, { t: 'txt', k: 'imm_sez_urb', l: 'Sez. urb.' }, { t: 'txt', k: 'imm_coordinate', l: 'Coordinate' }] },
+    { t: 'txt', k: 'imm_destinazione', l: 'Destinazione d’uso', ph: 'residenziale, commerciale…' },
+    { sez: 'Progettista', info: 'tecnici_imprese' },
+    { t: 'sel', k: 'progettista', l: 'Progettista', o: 'tecnici' },
+    haChiave('descrizione') ? { t: 'txt', k: 'descrizione', l: 'Tipo di intervento e descrizione delle opere', area: 3 } : null,
+    { sez: 'Dichiarazioni del modulo', info: 'voci' }
+  ].concat(m.voci.map(q => ({ t: 'quadro', q })), [
+    { sez: 'Note e firma' },
+    { t: 'txt', k: 'note', l: 'Note del titolare', area: 2 },
+    haChiave('note_prog') ? { t: 'txt', k: 'note_prog', l: 'Note del progettista', area: 2 } : null,
+    { riga: [{ t: 'txt', k: 'luogo', l: 'Luogo' }, { t: 'txt', k: 'data', l: 'Data', tipo: 'date' }] }
+  ]).filter(Boolean);
+}
+function generalePredefinita(p, m) {
+  const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico');
+  const prog = tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
+  const v = { comune: p.comune || '', sportello: 'sportello.SUE', titolo: 'proprietario', imm_indirizzo: p.indirizzo || '', censito: 'imm.fabbricati',
+    imm_foglio: cat.foglio, imm_mappale: cat.particella, imm_sub: cat.sub, progettista: prog ? prog.id : '', luogo: STUDIO.comune || '', data: todayISO() };
+  const voci = m.voci.flatMap(q => q.voci);
+  /* il tipo di pratica (la prima voce dell'intestazione), la titolarita' esclusiva, la descrizione delle opere */
+  const inte = m.voci.find(q => q.t === 'Intestazione'); if (inte && inte.voci[0]) v[inte.voci[0].k] = true;
+  if (voci.some(x => x.k === 'a.1')) v['a.1'] = true;
+  if (m.campi.some(c => c.k === 'descrizione')) v.descrizione = p.oggetto_servizio || '';
+  else {
+    const des = voci.find(x => /consist\w*\s+in/i.test(x.l) && x.campi.some(f => f.righe));
+    if (des && p.oggetto_servizio) { v[des.k] = true; v[des.campi.find(f => f.righe).k] = p.oggetto_servizio; }
+  }
+  return v;
+}
+/* il «genitore» di una voce: 1TER.2.1 -> 1TER.2 (se nel modulo c'e') */
+function genitoreVoce(m, x) {
+  if (!x.c || !/\.[^.]+$/.test(x.c)) return null;
+  const c = x.c.replace(/\.[^.]+$/, '');
+  return m._perCodice[c] || null;
+}
+function prepMappa(m) {
+  if (m._perCodice) return m;
+  m._perCodice = {}; m.voci.forEach(q => q.voci.forEach(x => { if (x.c && !m._perCodice[x.c]) m._perCodice[x.c] = x; }));
+  return m;
+}
+/* una voce conta (e si vede) solo se e' spuntato anche il suo genitore, e il genitore del genitore ... */
+function voceAttiva(m, v, x) {
+  for (let g = genitoreVoce(m, x), n = 0; g && n < 12; g = genitoreVoce(m, g), n++) if (!v[g.k]) return false;
+  return true;
+}
+
 /* --- la finestra --- */
-function apriModuloRegione(id, pid) {
-  const p = byId(S.projects, pid); if (!p || !DEF_MREG[id]) return;
-  MREG = { id, pid, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
-  el('mreg-t').textContent = MODULI_REGIONE[id].titolo;
+async function apriModuloRegione(id, pid) {
+  const p = byId(S.projects, pid), def = MODULI_REGIONE[id]; if (!p || !def) return;
+  if (def.auto) {
+    let m;
+    try { m = prepMappa(await mappaModuloRegione(id)); }
+    catch (e) { return toast('Non trovo il modulo ' + def.nome + ' sul sito: controlla la connessione e riprova.', 'error'); }
+    MREG = { id, pid, m, scelte: scelteGeneriche(m), v: Object.assign(generalePredefinita(p, m), datiScia(p)[id] || {}) };
+  } else {
+    if (!DEF_MREG[id]) return;
+    MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
+  }
+  el('mreg-t').textContent = def.titolo;
   disegnaModuloRegione(); openM('m-mreg');
 }
 function disegnaModuloRegione() {
@@ -13822,6 +13906,7 @@ function disegnaModuloRegione() {
     if (x.se && !x.se(v)) return '';
     if (x.riga) return '<div class="fg3" style="grid-template-columns:repeat(' + x.riga.length + ',minmax(0,1fr));align-items:end">' + x.riga.map(voce).join('') + '</div>';
     if (x.sez) return '<div class="sez">' + esc(x.sez) + '</div>' + (x.info ? infoModuloRegione(x.info, p, tit, tec, imp) : '');
+    if (x.t === 'quadro') return quadroModuloRegione(x.q, v);
     if (x.t === 'apri') return '<details style="margin:8px 0"' + (x.voci.some(y => y.k && v[y.k] && y.t === 'chk') || MREG.aperti && MREG.aperti[x.l] ? ' open' : '') + ' data-mregapri="' + esc(x.l) + '">'
       + '<summary style="cursor:pointer;font-size:12.5px;font-weight:600">' + esc(x.l) + '</summary><div style="padding:4px 0 0 12px">' + x.voci.map(voce).join('') + '</div></details>';
     if (x.t === 'chk') return '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start;margin:3px 0"><input type="checkbox" data-mreg="' + esc(x.k) + '"' + (v[x.k] ? ' checked' : '') + '><span>' + esc(x.l) + '</span></label>';
@@ -13840,7 +13925,32 @@ function disegnaModuloRegione() {
   el('mreg-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Modulo ufficiale della Regione Marche: il gestionale scrive i dati <b>sopra il modulo originale</b>, '
       + 'che resta identico. Titolari, tecnici e imprese vengono dai <b>soggetti coinvolti</b> della commessa e vanno anche nell’allegato «Soggetti coinvolti», '
       + 'aggiunto in fondo al PDF. Le scelte si salvano nella commessa.</div>'
-    + DEF_MREG[MREG.id].scelte.map(voce).join('');
+    + MREG.scelte.map(voce).join('');
+}
+/* un quadro del modulo: le sue voci da spuntare, con gli spazi da riempire dentro il testo */
+function quadroModuloRegione(q, v) {
+  const m = MREG.m, scelte = q.voci.filter(x => v[x.k]).length;
+  const voce = x => {
+    if (!voceAttiva(m, v, x)) return '';
+    let lib = 0; const g = genitoreVoce(m, x); for (let y = g; y && lib < 6; y = genitoreVoce(m, y)) lib++;
+    const pezzi = String(x.l || '').split('…'), righe = x.campi.filter(f => f.righe);
+    const inl = x.campi.filter(f => !f.righe);
+    const campo = f => {
+      const val = esc(v[f.k] == null ? '' : v[f.k]);
+      if (f.n === 8 && /data|il$|del$|^$/i.test(f.l || '')) return '<input class="fc" type="date" data-mreg="' + esc(f.k) + '" value="' + val + '" style="display:inline-block;width:150px;padding:2px 6px;height:26px" title="' + esc(f.l || '') + '">';
+      return '<input class="fc" data-mreg="' + esc(f.k) + '" value="' + val + '" placeholder="' + esc(f.l || '') + '" style="display:inline-block;width:' + (f.n ? Math.min(200, f.n * 12 + 30) : 140) + 'px;padding:2px 6px;height:26px">';
+    };
+    let testo = '', i = 0;
+    pezzi.forEach((t, j) => { testo += esc(t); if (j < pezzi.length - 1) { const f = inl[i++]; if (f && v[x.k]) testo += campo(f); else testo += '…'; } });
+    if (v[x.k]) while (i < inl.length) testo += ' ' + campo(inl[i++]);
+    return '<div style="margin:3px 0 3px ' + (lib * 18) + 'px"><label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start">'
+      + '<input type="checkbox" data-mreg="' + esc(x.k) + '"' + (v[x.k] ? ' checked' : '') + '><span>' + (x.c ? '<b>' + esc(x.c) + '</b> ' : '') + testo + '</span></label>'
+      + (v[x.k] ? righe.map(f => '<textarea class="fc" rows="' + Math.min(4, f.righe) + '" data-mreg="' + esc(f.k) + '" style="margin:4px 0 0 22px;width:calc(100% - 22px)">'
+        + esc(v[f.k] || '') + '</textarea>').join('') : '') + '</div>';
+  };
+  return '<details style="margin:6px 0;border:1px solid var(--bord);border-radius:6px;padding:4px 8px"' + (scelte || MREG.aperti && MREG.aperti[q.t] ? ' open' : '') + ' data-mregapri="' + esc(q.t) + '">'
+    + '<summary style="cursor:pointer;font-size:12.5px;font-weight:600">' + esc(q.t) + (scelte ? ' <span style="background:var(--bluelt);color:var(--blue);border-radius:9px;padding:0 7px;font-size:11px">' + scelte + ' spuntate</span>' : '') + '</summary>'
+    + '<div style="padding:4px 0">' + q.voci.map(voce).join('') + '</div></details>';
 }
 function infoModuloRegione(tipo, p, tit, tec, imp) {
   const nomi = (l, t) => l.map(x => esc(nomeSogg(t, x) || '—')).join(', ') || '<i>nessuno</i>';
@@ -13848,6 +13958,8 @@ function infoModuloRegione(tipo, p, tit, tec, imp) {
     + (tit.length > 1 ? '; gli altri (' + nomi(tit.slice(1), 'committente') + ') nell’allegato «Soggetti coinvolti»' : '')
     + '. Si cambiano dai soggetti coinvolti, nell’anagrafica della commessa.</div>';
   if (tipo === 'tecnici_imprese') return '<div class="hint">Tecnici: ' + nomi(tec, 'tecnico') + ' · Imprese: ' + nomi(imp, 'impresa') + '.</div>';
+  if (tipo === 'voci') return '<div class="hint">Le voci del modulo ufficiale, quadro per quadro: spunta quelle che valgono per questa pratica e riempi gli spazi che si aprono '
+    + '(date, numeri, importi). Le voci «figlie» compaiono quando spunti la voce di cui fanno parte. Gli allegati sono nei quadri «Documentazione…» in fondo.</div>';
   if (tipo === 'allegati') return '<div class="hint">Procura, assenso dei terzi, oblazione, contributo, notifica preliminare e attestazioni sismiche si spuntano da soli secondo le scelte qui sopra; '
     + 'soggetti coinvolti, relazione tecnica ed elaborati grafici sono già spuntati nel modulo. Questi li decidi tu:</div>';
   return '';
@@ -13873,14 +13985,15 @@ async function salvaModuloRegione() {
 /* --- dai dati ai punti del modulo --- */
 const soloCifreData = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? d.slice(8, 10) + d.slice(5, 7) + d.slice(0, 4) : '';
 const statoDi = prov => prov ? 'ITALIA' : '';
-function valoriCila(pid, v) {
+/* i dati comuni a tutti i moduli: titolare, ditta, procuratore, titolo, immobile, progettista, data e luogo */
+function valoriAnagrafica(pid, v) {
   const p = byId(S.projects, pid) || {}, tit = titolariDi(pid), tec = soggettiDi(p, 'tecnico');
   const t0 = tit[0] || {}, soc = t0.soggetto === 'societa';
   const chi = soc ? { cognome: t0.firm_cognome, nome: t0.firm_nome, cf: t0.firm_cf, nascita_luogo: t0.firm_nascita_luogo, nascita_prov: t0.firm_nascita_prov,
     nascita_data: t0.firm_nascita_data } : t0;
   const T = {}, X = new Set();
   const nomeComp = s => [s.cognome, s.nome].filter(Boolean).join(' ');
-  Object.assign(T, { comune: v.comune, 'tit.nome': nomeComp(chi), 'tit.cf': chi.cf, 'tit.nascita_luogo': chi.nascita_luogo, 'tit.nascita_prov': chi.nascita_prov,
+  Object.assign(T, { comune: v.comune, 'tit.nome': nomeComp(chi), 'tit.cognome': chi.cognome, 'tit.nome_proprio': chi.nome, 'tit.cf': chi.cf, 'tit.nascita_luogo': chi.nascita_luogo, 'tit.nascita_prov': chi.nascita_prov,
     'tit.nascita_stato': statoDi(chi.nascita_prov), 'tit.nascita_data': soloCifreData(chi.nascita_data),
     'tit.comune': t0.comune, 'tit.provincia': t0.provincia, 'tit.stato': statoDi(t0.provincia), 'tit.indirizzo': t0.indirizzo, 'tit.civico': t0.civico,
     'tit.cap': t0.cap, 'tit.pec': t0.pec || t0.email, 'tit.tel': t0.tel });
@@ -13895,20 +14008,24 @@ function valoriCila(pid, v) {
       'pro.indirizzo': pr.indirizzo, 'pro.civico': pr.civico, 'pro.cap': pr.cap, 'pro.pec': pr.pec || pr.email, 'pro.tel': pr.cell || pr.tel });
   }
   T.titolo = v.titolo;
-  T['d.1.1.data'] = v.d === 'd.1' && v.d1 === 'd.1.1' ? soloCifreData(v.data_inizio) : '';
-  T['d.2.data'] = v.d === 'd.2' ? soloCifreData(v.data_corso) : '';
-  T['d.3.data'] = v.d === 'd.3' ? soloCifreData(v.data_realizzato) : '';
   ['indirizzo', 'civico', 'scala', 'piano', 'interno', 'cap', 'foglio', 'mappale', 'sub', 'sez', 'sez_urb', 'destinazione', 'coordinate']
     .forEach(k => { T['imm.' + k] = v['imm_' + k]; });
   const pg = tec.find(x => x.id === v.progettista);
   if (pg) Object.assign(T, { 'prog.nome': nomeComp(pg), 'prog.ordine': pg.ordine, 'prog.ordine_prov': pg.ordine_prov, 'prog.ordine_num': pg.ordine_num });
+  const quando = [v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', ');
+  T.luogo_data = quando; T['prog.luogo_data'] = quando; T.suap_di = v.comune; T.suap_di_2 = v.comune;
+  return { T, X };
+}
+function valoriCila(pid, v) {
+  const { T, X } = valoriAnagrafica(pid, v);
+  T['d.1.1.data'] = v.d === 'd.1' && v.d1 === 'd.1.1' ? soloCifreData(v.data_inizio) : '';
+  T['d.2.data'] = v.d === 'd.2' ? soloCifreData(v.data_corso) : '';
+  T['d.3.data'] = v.d === 'd.3' ? soloCifreData(v.data_realizzato) : '';
   const due = (s, n) => { const r = String(s || '').replace(/\s+/g, ' ').trim(); if (!r) return ['', '']; return dividiRiga(r, n); };
   [T['1.tipo_1'], T['1.tipo_2']] = due(v.tipo_intervento, 110);
   [T['1.opere_1'], T['1.opere_2']] = due(v.opere, 110);
   [T.note_1, T.note_2] = due(v.note, 110);
   T['2BIS.casistica'] = v['2bis'] === '2BIS.2' ? v['2bis_casistica'] : '';
-  const quando = [v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', ');
-  T.luogo_data = quando; T['prog.luogo_data'] = quando; T.suap_di = v.comune; T.suap_di_2 = v.comune;
   T['all.altre_segnalazioni.testo'] = v.c === 'c.2' ? v['all.altre_segnalazioni.testo'] : '';
   T['all.atti_assenso.testo'] = v.c === 'c.3' ? v['all.atti_assenso.testo'] : '';
   /* le caselle: i valori delle scelte, le spunte, e quelle che ne discendono */
@@ -13935,6 +14052,20 @@ function valoriCila(pid, v) {
   ['all.diritti', 'all.identita', 'all.foto', 'all.copertura'].forEach(k => se(v[k], k));
   return { T, X };
 }
+/* i moduli «auto»: i dati comuni, poi le voci spuntate e i loro spazi */
+function valoriGenerici(pid, v, m) {
+  const { T, X } = valoriAnagrafica(pid, v);
+  prepMappa(m);
+  [v.sportello, v.censito].forEach(k => { if (k) X.add(k); });
+  T.note = v.note; T.note_prog = v.note_prog; if (v.descrizione != null) T.descrizione = v.descrizione;
+  m.voci.forEach(q => q.voci.forEach(x => {
+    if (!v[x.k] || !voceAttiva(m, v, x)) return;
+    X.add(x.k);
+    x.campi.forEach(f => { const val = v[f.k]; if (val == null || val === '') return;
+      T[f.k] = /^\d{4}-\d{2}-\d{2}$/.test(val) ? (f.n === 8 ? soloCifreData(val) : fdate(val)) : val; });
+  }));
+  return { T, X };
+}
 /* un testo lungo su due righe, spezzato fra le parole */
 function dividiRiga(s, n) {
   if (s.length <= n) return [s, ''];
@@ -13949,29 +14080,43 @@ async function compilaModuloRegione() {
   leggiModuloRegione();
   const { id, pid, v } = MREG, def = MODULI_REGIONE[id], p = byId(S.projects, pid) || {};
   if (id === 'cila' && v.d === 'd.1' && v.d1 === 'd.1.1' && !v.data_inizio && !confirm('Manca la data di inizio dei lavori (d.1.1). Scarico lo stesso?')) return;
+  if (def.auto && MREG.m) {
+    const vuoti = MREG.m.voci.flatMap(q => q.voci).filter(x => v[x.k] && voceAttiva(MREG.m, v, x) && x.campi.some(f => f.n === 8 && !v[f.k]));
+    if (vuoti.length && !confirm('Mancano date nelle voci spuntate: ' + vuoti.map(x => x.c || x.l.slice(0, 30)).join(', ') + '. Scarico lo stesso?')) return;
+  }
   await salvaModuloRegione();
   setLoading('mreg-pdf', true);
   try {
     let PL, pm;
     try { PL = await caricaPdfLib(); pm = await caricaPdfMake(); }
     catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
-    const [rPdf, rMap] = await Promise.all([fetch(urlModuloRegione(def.file + '.pdf')), fetch(urlModuloRegione(def.file + '.json'))]);
-    if (!rPdf.ok || !rMap.ok) return toast('Non trovo il modulo ' + def.nome + ' sul sito: riprova più tardi.', 'error');
-    const mappa = await rMap.json();
+    let rPdf, mappa;
+    try { [rPdf, mappa] = await Promise.all([fetch(urlModuloRegione(def.file + '.pdf')), mappaModuloRegione(id)]); } catch (e) { rPdf = null; }
+    if (!rPdf || !rPdf.ok || !mappa) return toast('Non trovo il modulo ' + def.nome + ' sul sito: riprova più tardi.', 'error');
     const doc = await PL.PDFDocument.load(await rPdf.arrayBuffer());
     const font = await doc.embedFont(PL.StandardFonts.Helvetica), blu = PL.rgb(0.05, 0.15, 0.55);
     const pagine = doc.getPages();
-    const { T, X } = valoriCila(pid, v);
+    const { T, X } = def.auto ? valoriGenerici(pid, v, mappa) : valoriCila(pid, v);
     /* Helvetica dei PDF conosce solo i caratteri dell'europa occidentale */
     const pulito = s => String(s).replace(/[“”]/g, '"').replace(/[‘’]/g, '\'').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '');
+    /* un testo su piu' righe (campi con r = numero della riga): si va a capo fra le parole */
+    const aCapo = {};
+    mappa.campi.filter(c => c.r != null).forEach(c => { (aCapo[c.k] = aCapo[c.k] || []).push(c); });
+    Object.keys(aCapo).forEach(k => {
+      const righe = aCapo[k].sort((a, b) => a.r - b.r), parole = pulito(T[k] == null ? '' : T[k]).replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+      const out = righe.map(() => ''); let i = 0;
+      parole.forEach(w => { while (i < righe.length - 1 && out[i] && font.widthOfTextAtSize(out[i] + ' ' + w, 9) > righe[i].w) i++; out[i] = out[i] ? out[i] + ' ' + w : w; });
+      righe.forEach((c, j) => { c._testo = out[j]; });
+    });
     mappa.campi.forEach(c => {
-      const s = pulito(T[c.k] == null ? '' : T[c.k]).trim(); if (!s) return;
+      const s = (c.r != null ? c._testo || '' : pulito(T[c.k] == null ? '' : T[c.k])).trim(); if (!s) return;
       const P = pagine[c.p - 1], H = P.getHeight();
       let size = 9; while (size > 5.5 && font.widthOfTextAtSize(s, size) > c.w) size -= 0.5;
       P.drawText(s, { x: c.x, y: H - c.y, size, font, color: blu, maxWidth: c.w + 40 });
     });
     mappa.celle.forEach(c => {
-      const s = pulito(T[c.k] == null ? '' : T[c.k]).replace(/\s+/g, '').toUpperCase(); if (!s) return;
+      let s = pulito(T[c.k] == null ? '' : T[c.k]).replace(/\s+/g, '').toUpperCase(); if (!s) return;
+      if (c.x.length === 8 && /^\d\d[/.-]\d\d[/.-]\d{4}$/.test(s)) s = s.replace(/[/.-]/g, '');   /* una data scritta a mano */
       const P = pagine[c.p - 1], H = P.getHeight();
       [...s].slice(0, c.x.length).forEach((ch, i) => P.drawText(ch, { x: c.x[i] - font.widthOfTextAtSize(ch, 9) / 2, y: H - c.y, size: 9, font, color: blu }));
     });
@@ -13989,7 +14134,7 @@ async function compilaModuloRegione() {
     const blob = new Blob([await doc.save()], { type: 'application/pdf' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = def.nome + '_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf';
+    a.download = def.nome.replace(/\s+/g, '-') + '_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     toast(def.nome + ' compilata e scaricata', 'success');
