@@ -10,7 +10,7 @@
     profili_costi:[], enti_pa:[], commessa_sal:[], commessa_varianti:[], task_messaggi:[],
     commessa_contratti:[], commessa_fattura_righe:[], commessa_spese:[], costi_generali:[],
     preventivi:[], preventivo_modelli:[], pratiche_catalogo:[],
-    studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[]
+    studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[]
   };
   window.__DB=DB;
   /* Colonne che il database NON ha: simula una migrazione non eseguita, come fa

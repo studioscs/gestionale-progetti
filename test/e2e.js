@@ -34,6 +34,15 @@ function launchOpts(){
     const f=r.request().url().match(/build\/([^?]+)/)[1];
     r.fulfill({path:path.join(__dirname,'node_modules','pdfmake','build',f),contentType:'application/javascript'});
   });
+  /* pdf-lib e pdf.js (moduli PDF dei Comuni): anche questi dalla copia dei test */
+  await p.route(/cdn\.jsdelivr\.net\/npm\/pdf-lib@[^/]+\/dist\/([^?]+)/, r=>{
+    const f=r.request().url().match(/dist\/([^?]+)/)[1];
+    r.fulfill({path:path.join(__dirname,'node_modules','pdf-lib','dist',f),contentType:'application/javascript'});
+  });
+  await p.route(/cdn\.jsdelivr\.net\/npm\/pdfjs-dist@[^/]+\/build\/([^?]+)/, r=>{
+    const f=r.request().url().match(/build\/([^?]+)/)[1];
+    r.fulfill({path:path.join(__dirname,'node_modules','pdfjs-dist','build',f),contentType:'application/javascript'});
+  });
   const errs=[];
   /* Un solo gestore per tutti i dialoghi: i p.once() sparsi restavano appesi
      quando la finestra non compariva, e due gestori sullo stesso dialogo
@@ -5906,6 +5915,80 @@ function launchOpts(){
   /* Gli scatti finali non sono un test: se falliscono lo si annota e si va
      avanti, altrimenti un'eccezione qui butta via il resoconto di tutti i
      test precedenti e non si capisce piu' niente. */
+  /* ---------------- MODULI PDF DEI COMUNI E RACCOLTA DATI (056) ---------------- */
+  /* un modulo compilabile di prova, fatto qui con pdf-lib: nomi dei campi come
+     quelli dei moduli veri, uno senza senso («Testo1») e una casella */
+  const moduloProva=async()=>{
+    const {PDFDocument}=require('pdf-lib');
+    const d=await PDFDocument.create(); const pg=d.addPage([595,842]); const f=d.getForm();
+    [['Codice fiscale richiedente',700],['Cognome richiedente',660],['Foglio',620],['Particella',580],
+     ['PEC tecnico incaricato',540],['Ragione sociale impresa esecutrice',500],['Testo1',460]]
+      .forEach(([n,y])=>f.createTextField(n).addToPage(pg,{x:200,y,width:300,height:22}));
+    f.createCheckBox('Check1').addToPage(pg,{x:60,y:420,width:14,height:14});
+    const file=path.join(__dirname,'modulo-prova.pdf'); fs.writeFileSync(file,await d.save()); return file;
+  };
+  let PID_MOD=null;
+  await t('moduli PDF: i campi si riconoscono dal nome e il modulo si compila e si scarica',async()=>{
+    PID_MOD=await p.evaluate(async()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      const {data}=await SB.from('projects').insert({codice:'2026_MOD',name:'Prova modulo',status:'attivo',client:'ROSSI MARIO',
+        cliente_cf:'RSSMRA80A01H501U',comune:'Recanati',indirizzo:'Via Roma 1',dati_catastali:'FG. 14 P.LLA 1379 SUB 3'}).select().single();
+      await loadAll(true); goProject(data.id,'anagrafica'); return data.id; });
+    await p.waitForTimeout(400);
+    await p.setInputFiles('#mod-file',await moduloProva());
+    await p.waitForSelector('#m-modulo.show',{timeout:15000});
+    const k=await p.evaluate(()=>Object.fromEntries(MOD.campi.map(c=>[c.nome,c.k])));
+    must(k['Codice fiscale richiedente']==='cli.cf'&&k['Cognome richiedente']==='cli.cognome'&&k['Foglio']==='imm.foglio'
+      &&k['Particella']==='imm.particella'&&k['PEC tecnico incaricato']==='st.pec'&&k['Ragione sociale impresa esecutrice']==='si.ragione_sociale'
+      &&k['Testo1']==='','proposte: '+JSON.stringify(k));
+    /* Testo1 a mano, con un testo fisso; la casella spuntata */
+    const i=await p.evaluate(()=>MOD.campi.findIndex(c=>c.nome==='Testo1'));
+    await p.selectOption('[data-modk="'+i+'"]','fisso'); await p.fill('[data-modf="'+i+'"]','INTERVENTO DI PROVA');
+    const j=await p.evaluate(()=>MOD.campi.findIndex(c=>c.nome==='Check1'));
+    await p.selectOption('[data-modk="'+j+'"]','spunta');
+    /* dove sta il campo: la pagina disegnata */
+    await p.click('[data-moddove="'+i+'"]'); await p.waitForSelector('#mod-dove canvas',{timeout:15000});
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}),p.click('#mod-go')]);
+    const {PDFDocument}=require('pdf-lib');
+    const form=(await PDFDocument.load(fs.readFileSync(await dl.path()))).getForm();
+    const v=n=>form.getTextField(n).getText();
+    must(v('Codice fiscale richiedente')==='RSSMRA80A01H501U'&&v('Cognome richiedente')==='ROSSI'&&v('Foglio')==='14'
+      &&v('Particella')==='1379'&&v('Testo1')==='INTERVENTO DI PROVA'&&/@pec/.test(v('PEC tecnico incaricato')||'')
+      &&form.getCheckBox('Check1').isChecked(),'PDF compilato: '+['Codice fiscale richiedente','Cognome richiedente','Foglio','Particella','Testo1'].map(v).join(' | '));
+    must(/2026_MOD/.test(dl.suggestedFilename()),'nome del file: '+dl.suggestedFilename());
+    await p.evaluate(()=>closeM('m-modulo'));
+  });
+  await t('moduli PDF: lo stesso modulo la volta dopo ha già gli abbinamenti',async()=>{
+    must(await p.evaluate(()=>__DB.moduli_pdf.length)===1,'abbinamenti non salvati');
+    await p.setInputFiles('#mod-file',path.join(__dirname,'modulo-prova.pdf'));
+    await p.waitForSelector('#m-modulo.show',{timeout:15000});
+    const g=await p.evaluate(()=>({id:MOD.salvatoId,t:MOD.campi.find(c=>c.nome==='Testo1'),c:MOD.campi.find(c=>c.nome==='Check1').k}));
+    must(g.id&&g.t.k==='fisso'&&g.t.fisso==='INTERVENTO DI PROVA'&&g.c==='spunta','abbinamenti non ripresi: '+JSON.stringify(g));
+    await p.evaluate(()=>closeM('m-modulo'));
+  });
+  await t('raccolta dati: il link apre la pagina, il cliente compila, il file rientra nel gestionale',async()=>{
+    const url=await p.evaluate(pid=>linkRaccolta(pid,'cliente'),PID_MOD);
+    must(/raccolta-dati\.html#d=/.test(url),'link: '+url);
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'..','raccolta-dati.html')+url.slice(url.indexOf('#')));
+    must(await q.inputValue('#f_cf')==='RSSMRA80A01H501U'&&await q.inputValue('#f_foglio')==='14','dati già noti non scritti nella pagina');
+    await q.fill('#f_nascita_luogo','Ancona'); await q.fill('#f_nascita_data','1980-01-01');
+    await q.fill('#f_pec','mario.rossi@pec.it'); await q.fill('#f_categoria','A/2'); await q.fill('#f_compilato_da','Mario Rossi');
+    const [dl]=await Promise.all([q.waitForEvent('download'),q.click('#scarica')]);
+    const file=path.join(__dirname,'raccolta-prova.html'); fs.copyFileSync(await dl.path(),file); await q.close();
+    await p.evaluate(pid=>goProject(pid,'anagrafica'),PID_MOD); await p.waitForTimeout(300);
+    await p.setInputFiles('#ric-file',file);
+    await p.waitForSelector('#m-ricevuti.show');
+    const txt=await p.textContent('#ric-body');
+    must(/Ancona/.test(txt)&&/mario\.rossi@pec\.it/.test(txt),'dati ricevuti non mostrati');
+    await p.click('#ric-ok'); await p.waitForTimeout(600);
+    const g=await p.evaluate(pid=>{ const r=__DB.projects.find(x=>x.id===pid); return {ds:r.dati_scia,pec:r.cliente_pec}; },PID_MOD);
+    must(g.ds&&g.ds.committente&&g.ds.committente.nascita_luogo==='Ancona'&&g.ds.committente.categoria==='A/2','dati_scia: '+JSON.stringify(g.ds));
+    must(g.pec==='mario.rossi@pec.it','la PEC mancante non è entrata nella commessa: '+g.pec);
+    must(/Ancona/.test(await p.textContent('#page')),'la sezione Dati per SCIA non li mostra');
+    /* e il modulo li sa usare */
+    must(await p.evaluate(pid=>valoreDato('sc.nascita_luogo',contestoModulo(pid)),PID_MOD)==='Ancona','il modulo non legge i dati ricevuti');
+  });
+
   /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */
   await t('un collaboratore non vede fatturazione, proforma, fatture emesse e importi',async()=>{
     await p.evaluate(async()=>{ if(!S.projects.length){

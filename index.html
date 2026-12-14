@@ -1242,6 +1242,37 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
 </div>
 <input type="file" id="ripr-file" accept=".json,application/json" style="display:none">
 
+<!-- Moduli PDF dei Comuni: compilazione -->
+<div class="ov" id="m-modulo">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="mod-t">Compila modulo</h3><button class="mx" data-close="m-modulo">&#10005;</button></div>
+    <div class="mb" id="mod-body"></div>
+    <div class="mf">
+      <button class="btn" data-close="m-modulo">Annulla</button>
+      <button class="btn btn-p" id="mod-go">&#128229; Compila e scarica</button>
+    </div>
+  </div>
+</div>
+<!-- Link per la raccolta dati da cliente e impresa -->
+<div class="ov ro-ok" id="m-raccolta">
+  <div class="modal">
+    <div class="mh"><h3>Link per raccolta dati</h3><button class="mx" data-close="m-raccolta">&#10005;</button></div>
+    <div class="mb" id="rac-body"></div>
+    <div class="mf"><button class="btn" data-close="m-raccolta">Chiudi</button></div>
+  </div>
+</div>
+<!-- Dati ricevuti da cliente o impresa -->
+<div class="ov" id="m-ricevuti">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="ric-t">Dati ricevuti</h3><button class="mx" data-close="m-ricevuti">&#10005;</button></div>
+    <div class="mb" id="ric-body"></div>
+    <div class="mf">
+      <button class="btn" data-close="m-ricevuti">Annulla</button>
+      <button class="btn btn-p" id="ric-ok">Carica nel gestionale</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="m-spesa">
   <div class="modal modal-sm">
     <div class="mh"><h3 id="msp-t">Nuova spesa anticipata</h3><button class="mx" data-close="m-spesa">&#10005;</button></div>
@@ -1764,7 +1795,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.05';
+const VERSIONE = '2026.12.14.06';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2034,7 +2065,8 @@ const MIGRAZIONI = {
   '052_clienti_esteri':      ['nazione','cliente_nazione'],
   '053_sezioni_commesse':    ['sezione'],
   '054_quantita_servizi':    ['quantita'],
-  '055_testatine_elaborati': ['commessa_testatine']
+  '055_testatine_elaborati': ['commessa_testatine'],
+  '056_moduli_pdf':          ['moduli_pdf','dati_scia']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -12391,7 +12423,7 @@ function rProject() {
   } else if (S.tab === 'contabilita') {
     body += contabilitaPanel(p);
   } else if (S.tab === 'anagrafica') {
-    body += anagraficaPanel(p);
+    body += datiSciaPanel(p) + anagraficaPanel(p);
   } else if (S.tab === 'testatine') {
     body += testatinePanel(p);
   } else if (S.tab === 'ore') {
@@ -12821,6 +12853,539 @@ async function stampaTestatine(modo, indice) {
     r.pm.createPdf(r.def(r.els)).download(nome);
     toast('PDF delle testatine scaricato (' + r.els.length + (r.els.length === 1 ? ' elaborato)' : ' elaborati)'), 'success');
   }
+}
+
+/* ===========================================================================
+   RACCOLTA DATI DA CLIENTE E IMPRESA (migrazione 056)
+   Dalla commessa si crea un link a raccolta-dati.html (pubblicata accanto al
+   gestionale) da mandare al cliente o all'impresa: i dati gia' noti viaggiano
+   nel link DOPO il #, che il browser non manda a nessun server. Chi compila
+   rimanda un file (HTML con dentro i dati); lo si carica qui, si vede cosa e'
+   nuovo o diverso, si sceglie cosa prendere. Niente entra nel database da
+   solo: la pagina non ha accesso al database.
+   I dati finiscono:
+     - nella scheda del cliente e nella commessa, quando corrispondono a campi
+       che il gestionale ha gia' (codice fiscale, indirizzo, PEC, immobile...);
+     - in projects.dati_scia (committente / impresa), tutti, per i moduli PDF
+       e per la sezione «Dati per SCIA» dell'anagrafica della commessa.
+   =========================================================================== */
+const RACCOLTA_CAMPI = {
+  committente: [
+    ['soggetto', 'Committente: persona o società'], ['cognome', 'Cognome'], ['nome', 'Nome'], ['cf', 'Codice fiscale'],
+    ['nascita_luogo', 'Luogo di nascita'], ['nascita_prov', 'Provincia di nascita'], ['nascita_data', 'Data di nascita'], ['cittadinanza', 'Cittadinanza'],
+    ['ragione_sociale', 'Ragione sociale'], ['piva', 'Partita IVA'], ['cf_societa', 'Codice fiscale della società'],
+    ['sede_indirizzo', 'Sede legale'], ['sede_cap', 'CAP della sede'], ['sede_comune', 'Comune della sede'], ['sede_provincia', 'Provincia della sede'],
+    ['firm_cognome', 'Firmatario: cognome'], ['firm_nome', 'Firmatario: nome'], ['firm_cf', 'Firmatario: codice fiscale'],
+    ['firm_nascita_luogo', 'Firmatario: luogo di nascita'], ['firm_nascita_prov', 'Firmatario: provincia di nascita'], ['firm_nascita_data', 'Firmatario: data di nascita'],
+    ['indirizzo', 'Residenza: indirizzo'], ['cap', 'Residenza: CAP'], ['comune', 'Residenza: comune'], ['provincia', 'Residenza: provincia'],
+    ['tel', 'Telefono'], ['email', 'Email'], ['pec', 'PEC'],
+    ['doc_tipo', 'Documento: tipo'], ['doc_numero', 'Documento: numero'], ['doc_rilascio', 'Documento: rilasciato da'], ['doc_scadenza', 'Documento: scadenza'],
+    ['imm_indirizzo', 'Immobile: indirizzo'], ['imm_comune', 'Immobile: comune'], ['foglio', 'Immobile: foglio'], ['particella', 'Immobile: particella'],
+    ['sub', 'Immobile: subalterno'], ['categoria', 'Immobile: categoria catastale'], ['titolo', 'Titolo sull’immobile'], ['quota', 'Quota di proprietà'],
+    ['note', 'Note'], ['compilato_da', 'Compilato da']],
+  impresa: [
+    ['ragione_sociale', 'Ragione sociale'], ['piva', 'Partita IVA'], ['cf', 'Codice fiscale'],
+    ['sede_indirizzo', 'Sede: indirizzo'], ['sede_cap', 'Sede: CAP'], ['sede_comune', 'Sede: comune'], ['sede_provincia', 'Sede: provincia'],
+    ['tel', 'Telefono'], ['email', 'Email'], ['pec', 'PEC'],
+    ['lr_cognome', 'Legale rappr.: cognome'], ['lr_nome', 'Legale rappr.: nome'], ['lr_cf', 'Legale rappr.: codice fiscale'],
+    ['lr_nascita_luogo', 'Legale rappr.: luogo di nascita'], ['lr_nascita_prov', 'Legale rappr.: provincia di nascita'],
+    ['lr_nascita_data', 'Legale rappr.: data di nascita'], ['lr_qualita', 'Legale rappr.: in qualità di'],
+    ['cciaa_prov', 'CCIAA di'], ['rea', 'Numero REA'], ['inps_matricola', 'INPS matricola'], ['inps_sede', 'INPS sede'],
+    ['inail_codice', 'INAIL codice ditta'], ['inail_pat', 'INAIL PAT'], ['cassa_edile', 'Cassa Edile'], ['cassa_edile_codice', 'Cassa Edile codice'],
+    ['ccnl', 'CCNL applicato'], ['dipendenti', 'Numero dipendenti'], ['durc_scadenza', 'DURC valido fino al'], ['dir_tecnico', 'Direttore tecnico di cantiere'],
+    ['note', 'Note'], ['compilato_da', 'Compilato da']]
+};
+const nomeCampoRaccolta = (tipo, k) => ((RACCOLTA_CAMPI[tipo] || []).find(x => x[0] === k) || [k, k])[1];
+const datiScia = p => (p && p.dati_scia && typeof p.dati_scia === 'object') ? p.dati_scia : {};
+const dataLeggibile = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? fdate(v) : String(v || '');
+
+/* --- il link --- */
+function base64url(testo) {
+  const b = btoa(unescape(encodeURIComponent(testo)));
+  return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function linkRaccolta(pid, tipo) {
+  const p = byId(S.projects, pid); if (!p) return '';
+  const ctx = contestoModulo(pid), gia = datiScia(p)[tipo === 'impresa' ? 'impresa' : 'committente'] || {};
+  let pre;
+  if (tipo === 'impresa') pre = Object.assign({}, gia);
+  else {
+    const cli = ctx.cli, cat = catastoDa(p.dati_catastali), persona = !!cli.cognome;
+    pre = Object.assign({ soggetto: persona ? 'persona' : (cli.piva ? 'societa' : 'persona'),
+      cognome: cli.cognome, nome: cli.nome, cf: persona ? cli.cf : '', ragione_sociale: persona ? '' : cli.denominazione,
+      piva: cli.piva, cf_societa: persona ? '' : cli.cf,
+      indirizzo: persona ? cli.indirizzo : '', cap: persona ? cli.cap : '', comune: persona ? cli.comune : '', provincia: persona ? cli.provincia : '',
+      sede_indirizzo: persona ? '' : cli.indirizzo, sede_cap: persona ? '' : cli.cap, sede_comune: persona ? '' : cli.comune, sede_provincia: persona ? '' : cli.provincia,
+      tel: cli.tel, email: cli.email, pec: cli.pec,
+      imm_indirizzo: p.indirizzo || '', imm_comune: p.comune || '', foglio: cat.foglio, particella: cat.particella, sub: cat.sub }, gia);
+  }
+  Object.keys(pre).forEach(k => { if (pre[k] === '' || pre[k] === null || pre[k] === undefined) delete pre[k]; });
+  const pacco = { v: 1, tipo, id: pid, commessa: { codice: p.codice || '', oggetto: p.oggetto_servizio || '' },
+    studio: { nome: STUDIO.denominazione, email: STUDIO.email }, pre };
+  const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
+  return base + 'raccolta-dati.html#d=' + base64url(JSON.stringify(pacco));
+}
+let RACC_PID = null;
+function apriLinkRaccolta(pid) {
+  RACC_PID = pid;
+  const p = byId(S.projects, pid) || {};
+  el('rac-body').innerHTML = '<div class="hint" style="margin-bottom:12px">Il link apre una pagina da compilare dal telefono o dal computer, '
+      + 'con i dati che già conosciamo. Chi la compila rimanda un file: lo carichi con <b>«Carica dati ricevuti»</b>. '
+      + 'La pagina non scrive niente nel gestionale da sola.</div>'
+    + ['cliente', 'impresa'].map(t => {
+        const url = linkRaccolta(pid, t);
+        const testo = 'Buongiorno, per la pratica ' + (p.codice || '') + ' le chiediamo di compilare i dati a questo link e di premere «Invia allo studio» alla fine: ' + url;
+        return '<div class="card mb16" style="padding:12px"><b>' + (t === 'impresa' ? 'Per l’impresa' : 'Per il cliente (committente)') + '</b>'
+          + '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">'
+          + '<button class="btn btn-sm" type="button" data-raccopia="' + t + '">&#128203; Copia il link</button>'
+          + '<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(testo) + '">WhatsApp</a>'
+          + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Dati per la pratica ' + (p.codice || '')) + '&body=' + encodeURIComponent(testo) + '">Email</a>'
+          + '<a class="btn btn-sm" target="_blank" rel="noopener" href="' + esc(url) + '">Apri la pagina</a></div>'
+          + '<input class="fc" readonly style="margin-top:8px;font-size:12px" data-racurl="' + t + '" value="' + esc(url) + '"></div>';
+      }).join('');
+  openM('m-raccolta');
+}
+async function copiaLinkRaccolta(t) {
+  const i = document.querySelector('[data-racurl="' + t + '"]'); if (!i) return;
+  try { await navigator.clipboard.writeText(i.value); toast('Link copiato', 'success'); }
+  catch (e) { i.select(); document.execCommand && document.execCommand('copy'); toast('Link selezionato: copialo', 'success'); }
+}
+
+/* --- il file ricevuto --- */
+let RICEVUTI = null;
+function leggiPaccoRaccolta(testo) {
+  const m = String(testo).match(/<script type="application\/json" id="scs-raccolta-dati">([\s\S]*?)<\/script>/);
+  try { const o = JSON.parse(m ? m[1] : testo); return o && o.formato === 'scs-raccolta-dati' && o.dati ? o : null; } catch (e) { return null; }
+}
+/* cosa il file cambia nella scheda del cliente e nella commessa */
+function modificheDaRaccolta(pid, pacco) {
+  const p = byId(S.projects, pid) || {}, c = clienteDellaCommessa(pid), d = pacco.dati || {}, out = [];
+  const add = (dove, k, et, attuale, nuovo) => { nuovo = String(nuovo || '').trim(); if (!nuovo) return;
+    if (String(attuale || '').trim().toUpperCase() === nuovo.toUpperCase()) return;
+    out.push({ dove, k, et, attuale: String(attuale || '').trim(), nuovo, usa: !String(attuale || '').trim() }); };
+  if (pacco.tipo === 'committente' || pacco.tipo === 'cliente') {
+    const soc = d.soggetto === 'societa', cli = contestoModulo(pid).cli;
+    const den = soc ? d.ragione_sociale : [d.cognome, d.nome].filter(Boolean).join(' ').toUpperCase();
+    add('cliente', 'denominazione', 'Nome / ragione sociale', cli.denominazione, den);
+    add('cliente', 'cf', 'Codice fiscale', cli.cf, soc ? d.cf_societa : d.cf);
+    add('cliente', 'piva', 'Partita IVA', cli.piva, d.piva);
+    add('cliente', 'indirizzo', 'Indirizzo', cli.indirizzo, soc ? d.sede_indirizzo : d.indirizzo);
+    add('cliente', 'cap', 'CAP', cli.cap, soc ? d.sede_cap : d.cap);
+    add('cliente', 'comune', 'Comune', cli.comune, soc ? d.sede_comune : d.comune);
+    add('cliente', 'provincia', 'Provincia', cli.provincia, soc ? d.sede_provincia : d.provincia);
+    add('cliente', 'pec', 'PEC', cli.pec, d.pec);
+    add('cliente', 'referente_email', 'Email', cli.email, d.email);
+    add('cliente', 'referente_tel', 'Telefono', cli.tel, d.tel);
+    add('commessa', 'indirizzo', 'Indirizzo dell’immobile', p.indirizzo, d.imm_indirizzo);
+    add('commessa', 'comune', 'Comune dell’immobile', p.comune, d.imm_comune);
+    const cat = [d.foglio ? 'FG. ' + d.foglio : '', d.particella ? 'P.LLA ' + d.particella : '', d.sub ? 'SUB ' + d.sub : ''].filter(Boolean).join(' ');
+    add('commessa', 'dati_catastali', 'Dati catastali', p.dati_catastali, cat);
+  }
+  return { out, c };
+}
+async function caricaDatiRicevuti(pid, file) {
+  if (!file) return;
+  const pacco = leggiPaccoRaccolta(await file.text());
+  if (!pacco) return alert('«' + file.name + '» non è un file di raccolta dati dello studio.');
+  const p = byId(S.projects, pid) || {};
+  if (pacco.id && pacco.id !== pid && !confirm('Questo file è stato compilato per un’altra commessa (' + (pacco.commessa || '?') + '). Lo carico lo stesso in ' + (p.codice || 'questa') + '?')) return;
+  const tipo = pacco.tipo === 'impresa' ? 'impresa' : 'committente';
+  RICEVUTI = { pid, pacco, tipo, mod: modificheDaRaccolta(pid, pacco).out };
+  const d = pacco.dati, gia = datiScia(p)[tipo] || {};
+  const righe = Object.keys(d).map(k => { const prima = gia[k], diverso = prima !== undefined && String(prima) !== String(d[k]);
+    return '<tr><td style="font-size:12px;color:var(--mut)">' + esc(nomeCampoRaccolta(tipo, k)) + '</td><td style="font-size:12.5px">' + esc(dataLeggibile(d[k]))
+      + (diverso ? '<div style="font-size:11px;color:var(--ora)">prima: ' + esc(dataLeggibile(prima)) + '</div>' : '') + '</td></tr>'; }).join('');
+  el('ric-t').textContent = 'Dati ricevuti — ' + (tipo === 'impresa' ? 'impresa' : 'committente') + (pacco.commessa ? ' · ' + pacco.commessa : '');
+  el('ric-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Compilato ' + (d.compilato_da ? 'da <b>' + esc(d.compilato_da) + '</b> ' : '')
+      + 'il ' + fdate(String(pacco.compilato_il || '').slice(0, 10)) + '. Tutti i dati entrano in <b>«Dati per SCIA»</b> della commessa'
+      + (RICEVUTI.mod.length ? '; qui sotto scegli quali portare anche nella <b>scheda del cliente</b> e nella <b>commessa</b> '
+        + '(spuntati quelli che mancavano; quelli diversi da quanto già scritto li decidi tu).' : '.') + '</div>'
+    + (RICEVUTI.mod.length ? '<div class="tw mb16"><table class="tsm"><thead><tr><th></th><th>Dove</th><th>Dato</th><th>Adesso</th><th>Ricevuto</th></tr></thead><tbody>'
+        + RICEVUTI.mod.map((m, i) => '<tr><td><input type="checkbox" data-ricusa="' + i + '"' + (m.usa ? ' checked' : '') + '></td>'
+          + '<td style="font-size:12px">' + (m.dove === 'cliente' ? 'Scheda cliente' : 'Commessa') + '</td><td style="font-size:12px">' + esc(m.et) + '</td>'
+          + '<td style="font-size:12px;color:var(--mut)">' + (m.attuale ? esc(m.attuale) : '<i>vuoto</i>') + '</td><td style="font-size:12.5px"><b>' + esc(m.nuovo) + '</b></td></tr>').join('')
+        + '</tbody></table></div>' : '')
+    + '<div class="sez">Tutti i dati ricevuti</div><div class="tw"><table class="tsm"><tbody>' + righe + '</tbody></table></div>';
+  openM('m-ricevuti');
+}
+async function confermaDatiRicevuti() {
+  if (!RICEVUTI || !canW()) return;
+  const { pid, pacco, tipo } = RICEVUTI, p = byId(S.projects, pid); if (!p) return;
+  qsa('[data-ricusa]', el('ric-body')).forEach(c => { RICEVUTI.mod[Number(c.dataset.ricusa)].usa = c.checked; });
+  const scelte = RICEVUTI.mod.filter(m => m.usa);
+  setLoading('ric-ok', true);
+  try {
+    /* 1. tutto in dati_scia */
+    const ds = Object.assign({}, datiScia(p));
+    ds[tipo] = Object.assign({}, ds[tipo] || {}, pacco.dati, { ricevuto_il: pacco.compilato_il || new Date().toISOString() });
+    const aggP = { dati_scia: ds };
+    scelte.filter(m => m.dove === 'commessa').forEach(m => { aggP[m.k] = m.nuovo; });
+    /* 2. i dati del cliente: nella scheda se c'e' (arrivano da li' a tutte le sue commesse), altrimenti nella commessa */
+    const c = clienteDellaCommessa(pid), cliScelte = scelte.filter(m => m.dove === 'cliente');
+    const MAP = { denominazione: 'client', cf: 'cliente_cf', piva: 'cliente_piva', indirizzo: 'cliente_indirizzo', cap: 'cliente_cap',
+      comune: 'cliente_comune', provincia: 'cliente_prov', pec: 'cliente_pec', referente_email: 'referente_email', referente_tel: 'referente_tel' };
+    if (!c) cliScelte.forEach(m => { aggP[MAP[m.k]] = m.nuovo; });
+    const { error } = await SB.from('projects').update(aggP).eq('id', pid);
+    if (error) return sbErr(error, 'dati ricevuti');
+    if (c && cliScelte.length) {
+      const prima = Object.assign({}, c), aggC = {};
+      cliScelte.forEach(m => { aggC[m.k] = m.nuovo; });
+      const { error: e2 } = await SB.from('clienti').update(aggC).eq('id', c.id);
+      if (e2) return sbErr(e2, 'scheda del cliente');
+      Object.assign(c, aggC);
+      await propagaCliente(c, null, prima);
+    }
+    closeM('m-ricevuti'); RICEVUTI = null;
+    await loadAll(true); render();
+    toast('Dati ricevuti caricati' + (scelte.length ? ': ' + scelte.length + ' aggiornati in scheda e commessa' : ''), 'success');
+  } finally { setLoading('ric-ok', false); }
+}
+/* La sezione «Dati per SCIA» nell'anagrafica della commessa */
+function datiSciaPanel(p) {
+  const ds = datiScia(p);
+  const sez = (tipo, tit) => {
+    const d = ds[tipo] || {}, k = Object.keys(d).filter(x => x !== 'ricevuto_il' && d[x]);
+    return '<div><div class="sez" style="margin-top:0">' + tit + (d.ricevuto_il ? ' <span style="font-weight:400;color:var(--mut);font-size:11px">ricevuti il ' + fdate(String(d.ricevuto_il).slice(0, 10)) + '</span>' : '') + '</div>'
+      + (k.length ? '<table class="tsm" style="width:100%">' + k.map(x => '<tr><td style="font-size:12px;color:var(--mut);padding:3px 8px 3px 0">' + esc(nomeCampoRaccolta(tipo, x))
+          + '</td><td style="font-size:12.5px;padding:3px 0;overflow-wrap:anywhere">' + esc(dataLeggibile(d[x])) + '</td></tr>').join('') + '</table>'
+        : '<div class="hint">Non ancora ricevuti: manda il link.</div>') + '</div>';
+  };
+  return '<div class="card mb16"><div class="card-h"><span class="card-t">Dati per SCIA e moduli</span><span class="row" style="gap:6px;flex-wrap:wrap">'
+      + (canW() ? '<button class="btn btn-sm" data-act="raclink">&#128279; Link per raccolta dati</button>'
+        + '<label class="btn btn-sm" style="cursor:pointer">&#128229; Carica dati ricevuti<input type="file" accept=".html,.htm,.json,text/html,application/json" id="ric-file" style="display:none"></label>'
+        + '<label class="btn btn-p btn-sm" style="cursor:pointer">&#128221; Compila modulo PDF<input type="file" accept="application/pdf,.pdf" id="mod-file" style="display:none"></label>' : '')
+      + '</span></div>'
+    + '<div class="hint" style="margin-bottom:10px">Con il <b>link</b> cliente e impresa compilano i loro dati; il file che rimandano si <b>carica</b> qui. '
+      + 'Con <b>Compila modulo PDF</b> scegli il modulo del Comune: si riempie da solo con questi dati e con quelli della commessa.</div>'
+    + '<div class="g2" style="gap:16px">' + sez('committente', 'Committente') + sez('impresa', 'Impresa esecutrice') + '</div></div>';
+}
+
+/* ===========================================================================
+   MODULI PDF COMPILABILI (migrazione 056)
+   I moduli dei Comuni cambiano da Comune a Comune, ma sono quasi sempre PDF
+   con campi da compilare. Il gestionale li legge e li riempie da solo, nel
+   browser, con pdf-lib: niente servizi esterni e niente costi.
+     1. si sceglie il PDF; si leggono i suoi campi (nome, tipo, pagina);
+     2. per ogni campo si propone un dato del gestionale, riconoscendolo dal
+        nome del campo («codice fiscale richiedente», «pec tecnico», «foglio»);
+        i campi con nomi senza senso («Testo1») si abbinano a mano, e
+        l'anteprima mostra dove stanno nel modulo;
+     3. «Compila» riempie i campi e scarica il PDF, ancora modificabile;
+     4. gli abbinamenti si ricordano (tabella moduli_pdf), riconoscendo il
+        modulo dall'elenco dei suoi campi: la volta dopo e' gia' tutto pronto.
+   Il modulo non si salva da nessuna parte: si legge, si compila, si scarica.
+   =========================================================================== */
+const PDFLIB_CDN = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+const PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let PDFLIB = null, PDFJS = null, MOD = null;
+function caricaPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!PDFLIB) PDFLIB = caricaScript(PDFLIB_CDN).then(() => window.PDFLib).catch(e => { PDFLIB = null; throw e; });
+  return PDFLIB;
+}
+function caricaPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!PDFJS) PDFJS = caricaScript(PDFJS_CDN + 'pdf.min.js').then(() => {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_CDN + 'pdf.worker.min.js'; return window.pdfjsLib; })
+    .catch(e => { PDFJS = null; throw e; });
+  return PDFJS;
+}
+
+/* --- i dati che il gestionale sa mettere in un modulo --- */
+/* «FG. 14 P.LLA 1379 SUB 3» → foglio 14, particella 1379, sub 3 */
+function catastoDa(t) {
+  const s = String(t || '');
+  const m = re => { const x = s.match(re); return x ? x[1] : ''; };
+  return { foglio: m(/\bf(?:oglio|g)\.?\s*n?\.?\s*(\d+)/i),
+    particella: m(/\b(?:p\.?\s*lla|part(?:icella)?|mapp(?:ale)?|map)\.?\s*n?\.?\s*(\d+)/i),
+    sub: m(/\bsub(?:alterno)?\.?\s*n?\.?\s*(\d+)/i) };
+}
+function contestoModulo(pid) {
+  const p = byId(S.projects, pid) || {};
+  const c = clienteDellaCommessa(pid) || {};
+  const v = (a, b) => String((a !== undefined && a !== null && String(a).trim() !== '') ? a : (b || '')).trim();
+  const den = v(c.denominazione, p.client), persona = (c.tipo || tipoProbabile(p.cliente_piva, p.cliente_cf)) === 'persona';
+  const parti = den.split(/\s+/);
+  const resp = p.owner_id ? byId(S.profs, p.owner_id) : null;
+  const cat = catastoDa(p.dati_catastali);
+  return { p, c, cli: {
+    denominazione: den, cognome: persona ? parti[0] || '' : '', nome: persona ? parti.slice(1).join(' ') : '',
+    cf: v(c.cf, p.cliente_cf), piva: v(c.piva, p.cliente_piva), indirizzo: v(c.indirizzo, p.cliente_indirizzo),
+    cap: v(c.cap, p.cliente_cap), comune: v(c.comune, p.cliente_comune), provincia: v(c.provincia, p.cliente_prov),
+    pec: v(c.pec, p.cliente_pec), email: v(c.referente_email, p.referente_email), tel: v(c.referente_tel, p.referente_tel) },
+    imm: { indirizzo: v(p.indirizzo), comune: v(p.comune), provincia: v(p.provincia), catasto: v(p.dati_catastali),
+      foglio: cat.foglio, particella: cat.particella, sub: cat.sub },
+    resp: resp ? { nome: resp.full_name || '', email: resp.email || '' } : { nome: '', email: '' } };
+}
+const DATI_MODULO = [
+  ['Committente', [
+    ['cli.denominazione', 'Nome e cognome / ragione sociale'], ['cli.cognome', 'Cognome (persona)'], ['cli.nome', 'Nome (persona)'],
+    ['cli.cf', 'Codice fiscale'], ['cli.piva', 'Partita IVA'], ['cli.indirizzo', 'Indirizzo'], ['cli.cap', 'CAP'],
+    ['cli.comune', 'Comune'], ['cli.provincia', 'Provincia'], ['cli.pec', 'PEC'], ['cli.email', 'Email'], ['cli.tel', 'Telefono']]],
+  ['Immobile', [
+    ['imm.indirizzo', 'Indirizzo dell’immobile'], ['imm.comune', 'Comune dell’immobile'], ['imm.provincia', 'Provincia dell’immobile'],
+    ['imm.catasto', 'Dati catastali (tutti)'], ['imm.foglio', 'Foglio'], ['imm.particella', 'Particella / mappale'], ['imm.sub', 'Subalterno']]],
+  ['Commessa', [
+    ['p.codice', 'Codice commessa'], ['p.name', 'Nome commessa'], ['p.oggetto_servizio', 'Oggetto dell’incarico'],
+    ['p.cup', 'CUP'], ['p.cig', 'CIG'], ['oggi', 'Data di oggi'], ['resp.nome', 'Responsabile della commessa'], ['resp.email', 'Email del responsabile']]],
+  ['Studio', [
+    ['st.denominazione', 'Denominazione dello studio'], ['st.piva', 'Partita IVA dello studio'], ['st.cf', 'Codice fiscale dello studio'],
+    ['st.indirizzo', 'Indirizzo dello studio'], ['st.cap', 'CAP dello studio'], ['st.comune', 'Comune dello studio'],
+    ['st.provincia', 'Provincia dello studio'], ['st.pec', 'PEC dello studio'], ['st.email', 'Email dello studio'], ['st.tel', 'Telefono dello studio']]]
+];
+/* i dati arrivati con la raccolta (cliente e impresa): si aggiungono al catalogo */
+const ESCLUSI_SCIA = ['soggetto', 'note', 'compilato_da'];
+DATI_MODULO.push(['Dati SCIA · committente', RACCOLTA_CAMPI.committente.filter(x => ESCLUSI_SCIA.indexOf(x[0]) < 0).map(x => ['sc.' + x[0], x[1]])]);
+DATI_MODULO.push(['Dati SCIA · impresa', RACCOLTA_CAMPI.impresa.filter(x => ESCLUSI_SCIA.indexOf(x[0]) < 0).map(x => ['si.' + x[0], x[1]])]);
+const NOMI_DATI_MODULO = Object.fromEntries(DATI_MODULO.flatMap(g => g[1].map(x => [x[0], g[0] + ' · ' + x[1]])));
+function valoreDato(k, ctx) {
+  if (k === 'oggi') return fdate(todayISO());
+  const [g, n] = k.split('.');
+  if (g === 'p') return String(ctx.p[n] || '');
+  if (g === 'sc' || g === 'si') return dataLeggibile((datiScia(ctx.p)[g === 'si' ? 'impresa' : 'committente'] || {})[n] || '');
+  if (g === 'st') return String({ denominazione: STUDIO.denominazione, piva: STUDIO.piva, cf: STUDIO.codiceFiscale || STUDIO.piva,
+    indirizzo: [STUDIO.indirizzo, STUDIO.civico].filter(Boolean).join(' '), cap: STUDIO.cap, comune: STUDIO.comune,
+    provincia: STUDIO.provincia, pec: STUDIO.pecPropria, email: STUDIO.email, tel: STUDIO.telefono }[n] || '');
+  return String(((ctx[g] || {})[n]) || '');
+}
+
+/* --- riconoscere un campo dal suo nome --- */
+const normCampo = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function propostaPerCampo(nome) {
+  const n = ' ' + normCampo(nome) + ' ';
+  const ha = re => re.test(n);
+  /* di chi parla il campo */
+  const studio = ha(/ (tecnic|progett|professionist|direttor|dl |incaricat|asseverant|studio )/);
+  const imm = ha(/ (immobil|intervent|ubicaz|catast|foglio|fg |mappal|particell|map |sub |lavori )/);
+  const g = studio ? 'st' : 'cli';
+  /* l'impresa esecutrice */
+  if (ha(/ (impres|ditta|esecutric|esecutor|appaltat|costrutt)/)) {
+    if (ha(/ (legale|rappresentant|titolare) /) || ha(/ (sottoscritt|lr )/)) {
+      if (ha(/ cognome /) && !ha(/ nome e cognome | cognome e nome /)) return 'si.lr_cognome';
+      if (ha(/ (codice fiscale|cod fisc|cf) /)) return 'si.lr_cf';
+      if (ha(/ (nato|nascita) /)) return ha(/ data /) ? 'si.lr_nascita_data' : 'si.lr_nascita_luogo';
+      if (ha(/ nome /)) return 'si.lr_nome';
+    }
+    if (ha(/ (partita iva|p iva|piva) /)) return 'si.piva';
+    if (ha(/ (codice fiscale|cod fisc|cf) /)) return 'si.cf';
+    if (ha(/ pec /)) return 'si.pec';
+    if (ha(/ (e ?mail|mail) /)) return 'si.email';
+    if (ha(/ (telefono|tel|cell) /)) return 'si.tel';
+    if (ha(/ inps /)) return 'si.inps_matricola';
+    if (ha(/ inail /)) return 'si.inail_codice';
+    if (ha(/ cassa edile /)) return 'si.cassa_edile';
+    if (ha(/ ccnl|contratto collettivo /)) return 'si.ccnl';
+    if (ha(/ (rea|cciaa|camera di commercio) /)) return 'si.rea';
+    if (ha(/ (cap) /)) return 'si.sede_cap';
+    if (ha(/ (provincia|prov) /)) return 'si.sede_provincia';
+    if (ha(/ (comune|citta|sede in) /)) return 'si.sede_comune';
+    if (ha(/ (indirizzo|via|sede) /)) return 'si.sede_indirizzo';
+    return 'si.ragione_sociale';
+  }
+  if (ha(/ inps /)) return 'si.inps_matricola';
+  if (ha(/ inail /)) return 'si.inail_codice';
+  if (ha(/ cassa edile /)) return 'si.cassa_edile';
+  if (ha(/ durc /)) return 'si.durc_scadenza';
+  /* i dati personali del committente arrivati con la raccolta */
+  if (!studio && ha(/ (nato|nata|nascita) /)) return ha(/ data | il /) ? 'sc.nascita_data' : ha(/ (prov|provincia) /) ? 'sc.nascita_prov' : 'sc.nascita_luogo';
+  if (!studio && ha(/ (documento|carta d identita|passaporto) /)) return ha(/ scadenza /) ? 'sc.doc_scadenza' : ha(/ rilasciat /) ? 'sc.doc_rilascio' : 'sc.doc_numero';
+  if (!studio && ha(/ (titolo|in qualita di|proprietario|usufruttuario) /) && !ha(/ (titolo edilizio|permesso) /)) return 'sc.titolo';
+  if (!studio && ha(/ quota /)) return 'sc.quota';
+  if (!studio && ha(/ categoria /)) return 'sc.categoria';
+  if (ha(/ (foglio|fg) /)) return 'imm.foglio';
+  if (ha(/ (mappal\w*|particell\w*|map|mapp|part|p lla|plla) /)) return 'imm.particella';
+  if (ha(/ (sub|subalterno) /)) return 'imm.sub';
+  if (ha(/ catast/)) return 'imm.catasto';
+  if (ha(/ (cup) /)) return 'p.cup';
+  if (ha(/ (cig) /)) return 'p.cig';
+  if (ha(/ (codice fiscale|cod fisc|codfisc|codicefiscale|c f|cf) /)) return g + '.cf';
+  if (ha(/ (partita iva|p iva|piva|partitaiva) /)) return g + '.piva';
+  if (ha(/ pec /)) return g + '.pec';
+  if (ha(/ (e ?mail|mail|posta elettronica) /)) return g === 'st' ? 'st.email' : 'cli.email';
+  if (ha(/ (telefono|tel|cellulare|cell) /)) return g === 'st' ? 'st.tel' : 'cli.tel';
+  if (ha(/ (cap) /)) return imm && !studio ? '' : g + '.cap';
+  if (ha(/ (provincia|prov) /)) return imm && !studio ? 'imm.provincia' : g + '.provincia';
+  if (ha(/ (comune|citta|residente a|residenza) /)) return imm && !studio ? 'imm.comune' : g + '.comune';
+  if (ha(/ (indirizzo|via|piazza|sede|residenza) /)) return imm && !studio ? 'imm.indirizzo' : g + '.indirizzo';
+  if (ha(/ (cognome) /) && !ha(/ nome e cognome | cognome e nome /)) return studio ? '' : 'cli.cognome';
+  if (ha(/ (ragione sociale|denominazione|nominativo|nome e cognome|cognome e nome|richiedente|committente|dichiarante|titolare|proprietario) /))
+    return studio ? (ha(/ (studio|ragione sociale|denominazione) /) ? 'st.denominazione' : 'resp.nome') : 'cli.denominazione';
+  if (ha(/ (nome) /)) return studio ? 'resp.nome' : 'cli.nome';
+  if (ha(/ (data) /) && !ha(/ nascita /)) return 'oggi';
+  if (ha(/ (oggetto|descrizione intervento|descrizione dei lavori) /)) return 'p.oggetto_servizio';
+  return '';
+}
+
+/* --- l'impronta del modulo: lo stesso modulo si riconosce dai suoi campi --- */
+function improntaModulo(campi) {
+  const s = campi.map(c => c.nome).sort().join('\u0001');
+  let h1 = 0x811c9dc5, h2 = 0;
+  for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0; h2 = (h2 * 31 + s.charCodeAt(i)) >>> 0; }
+  return campi.length + '-' + h1.toString(16) + h2.toString(16);
+}
+
+/* --- aprire un modulo --- */
+async function apriModuloPdf(file) {
+  if (!file) return;
+  if (!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)) return toast('Scegli un file PDF.', 'error');
+  let L; try { L = await caricaPdfLib(); } catch (e) { return toast('Non riesco a preparare la compilazione: controlla la connessione e riprova.', 'error'); }
+  const byte = new Uint8Array(await file.arrayBuffer());
+  let doc;
+  try { doc = await L.PDFDocument.load(byte, { ignoreEncryption: true }); }
+  catch (e) { return alert('Questo PDF non si riesce ad aprire: forse è protetto o danneggiato.\n\n' + (e.message || e)); }
+  const form = doc.getForm();
+  let xfa = false;
+  try { xfa = form.hasXFA && form.hasXFA(); } catch (e) {}
+  const pagine = doc.getPages();
+  const campi = form.getFields().map(f => {
+    const tipo = f instanceof L.PDFTextField ? 'testo' : f instanceof L.PDFCheckBox ? 'casella'
+      : f instanceof L.PDFDropdown ? 'tendina' : f instanceof L.PDFRadioGroup ? 'scelta' : 'altro';
+    let pagina = null, rect = null;
+    try {
+      const w = f.acroField.getWidgets()[0];
+      if (w) { const r = w.getRectangle(); rect = [r.x, r.y, r.width, r.height];
+        const ref = w.P(); pagina = pagine.findIndex(pg => ref && pg.ref === ref);
+        if (pagina < 0) pagina = pagine.findIndex(pg => pg.node.Annots() && pg.node.Annots().asArray().some(a => a === f.acroField.ref || (w.dict && a === doc.context.getObjectRef(w.dict))));
+      }
+    } catch (e) {}
+    let opzioni = [];
+    try { if (tipo === 'tendina') opzioni = f.getOptions(); if (tipo === 'scelta') opzioni = f.getOptions(); } catch (e) {}
+    let maxLen = null; try { if (tipo === 'testo') maxLen = f.getMaxLength() || null; } catch (e) {}
+    return { nome: f.getName(), tipo, pagina: pagina >= 0 ? pagina : null, rect, opzioni, maxLen };
+  }).filter(c => c.tipo !== 'altro');
+  if (!campi.length) {
+    return alert('«' + file.name + '» non ha campi da compilare' + (xfa ? ' (è un modulo XFA di Adobe, che si compila solo con Acrobat)' : '')
+      + ': è un PDF «piatto». Si può compilare solo a mano.');
+  }
+  const impronta = improntaModulo(campi);
+  const { data: salvato } = await SB.from('moduli_pdf').select('*').eq('impronta', impronta).maybeSingle();
+  const ab = (salvato && salvato.abbinamenti) || {};
+  MOD = { pid: S.projId, file, byte, nomeFile: file.name, impronta, salvatoId: salvato ? salvato.id : null, xfa,
+    campi: campi.map(c => {
+      const a = ab[c.nome];
+      const proposto = c.tipo === 'testo' || c.tipo === 'tendina' ? propostaPerCampo(c.nome) : '';
+      return Object.assign(c, { k: a ? (a.k || '') : proposto, fisso: a ? (a.fisso || '') : '', dalModulo: !!a, proposto: !a && !!proposto });
+    }) };
+  disegnaModulo();
+  openM('m-modulo');
+}
+function valoreCampo(c, ctx) {
+  if (c.k === 'fisso') return c.fisso || '';
+  if (!c.k) return '';
+  return valoreDato(c.k, ctx);
+}
+function disegnaModulo() {
+  if (!MOD) return;
+  const ctx = contestoModulo(MOD.pid);
+  const opz = c => '<option value="">— lascia vuoto —</option>'
+    + '<option value="fisso"' + (c.k === 'fisso' ? ' selected' : '') + '>Testo fisso (lo scrivo io)…</option>'
+    + DATI_MODULO.map(g => '<optgroup label="' + g[0] + '">' + g[1].map(x => '<option value="' + x[0] + '"' + (c.k === x[0] ? ' selected' : '') + '>'
+        + esc(x[1]) + '</option>').join('') + '</optgroup>').join('');
+  const nAb = MOD.campi.filter(c => c.k).length;
+  const p = byId(S.projects, MOD.pid) || {};
+  el('mod-t').textContent = 'Compila modulo — ' + MOD.nomeFile;
+  el('mod-body').innerHTML =
+      '<div class="ibox mb16" style="font-size:12.5px">Commessa <b>' + esc(p.codice || '') + ' · ' + esc(p.name || '') + '</b>. '
+      + MOD.campi.length + ' campi, <b>' + nAb + '</b> già abbinati'
+      + (MOD.salvatoId ? ': questo modulo è già stato usato, gli abbinamenti sono quelli dell’altra volta.'
+                       : ': quelli riconosciuti dal nome sono proposti, controllali. I campi con nomi come «Testo1» li abbini tu; '
+                         + '<b>📍</b> mostra dove si trovano nel modulo.')
+      + (MOD.xfa ? '<br><b>Attenzione</b>: il modulo contiene anche una parte XFA di Adobe, che verrà tolta per poterlo compilare.' : '')
+      + '</div>'
+    + '<div id="mod-dove" style="display:none;margin-bottom:12px;text-align:center"></div>'
+    + '<div class="tw"><table class="tsm"><thead><tr><th>Campo del modulo</th><th>Dato da mettere</th><th>Uscirà scritto</th><th></th></tr></thead><tbody>'
+    + MOD.campi.map((c, i) => {
+        const val = valoreCampo(c, ctx);
+        const nomeVis = c.nome.length > 60 ? c.nome.slice(0, 57) + '…' : c.nome;
+        return '<tr><td style="font-size:12px;max-width:220px;overflow-wrap:anywhere"><b>' + esc(nomeVis) + '</b>'
+          + '<div style="color:var(--mut);font-size:11px">' + ({ testo: 'testo', casella: 'casella da spuntare', tendina: 'tendina', scelta: 'scelta fra opzioni' }[c.tipo])
+          + (c.pagina !== null ? ' · pag. ' + (c.pagina + 1) : '') + (c.proposto ? ' · <span style="color:var(--blue)">proposto</span>' : '') + '</div></td>'
+          + '<td style="min-width:200px">' + (c.tipo === 'testo' || c.tipo === 'tendina'
+              ? '<select class="fc" data-modk="' + i + '" style="font-size:12.5px">' + opz(c) + '</select>'
+                + (c.k === 'fisso' ? '<input class="fc" data-modf="' + i + '" style="margin-top:4px;font-size:12.5px" placeholder="scrivi il testo" value="' + esc(c.fisso || '') + '">' : '')
+              : c.tipo === 'casella'
+                ? '<select class="fc" data-modk="' + i + '" style="font-size:12.5px"><option value="">— non spuntare —</option>'
+                  + '<option value="spunta"' + (c.k === 'spunta' ? ' selected' : '') + '>Spunta</option></select>'
+                : '<select class="fc" data-modk="' + i + '" style="font-size:12.5px"><option value="">— nessuna scelta —</option>'
+                  + c.opzioni.map(o => '<option value="opz:' + esc(o) + '"' + (c.k === 'opz:' + o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>')
+          + '</td><td style="font-size:12.5px;max-width:220px;overflow-wrap:anywhere">'
+          + (c.tipo === 'casella' ? (c.k === 'spunta' ? '☑' : '☐') : c.tipo === 'scelta' ? esc(c.k ? c.k.slice(4) : '')
+              : val ? esc(val) : (c.k && c.k !== 'fisso' ? '<span style="color:var(--ora)">nel gestionale manca</span>' : ''))
+          + '</td><td>' + (c.pagina !== null && c.rect ? '<button class="btn btn-xs" type="button" data-moddove="' + i + '" title="Mostra dove si trova">📍</button>' : '') + '</td></tr>';
+      }).join('')
+    + '</tbody></table></div>';
+}
+/* Dove sta un campo: la sua pagina disegnata, con il campo evidenziato */
+async function mostraDoveCampo(i) {
+  const c = MOD && MOD.campi[i]; const box = el('mod-dove'); if (!c || !box) return;
+  box.style.display = ''; box.innerHTML = '<span class="hint">Disegno la pagina ' + (c.pagina + 1) + '…</span>';
+  try {
+    const pj = await caricaPdfJs();
+    const pdf = await pj.getDocument({ data: MOD.byte.slice() }).promise;
+    const pg = await pdf.getPage(c.pagina + 1);
+    const vp = pg.getViewport({ scale: 1 });
+    const k = Math.min(1.4, (Math.min(window.innerWidth - 60, 760)) / vp.width), v = pg.getViewport({ scale: k });
+    const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height;
+    cv.style.maxWidth = '100%'; cv.style.border = '1px solid var(--bord)';
+    await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise;
+    const [x, y, w, h] = c.rect, r = v.convertToViewportRectangle([x, y, x + w, y + h]);
+    const g = cv.getContext('2d'); g.strokeStyle = '#E8590C'; g.lineWidth = 3; g.fillStyle = 'rgba(255,200,0,.35)';
+    const rx = Math.min(r[0], r[2]), ry = Math.min(r[1], r[3]), rw = Math.abs(r[2] - r[0]), rh = Math.abs(r[3] - r[1]);
+    g.fillRect(rx - 3, ry - 3, rw + 6, rh + 6); g.strokeRect(rx - 3, ry - 3, rw + 6, rh + 6);
+    box.innerHTML = '<div class="hint" style="margin-bottom:4px">Pagina ' + (c.pagina + 1) + ': il campo «' + esc(c.nome) + '» è evidenziato in arancione. '
+      + '<button class="btn btn-xs" type="button" data-modchiudidove="1">Chiudi</button></div>';
+    box.appendChild(cv);
+    box.scrollIntoView({ block: 'nearest' });
+  } catch (e) { box.innerHTML = '<span class="hint">Non riesco a disegnare la pagina: ' + esc(e.message || String(e)) + '</span>'; }
+}
+async function salvaAbbinamentiModulo() {
+  if (!MOD || !canW()) return;
+  const abbinamenti = {};
+  MOD.campi.forEach(c => { if (c.k) abbinamenti[c.nome] = c.k === 'fisso' ? { k: 'fisso', fisso: c.fisso || '' } : { k: c.k }; });
+  const pay = { impronta: MOD.impronta, nome: MOD.nomeFile, abbinamenti, updated_at: new Date().toISOString() };
+  const r = MOD.salvatoId
+    ? await SB.from('moduli_pdf').update(pay).eq('id', MOD.salvatoId).select().maybeSingle()
+    : await SB.from('moduli_pdf').insert(Object.assign({ created_by: S.me.id }, pay)).select().maybeSingle();
+  if (r.error) { console.warn('abbinamenti del modulo', r.error); return; }
+  if (r.data) MOD.salvatoId = r.data.id;
+}
+async function compilaModulo() {
+  if (!MOD) return;
+  let L; try { L = await caricaPdfLib(); } catch (e) { return toast('Non riesco a preparare la compilazione: controlla la connessione e riprova.', 'error'); }
+  const ctx = contestoModulo(MOD.pid);
+  const doc = await L.PDFDocument.load(MOD.byte.slice(), { ignoreEncryption: true });
+  const form = doc.getForm();
+  try { if (form.hasXFA && form.hasXFA()) form.deleteXFA(); } catch (e) {}
+  const problemi = [];
+  for (const c of MOD.campi) {
+    if (!c.k) continue;
+    try {
+      if (c.tipo === 'casella') { const f = form.getCheckBox(c.nome); if (c.k === 'spunta') f.check(); continue; }
+      if (c.tipo === 'scelta') { form.getRadioGroup(c.nome).select(c.k.slice(4)); continue; }
+      let v = valoreCampo(c, ctx); if (!v) continue;
+      if (c.tipo === 'tendina') {
+        const f = form.getDropdown(c.nome), o = f.getOptions();
+        const giusta = o.find(x => normCampo(x) === normCampo(v));
+        if (giusta) f.select(giusta); else if (f.isEditable && f.isEditable()) f.select(v); else problemi.push(c.nome + ': «' + v + '» non è fra le scelte');
+        continue;
+      }
+      if (c.maxLen && v.length > c.maxLen) v = v.slice(0, c.maxLen);
+      form.getTextField(c.nome).setText(v);
+    } catch (e) { problemi.push(c.nome + ': ' + (e.message || e)); }
+  }
+  let byte;
+  try { byte = await doc.save(); }
+  catch (e) { /* caratteri che il font del modulo non sa scrivere: si riprova lasciando l'aspetto al lettore PDF */
+    try { byte = await doc.save({ updateFieldAppearances: false }); } catch (e2) { return alert('Non riesco a salvare il modulo compilato: ' + (e2.message || e2)); } }
+  const p = byId(S.projects, MOD.pid) || {};
+  const nome = MOD.nomeFile.replace(/\.pdf$/i, '') + '_' + String(p.codice || 'compilato').replace(/[^\w.-]+/g, '_') + '.pdf';
+  const blob = new Blob([byte], { type: 'application/pdf' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  await salvaAbbinamentiModulo();
+  const n = MOD.campi.filter(c => c.k).length - problemi.length;
+  if (problemi.length) alert('Modulo compilato (' + n + ' campi), ma alcuni non si sono potuti riempire:\n\n• ' + problemi.slice(0, 10).join('\n• '));
+  else toast('Modulo compilato: ' + n + ' campi. Controllalo prima di firmarlo e inviarlo.', 'success');
 }
 
 function statBox(l, v, alert) {
@@ -14819,7 +15384,7 @@ const TABELLE_COPIA = ['profiles', 'clienti', 'enti_pa', 'projects', 'commessa_f
   'task_messaggi', 'task_comments', 'commessa_fatture', 'commessa_fattura_righe', 'commessa_contratti',
   'commessa_sal', 'commessa_varianti', 'commessa_spese', 'commessa_pratiche', 'pratica_eventi',
   'pratiche_catalogo', 'preventivi', 'preventivo_modelli', 'costi_generali', 'profili_costi',
-  'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni', 'commessa_testatine'];
+  'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf'];
 const CHIAVE_COPIA = 'scs-ultima-copia';
 const TIPO_COPIA = 'SCS Gestionale Progetti - copia di sicurezza';
 const GIORNI_COPIA = 7;
@@ -14956,8 +15521,8 @@ const ORDINE_RIPRISTINO = ['enti_pa', 'clienti', 'projects', 'preventivi', 'comm
   'commessa_fasi', 'commessa_sal', 'commessa_varianti', 'project_fasi', 'project_sottofasi',
   'commessa_pratiche', 'tasks', 'task_messaggi', 'task_comments', 'pratica_eventi',
   'commessa_fatture', 'commessa_fattura_righe', 'commessa_spese', 'time_entries', 'files',
-  'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni', 'commessa_testatine'];
-const NOMI_TABELLE = { commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
+  'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf'];
+const NOMI_TABELLE = { moduli_pdf:'Moduli PDF (abbinamenti)', commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
   preventivi:'Preventivi', commessa_contratti:'Contratti', commessa_fasi:'Fasi', commessa_sal:'SAL',
   commessa_varianti:'Varianti', project_fasi:'Fasi (vecchio schema)', project_sottofasi:'Sottofasi (vecchio schema)',
   commessa_pratiche:'Pratiche', tasks:'Attività', task_messaggi:'Messaggi delle attività',
@@ -16765,6 +17330,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   qsa('.sn').forEach(n => n.onclick = () => go(n.dataset.page));
   el('sn-copia').onclick = scaricaCopia;
+  /* moduli PDF e raccolta dati: i file scelti dall'anagrafica della commessa */
+  document.addEventListener('change', e => {
+    if (e.target.id === 'mod-file') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) apriModuloPdf(f); }
+    if (e.target.id === 'ric-file') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) caricaDatiRicevuti(S.projId, f); }
+  });
+  el('mod-body').addEventListener('change', e => {
+    const i = e.target.dataset.modk; if (i === undefined || !MOD) return;
+    const c = MOD.campi[Number(i)]; c.k = e.target.value; c.proposto = false; disegnaModulo();
+  });
+  el('mod-body').addEventListener('input', e => {
+    const i = e.target.dataset.modf; if (i === undefined || !MOD) return;
+    MOD.campi[Number(i)].fisso = e.target.value;
+  });
+  el('mod-body').addEventListener('click', e => {
+    const d = e.target.closest('[data-moddove]'); if (d) return mostraDoveCampo(Number(d.dataset.moddove));
+    if (e.target.closest('[data-modchiudidove]')) { el('mod-dove').style.display = 'none'; el('mod-dove').innerHTML = ''; }
+  });
+  el('mod-go').onclick = compilaModulo;
+  el('rac-body').addEventListener('click', e => { const b = e.target.closest('[data-raccopia]'); if (b) copiaLinkRaccolta(b.dataset.raccopia); });
+  el('ric-ok').onclick = confermaDatiRicevuti;
   /* sul telefono il cassetto del menu si chiude: dietro c'e' la pagina che lavora */
   el('sn-ripr').onclick = () => { if (!isAd()) return; chiudiMenu(); el('ripr-file').value = ''; el('ripr-file').click(); };
   el('ripr-file').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) apriRipristino(f); };
@@ -17255,6 +17840,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'fattstd')  return scaglioniStandard(S.projId);
       if (a === 'fattprev') return scaglioniDalPreventivo(S.projId);
       if (/^tt/.test(a))    return azioneTestatina(a, Number(n.dataset.tti));
+      if (a === 'raclink')  return apriLinkRaccolta(S.projId);
       if (a === 'nuovaspesa') return openSpesa(null, S.projId);
       if (a === 'nuovoesterno') return openOre(S.projId, null, 'ext');
       if (a === 'expand')   { fasiOf(S.projId).forEach(x => S.openGrp.add(x.id)); return render(); }

@@ -24,6 +24,9 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   /* solo i file del sito, solo in lettura: database e CDN non si toccano */
   if (r.method !== 'GET' || u.origin !== self.location.origin) return;
+  /* la pagina di raccolta dati (per clienti e imprese) non e' l'app: non
+     deve prendere il posto della copia salvata del gestionale */
+  if (/raccolta-dati\.html$/.test(u.pathname)) return;
   e.respondWith(fetch(r).then(risp => {
     if (risp.ok && (r.mode === 'navigate' || FILE.some(f => u.pathname.endsWith(f.slice(1))))) {
       const copia = risp.clone();

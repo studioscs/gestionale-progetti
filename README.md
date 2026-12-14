@@ -73,7 +73,8 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 52. [`sql/053_sezioni_commesse.sql`](sql/053_sezioni_commesse.sql) — le commesse divise in sezioni (progetti, perizie, CTU/CTP, gare, propedeutiche)
 53. [`sql/054_quantita_servizi.sql`](sql/054_quantita_servizi.sql) — la quantità nelle righe dei servizi di fattura e proforma
 54. [`sql/055_testatine_elaborati.sql`](sql/055_testatine_elaborati.sql) — le testatine (frontespizi) degli elaborati di una commessa
-55. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
+55. [`sql/056_moduli_pdf.sql`](sql/056_moduli_pdf.sql) — moduli PDF dei Comuni: gli abbinamenti fra campi e dati si ricordano (`moduli_pdf`); i dati ricevuti da cliente e impresa nella commessa (`projects.dati_scia`)
+56. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -1208,6 +1209,33 @@ chi la chiama e numera solo le fatture che quella persona può già modificare.
 Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
+
+## Moduli PDF dei Comuni e raccolta dati (migrazione 056)
+
+Nella commessa, scheda **Anagrafica**, il riquadro **«Dati per SCIA e moduli»**:
+
+- **Compila modulo PDF**: si sceglie il modulo del Comune (un PDF con i campi da
+  compilare). L'app legge i campi e propone per ciascuno il dato giusto,
+  riconoscendolo dal nome («codice fiscale richiedente», «foglio», «PEC
+  tecnico», «impresa esecutrice»…): committente, immobile e catasto, commessa,
+  studio, dati ricevuti da cliente e impresa. I campi con nomi senza senso
+  («Testo1») si abbinano a mano; il pulsante 📍 mostra dove stanno nel modulo.
+  Si può anche scrivere un testo fisso. «Compila e scarica» dà il PDF riempito,
+  ancora modificabile. Tutto avviene nel browser (pdf-lib, pdf.js): niente
+  servizi esterni, niente costi, il modulo non si salva da nessuna parte. Gli
+  abbinamenti si ricordano (`moduli_pdf`): lo stesso modulo, la volta dopo, è
+  già pronto. I PDF «piatti» (senza campi) e i moduli solo XFA non si possono
+  compilare così.
+- **Link per raccolta dati**: un link per il **cliente** e uno per
+  l'**impresa**, da mandare con WhatsApp o email. Apre `raccolta-dati.html`
+  (pubblicata accanto al gestionale) con i dati già noti scritti; chi compila
+  preme «Invia allo studio» e rimanda un file. I dati viaggiano nel link dopo
+  il `#`, che non arriva a nessun server, e la pagina non ha accesso al
+  database.
+- **Carica dati ricevuti**: si carica quel file; tutti i dati entrano nella
+  commessa (`dati_scia`, mostrati nel riquadro) e si sceglie quali portare
+  anche nella scheda del cliente e nella commessa (spuntati quelli che
+  mancavano; quelli diversi li decidi tu).
 
 ## La parte economica solo all'amministrazione (migrazione 057)
 
