@@ -699,12 +699,13 @@ function launchOpts(){
     await isaScelta(); await p.click('#fa-save2'); await p.waitForTimeout(900);
     const g=await p.evaluate(()=>{ const r=__DB.commessa_fattura_righe.find(x=>/ENEA/.test(x.descrizione));
       const f=r&&__DB.commessa_fatture.find(x=>x.id===r.fattura_id);
-      const d=f&&Object.assign(datiFattura(f),{numero:'99/FE',data:todayISO(),progressivo:99});
-      const x=d?xmlDaDati(d).xml||'':'';
+      const d=f&&Object.assign(datiFattura(f),{numero:'99/FE',data:todayISO(),progressivo:99,pa:false,cliente:'Prova Srl',
+        clientePiva:'01234567890',clienteInd:'Via Roma 1',clienteCap:'62019',clienteCom:'Recanati',clienteProv:'MC',destinatario:'ABC1234',clienteNazione:'IT'});
+      const rx=d?xmlDaDati(d):{}; const x=rx.xml||''; window.__ERRQ=rx.errori;
       const linea=(x.match(/<DettaglioLinee>(?:(?!<\/DettaglioLinee>).)*ENEA(?:(?!<\/DettaglioLinee>).)*<\/DettaglioLinee>/)||[''])[0];
       return {imp:r&&r.importo, q:r&&r.quantita, linea, pdf:JSON.stringify(pdfDefinizione(docProforma(d)))}; });
     must(g.imp===600&&g.q===2,'salvata: importo '+g.imp+', quantità '+g.q);
-    must(/<Quantita>2\.00<\/Quantita><PrezzoUnitario>300\.00<\/PrezzoUnitario><PrezzoTotale>600\.00<\/PrezzoTotale>/.test(g.linea),'riga XML: '+g.linea);
+    must(/<Quantita>2\.00<\/Quantita><PrezzoUnitario>300\.00<\/PrezzoUnitario><PrezzoTotale>600\.00<\/PrezzoTotale>/.test(g.linea),'riga XML: '+g.linea+' errori: '+JSON.stringify(await p.evaluate(()=>window.__ERRQ)));
     must(/ENEA/.test(g.pdf)&&/"2"|"text":"2"|2,00|"2,00"/.test(g.pdf),'nel PDF manca la quantità 2');
     /* riaprendo, quantità e prezzo sono quelli scritti */
     await p.locator('tbody tr[data-fatt]').first().click(); await p.waitForSelector('#m-fatt.show');
@@ -5611,11 +5612,11 @@ function launchOpts(){
     await p.fill('#fa-desc','Acconto pratica SCIA');
     for(let i=0;i<3;i++){ await p.click('#fa-addriga'); }
     const riga=(i,k)=>'#fa-righe [data-frig="'+i+'"][data-fk="'+k+'"]';
-    await p.fill(riga(0,'descrizione'),'Progetto e presentazione SCIA'); await p.fill(riga(0,'importo'),'1000');
+    await p.fill(riga(0,'descrizione'),'Progetto e presentazione SCIA'); await p.fill(riga(0,'unitario'),'1000');
     await p.fill(riga(1,'descrizione'),'Spese diritti di segreteria Comune di Recanati anticipati per vs. conto');
-    await p.press(riga(1,'descrizione'),'Tab'); await p.fill(riga(1,'importo'),'80');
+    await p.press(riga(1,'descrizione'),'Tab'); await p.fill(riga(1,'unitario'),'80');
     await p.fill(riga(2,'descrizione'),'Marca da bollo deposito sismico'); await p.press(riga(2,'descrizione'),'Tab');
-    await p.fill(riga(2,'importo'),'16');
+    await p.fill(riga(2,'unitario'),'16');
     const ck=await p.evaluate(()=>FATT_RIGHE.map(r=>!!r.art15));
     must(JSON.stringify(ck)==='[false,true,true]','riconoscimento automatico: '+JSON.stringify(ck));
     must(/spese art\. 15 esenti 96,00/.test(await p.textContent('#fa-calc')),'il calcolo non separa le spese: '+await p.textContent('#fa-calc'));
