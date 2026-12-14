@@ -72,6 +72,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 51. [`sql/052_clienti_esteri.sql`](sql/052_clienti_esteri.sql) — clienti stranieri: la nazione del cliente in anagrafica e nella commessa
 52. [`sql/053_sezioni_commesse.sql`](sql/053_sezioni_commesse.sql) — le commesse divise in sezioni (progetti, perizie, CTU/CTP, gare, propedeutiche)
 53. [`sql/054_quantita_servizi.sql`](sql/054_quantita_servizi.sql) — la quantità nelle righe dei servizi di fattura e proforma
+54. [`sql/055_testatine_elaborati.sql`](sql/055_testatine_elaborati.sql) — le testatine (frontespizi) degli elaborati di una commessa
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -1206,6 +1207,34 @@ chi la chiama e numera solo le fatture che quella persona può già modificare.
 Tutte le funzioni hanno lo schema di ricerca fissato. Le migrazioni precedenti
 sono state aggiornate (`private.is_admin()` e così via): **dalla 037 in poi
 una migrazione nuova deve usare `private.` per queste funzioni.**
+
+## Testatine degli elaborati (migrazione 055)
+
+Nella commessa, scheda **Testatine**: il frontespizio di ogni elaborato di progetto
+(A4 verticale, come quello dello studio).
+
+- **Dati comuni**, scritti una volta: comune, luogo, catasto (proposti dalla
+  commessa), oggetto (proposto dall'oggetto del servizio), progettisti (uno per
+  riga; una commessa nuova riprende quelli dell'ultima testatina fatta), scala,
+  data e fino a quattro revisioni. **Committente** e **codice commessa** vengono
+  dalla commessa e non si riscrivono.
+- **Immagine in alto**: «Inserisci immagine» la carica (ridotta a 2000 px, in JPEG)
+  e la adatta da sola allo spazio bianco, centrata e senza deformarla.
+- **Riquadri**: nell'anteprima si **trascinano le linee tratteggiate blu** (spazio
+  immagine, colonna dei progettisti, comune/luogo, committente, elaborato, tabella
+  in basso); oppure si scrivono le misure in mm. «Misure di partenza» rimette le
+  misure iniziali.
+- **Elenco elaborati**: numero (es. `1_E.3`), categoria (prima riga, es.
+  «ELABORATI AMMINISTRATIVI», ripresa dal precedente) e nome (seconda riga).
+- **Stampa**: «PDF di tutti gli elaborati» fa un PDF con una pagina per elaborato;
+  «Un PDF per elaborato» ne scarica uno per ciascuno; il tasto PDF sulla riga fa
+  solo quello. Fra una testatina e l'altra cambiano solo numero e nome.
+
+Tutto si salva da solo poco dopo ogni modifica (c'è anche «Salva»). I loghi dello
+studio e della certificazione sono in `icons/logo-scs.png` e
+`icons/logo-certificazione.png`; il piede riporta i dati dello studio. La tabella
+`commessa_testatine` (una riga per commessa) ha le regole d'accesso delle altre
+tabelle della commessa ed entra in copia di sicurezza e ripristino.
 
 ## Progetti divisi in sezioni (migrazione 053)
 

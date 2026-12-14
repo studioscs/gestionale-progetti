@@ -4482,6 +4482,43 @@ function launchOpts(){
     must(at[0].preventivo_id===PVC.id&&at[0].riferimento.indexOf('Preventivo n. '+PVC.num+' del ')===0,'riferimento al preventivo: '+at[0].riferimento);
     must(/^A\. .* — /.test(at[0].note||''),'voci del preventivo non riportate nelle note: '+at[0].note);
   });
+  await t('testatine: dati comuni, elenco elaborati, un PDF con una pagina per elaborato',async()=>{
+    const pid=await p.evaluate(async()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      const {data}=await SB.from('projects').insert({codice:'2025_96',name:'2025_96_COMUNE DI PROVA_SCUOLA',status:'attivo',
+        client:'COMUNE DI PROVA',comune:'Recanati',provincia:'MC',indirizzo:'Via Costa',dati_catastali:'FG. 14 P.LLA 1379',
+        oggetto_servizio:'Realizzazione nuova scuola elementare'}).select().single();
+      await loadAll(true); goProject(data.id,'testatine'); return data.id; });
+    await p.waitForTimeout(800);
+    const g0=await p.evaluate(()=>({comune:(document.querySelector('[data-tt="comune"]')||{}).value, ogg:(document.querySelector('[data-tt="oggetto"]')||{}).value,
+      svg:!!el('tt-svg'), txt:el('page').textContent}));
+    must(g0.svg&&g0.comune==='RECANATI (MC)'&&/scuola elementare/.test(g0.ogg),'dati di partenza dalla commessa: '+JSON.stringify(g0).slice(0,200));
+    must(/COMUNE DI PROVA/.test(g0.txt)&&/2025_96/.test(g0.txt),'committente e codice dalla commessa non mostrati');
+    await p.fill('[data-tt="progettisti"]','arch. UNO\ning. DUE');
+    for(const [n,c,t2] of [['1_E.3','ELABORATI AMMINISTRATIVI','COMPUTO METRICO ESTIMATIVO'],['1_E.4','','ELENCO PREZZI'],['1_E.5','','CAPITOLATO']]){
+      await p.click('[data-act="ttaddel"]'); await p.waitForTimeout(200);
+      const i=await p.evaluate(()=>TT.dati.elaborati.length-1);
+      await p.fill('[data-ttel="numero|'+i+'"]',n); if(c) await p.fill('[data-ttel="categoria|'+i+'"]',c);
+      await p.fill('[data-ttel="titolo|'+i+'"]',t2); await p.dispatchEvent('[data-ttel="titolo|'+i+'"]','change');
+    }
+    /* la categoria passa all'elaborato aggiunto dopo */
+    must(await p.inputValue('[data-ttel="categoria|2"]')==='ELABORATI AMMINISTRATIVI','la categoria non si ripete sul nuovo elaborato');
+    /* una linea trascinata: lo spazio dell'immagine cresce */
+    const box=await p.locator('#tt-svg').boundingBox(), k=box.width/210;
+    await p.mouse.move(box.x+100*k,box.y+105*k); await p.mouse.down(); await p.mouse.move(box.x+100*k,box.y+120*k,{steps:4}); await p.mouse.up();
+    await p.waitForTimeout(1300);
+    const g1=await p.evaluate(pid=>{ const r=__DB.commessa_testatine.find(x=>x.project_id===pid);
+      return r&&{n:r.dati.elaborati.length,img:r.dati.layout&&r.dati.layout.img,prog:r.dati.progettisti}; },pid);
+    must(g1&&g1.n===3&&g1.img>110&&/ing\. DUE/.test(g1.prog),'non salvato da solo, o riquadro non spostato: '+JSON.stringify(g1));
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}).catch(()=>null),p.click('[data-act="ttstampa"]')]);
+    must(dl,'nessun PDF scaricato');
+    const pdf=await pdfParse(fs.readFileSync(await dl.path()));
+    must(pdf.numpages===3,'pagine del PDF: '+pdf.numpages);
+    must(/1_E\.3/.test(pdf.text)&&/1_E\.5/.test(pdf.text)&&/CAPITOLATO/.test(pdf.text)&&/COMUNE DI PROVA/.test(pdf.text)&&/2025_96/.test(pdf.text),'testo del PDF: '+pdf.text.slice(0,300));
+    /* riaprendo la commessa i dati ci sono */
+    await p.evaluate(()=>{ TT=null; go('projects'); }); await p.waitForTimeout(200);
+    await p.evaluate(pid=>goProject(pid,'testatine'),pid); await p.waitForTimeout(800);
+    must(await p.evaluate(()=>TT&&TT.dati.elaborati.length)===3,'riaprendo, l elenco non c è');
+  });
   await t('Progetti divisi in sezioni: la fila filtra e conta',async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); S.psez=''; go('projects'); });
     await p.waitForTimeout(400);

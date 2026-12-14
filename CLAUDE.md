@@ -143,6 +143,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   per una fattura emessa.
 - **Spese anticipate** (diritti di segreteria, bolli, catasto): esenti IVA
   art. 15 DPR 633/72, natura N1, fuori da imponibile, cassa e IVA.
+- **Testatine degli elaborati** (055): `commessa_testatine`, una riga per
+  commessa (dati comuni + elenco elaborati + misure dei riquadri in `dati`,
+  immagine ridotta in `immagine`); committente e codice dalla commessa; la
+  stessa geometria (`geomTestatina`) per anteprima e PDF.
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.

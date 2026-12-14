@@ -205,9 +205,9 @@ const SCHERMI=[
       const fuori=[];
       /* le chiavi vere delle schede: 'fatture', non 'fatturazione' - con un
          nome sbagliato la pagina resta vuota e il controllo non prova niente */
-      for(const tab of ['avanzamento','pratiche','fatture','contabilita','anagrafica','ore']){
+      for(const tab of ['avanzamento','pratiche','fatture','contabilita','anagrafica','testatine','ore']){
         await p.evaluate(x=>{ S.tab=x; render(); },tab);
-        await p.waitForTimeout(250);
+        await p.waitForTimeout(tab==='testatine'?700:250);
         const vuota=await p.evaluate(()=>document.getElementById('page').innerHTML.length<400);
         must(!vuota,'la scheda '+tab+' non disegna niente: nome della scheda sbagliato?');
         const s=await p.evaluate(SBORDANO);

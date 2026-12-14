@@ -1758,7 +1758,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.01';
+const VERSIONE = '2026.12.14.02';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2020,7 +2020,8 @@ const MIGRAZIONI = {
   '044_motivo_incasso':      ['motivo_incasso'],
   '052_clienti_esteri':      ['nazione','cliente_nazione'],
   '053_sezioni_commesse':    ['sezione'],
-  '054_quantita_servizi':    ['quantita']
+  '054_quantita_servizi':    ['quantita'],
+  '055_testatine_elaborati': ['commessa_testatine']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -12323,6 +12324,7 @@ function rProject() {
     ['fatture',     'Fatturazione', fattureOf(p.id).length],
     ['contabilita', 'Contabilità & SAL', salOf(p.id).length || null],
     ['anagrafica',  'Anagrafica', null],
+    ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
     ['ore',         'Ore / costi esterni', null]
   ];
   el('top-act').innerHTML = bdg(p.status, ST_PROJ)
@@ -12369,12 +12371,416 @@ function rProject() {
     body += contabilitaPanel(p);
   } else if (S.tab === 'anagrafica') {
     body += anagraficaPanel(p);
+  } else if (S.tab === 'testatine') {
+    body += testatinePanel(p);
   } else if (S.tab === 'ore') {
     body += (isAd() ? costoPanel(p.id) + '<div style="height:16px"></div>' : '')
           + esterniPanel(p.id) + orePanel(p.id);
   }
   el('page').innerHTML = body;
+  if (S.tab === 'testatine') legaTestatine();
 }
+/* ===========================================================================
+   TESTATINE DEGLI ELABORATI (migrazione 055)
+   Il frontespizio di ogni elaborato di progetto: i dati comuni si scrivono una
+   volta (comune, luogo, catasto, oggetto, progettisti, scala, data, revisioni),
+   il committente viene dalla commessa, e per ogni elaborato dell'elenco cambia
+   solo il numero e il nome. In alto uno spazio bianco per un'immagine, che si
+   adatta da sola; i riquadri si allargano e si abbassano trascinando le loro
+   linee nell'anteprima (o scrivendo le misure in mm). Alla fine un PDF con una
+   pagina per elaborato, o un PDF per ciascuno.
+   La pagina e' A4 verticale; tutte le misure sono in mm. La stessa geometria
+   (geomTestatina) disegna l'anteprima e il PDF: non possono dire cose diverse.
+   =========================================================================== */
+const TT_LAYOUT = { img: 100, sx: 62, loc: 20, com: 15, elab: 22, tab: 50 };
+const TT_LIMITI = { img: [20, 170], sx: [40, 110], loc: [12, 45], com: [10, 40], elab: [14, 45], tab: [40, 80] };
+let TT = null;   /* { pid, id, dati, immagine, carico } */
+
+function testatinaVuota(p) {
+  return {
+    comune: [p.comune, p.provincia ? '(' + p.provincia + ')' : ''].filter(Boolean).join(' ').toUpperCase(),
+    luogo: String(p.indirizzo || '').toUpperCase(),
+    catasto: p.dati_catastali ? 'DATI CATASTALI ' + String(p.dati_catastali).toUpperCase() : '',
+    oggetto: p.oggetto_servizio || '',
+    progettisti: '', scala: '', data: todayISO(),
+    revisioni: [{ rev: '00', data: todayISO(), motivo: 'Prima emissione', esecutore: '' }],
+    elaborati: [], layout: Object.assign({}, TT_LAYOUT), img: null
+  };
+}
+const ttLayout = d => { const L = Object.assign({}, TT_LAYOUT, (d && d.layout) || {});
+  Object.keys(TT_LIMITI).forEach(k => { L[k] = Math.min(TT_LIMITI[k][1], Math.max(TT_LIMITI[k][0], Number(L[k]) || TT_LAYOUT[k])); });
+  return L; };
+
+/* La geometria della pagina, in mm */
+function geomTestatina(L) {
+  const X0 = 5, Y0 = 5, W = 200, H = 287, PIEDE = 5;
+  const yMid = Y0 + L.img, yTab = Y0 + H - PIEDE - L.tab, yPiede = Y0 + H - PIEDE;
+  const xR = X0 + L.sx;
+  const yLoc = yMid + L.loc, yCom = yLoc + L.com, yElab = yTab - L.elab;
+  /* il riquadro dell'oggetto prende quello che resta: almeno 12 mm */
+  const ogg = yElab - yCom;
+  const col = [0.29, 0.24, 0.24, 0.23].map(f => f * W);
+  const cx = [X0, X0 + col[0], X0 + col[0] + col[1], X0 + col[0] + col[1] + col[2], X0 + W];
+  const hHead = 8, hVal = Math.max(12, L.tab - 8 - 6 - 4 * 5.5), yVal = yTab + hHead, yRevH = yVal + hVal;
+  const hRiga = (yPiede - yRevH - 6) / 4;
+  return { X0, Y0, W, H, yMid, yTab, yPiede, xR, yLoc, yCom, yElab, ogg, cx, hHead, yVal, yRevH, hRiga,
+    xRev: X0 + col[0] * 0.4 };
+}
+
+/* --- caricamento e salvataggio --- */
+async function caricaTestatina(pid) {
+  const p = byId(S.projects, pid); if (!p) return;
+  TT = { pid, id: null, dati: testatinaVuota(p), immagine: null, carico: false };
+  const { data, error } = await SB.from('commessa_testatine').select('*').eq('project_id', pid).maybeSingle();
+  if (error) { TT.errore = error.message || String(error); TT.carico = true; return render(); }
+  if (data) {
+    TT.id = data.id; TT.immagine = data.immagine || null;
+    TT.dati = Object.assign(testatinaVuota(p), data.dati || {});
+  } else {
+    /* commessa nuova: i progettisti dell'ultima testatina fatta, che di solito sono gli stessi */
+    const { data: ult } = await SB.from('commessa_testatine').select('dati').order('updated_at', { ascending: false }).limit(1);
+    const u = ult && ult[0] && ult[0].dati;
+    if (u && u.progettisti) TT.dati.progettisti = u.progettisti;
+  }
+  TT.carico = true;
+  if (S.page === 'project' && S.projId === pid && S.tab === 'testatine') render();
+}
+async function salvaTestatina(silenzioso) {
+  if (!TT || !canW()) return false;
+  leggiCampiTestatina();
+  const pay = { project_id: TT.pid, dati: TT.dati, immagine: TT.immagine, updated_at: new Date().toISOString() };
+  const r = TT.id
+    ? await SB.from('commessa_testatine').update(pay).eq('id', TT.id).select().maybeSingle()
+    : await SB.from('commessa_testatine').insert(Object.assign({ created_by: S.me.id }, pay)).select().maybeSingle();
+  if (r.error) { sbErr(r.error, 'testatina'); return false; }
+  if (r.data) TT.id = r.data.id;
+  if (!silenzioso) toast('Testatina salvata', 'success');
+  return true;
+}
+/* i campi della pagina dentro TT.dati (chiamata prima di ridisegnare o salvare) */
+function leggiCampiTestatina() {
+  if (!TT) return;
+  qsa('[data-tt]').forEach(i => { TT.dati[i.dataset.tt] = i.value; });
+  qsa('[data-ttrev]').forEach(i => { const [k, n] = i.dataset.ttrev.split('|');
+    (TT.dati.revisioni[Number(n)] || (TT.dati.revisioni[Number(n)] = {}))[k] = i.value; });
+  qsa('[data-ttel]').forEach(i => { const [k, n] = i.dataset.ttel.split('|');
+    if (TT.dati.elaborati[Number(n)]) TT.dati.elaborati[Number(n)][k] = i.value; });
+  qsa('[data-ttl]').forEach(i => { TT.dati.layout = TT.dati.layout || {}; TT.dati.layout[i.dataset.ttl] = Number(i.value) || TT_LAYOUT[i.dataset.ttl]; });
+}
+
+/* L'immagine: ridotta a 2000 px di lato e in JPEG, perche' viaggi leggera */
+function caricaImmagineTestatina(file) {
+  if (!file || !/^image\//.test(file.type)) return toast('Scegli un’immagine (JPG o PNG).', 'error');
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 2000 / Math.max(im.width, im.height));
+      const w = Math.round(im.width * k), h = Math.round(im.height * k);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+      leggiCampiTestatina();
+      TT.immagine = cv.toDataURL('image/jpeg', 0.85);
+      TT.dati.img = { w, h };
+      render(); salvaTestatinaPresto();
+      toast('Immagine inserita', 'success');
+    };
+    im.onerror = () => toast('Non riesco a leggere questa immagine.', 'error');
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+/* --- l'anteprima: SVG con le linee che si trascinano --- */
+function svgTestatina(d, img, p) {
+  const L = ttLayout(d), G = geomTestatina(L), el1 = (d.elaborati || [])[0] || {};
+  const r = (x, y, w, h, extra) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="none" stroke="#222" stroke-width="0.35"' + (extra || '') + '/>';
+  const ln = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#222" stroke-width="0.3"/>';
+  const tx = (x, y, s, size, extra) => '<text x="' + x + '" y="' + y + '" font-size="' + (size || 3) + '" ' + (extra || '') + '>' + esc(s) + '</text>';
+  const man = (k, x1, y1, x2, y2, cur) => '<line class="tt-man" data-man="' + k + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2
+    + '" stroke="rgba(31,56,100,.0)" stroke-width="4" style="cursor:' + cur + '"/>'
+    + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#2F6FD6" stroke-width="0.6" stroke-dasharray="2 1.5" pointer-events="none"/>';
+  const cent = (x, w, y, s, size, extra) => '<text x="' + (x + w / 2) + '" y="' + y + '" font-size="' + (size || 3) + '" text-anchor="middle" ' + (extra || '') + '>' + esc(s) + '</text>';
+  return '<svg id="tt-svg" viewBox="0 0 210 297" style="width:100%;max-width:520px;background:#fff;border:1px solid var(--bord);touch-action:none;font-family:Helvetica,Arial,sans-serif">'
+    + r(G.X0, G.Y0, G.W, G.H)
+    + (img ? '<image href="' + img + '" x="' + (G.X0 + 1) + '" y="' + (G.Y0 + 1) + '" width="' + (G.W - 2) + '" height="' + (L.img - 2) + '" preserveAspectRatio="xMidYMid meet"/>'
+           : cent(G.X0, G.W, G.Y0 + L.img / 2, 'Spazio per l’immagine', 4, 'fill="#9AA5B1"'))
+    + ln(G.X0, G.yMid, G.X0 + G.W, G.yMid)
+    + ln(G.xR, G.yMid, G.xR, G.yTab)
+    + ln(G.xR, G.yLoc, G.X0 + G.W, G.yLoc) + ln(G.xR, G.yCom, G.X0 + G.W, G.yCom) + ln(G.xR, G.yElab, G.X0 + G.W, G.yElab)
+    + ln(G.X0, G.yTab, G.X0 + G.W, G.yTab) + ln(G.X0, G.yVal, G.X0 + G.W, G.yVal)
+    + ln(G.X0, G.yRevH, G.cx[3], G.yRevH)
+    + [1, 2, 3].map(i => ln(G.cx[i], G.yTab, G.cx[i], G.yPiede)).join('')
+    + ln(G.xRev, G.yRevH, G.xRev, G.yPiede)
+    + [0, 1, 2, 3].map(i => ln(G.X0, G.yRevH + 6 + i * G.hRiga, G.cx[3], G.yRevH + 6 + i * G.hRiga)).join('')
+    + ln(G.X0, G.yPiede, G.X0 + G.W, G.yPiede)
+    + tx(G.xR + 3, G.yMid + 5, 'Comune:  ' + (d.comune || ''), 2.8) + tx(G.xR + 3, G.yMid + 9.5, 'Luogo:  ' + (d.luogo || ''), 2.8)
+    + tx(G.xR + 3, G.yMid + 14, 'Catasto:  ' + (d.catasto || ''), 2.8)
+    + tx(G.xR + 3, G.yLoc + 6, 'Committente:  ' + ((p && p.client) || ''), 2.8)
+    + tx(G.xR + 3, G.yCom + 6, 'Oggetto:  ' + String(d.oggetto || '').slice(0, 70) + (String(d.oggetto || '').length > 70 ? '…' : ''), 2.6)
+    + tx(G.xR + 3, G.yElab + 6, 'Elaborato:  ' + (el1.categoria || ''), 3) + tx(G.xR + 21, G.yElab + 11, el1.titolo || '', 2.6, 'font-style="italic"')
+    + cent(G.X0, G.xR - G.X0, G.yMid + 30, 'Progettisti', 3)
+    + String(d.progettisti || '').split('\n').filter(Boolean).slice(0, 12).map((n, i) => tx(G.X0 + 4, G.yMid + 36 + i * 5, n, 2.6)).join('')
+    + cent(G.X0, G.xR - G.X0, G.yMid + 14, 'LOGO STUDIO', 3, 'fill="#9AA5B1"') + cent(G.X0, G.xR - G.X0, G.yTab - 8, 'LOGO CERTIFICAZIONE', 2.6, 'fill="#9AA5B1"')
+    + ['Commessa', 'Scala disegni', 'Data', 'Elaborato'].map((s, i) => cent(G.cx[i], G.cx[i + 1] - G.cx[i], G.yTab + 5.5, s, 3)).join('')
+    + cent(G.cx[0], G.cx[1] - G.cx[0], G.yVal + G.hHead, (p && p.codice) || '', 5, 'font-weight="bold"')
+    + cent(G.cx[1], G.cx[2] - G.cx[1], G.yVal + G.hHead, d.scala || '', 3)
+    + cent(G.cx[2], G.cx[3] - G.cx[2], G.yVal + G.hHead, d.data ? fdate(d.data) : '', 3)
+    + cent(G.cx[3], G.cx[4] - G.cx[3], G.yVal + 18, el1.numero || 'N.', 6, 'font-weight="bold"')
+    /* le maniglie: si trascinano */
+    + man('img', G.X0, G.yMid, G.X0 + G.W, G.yMid, 'ns-resize')
+    + man('sx', G.xR, G.yMid, G.xR, G.yTab, 'ew-resize')
+    + man('loc', G.xR, G.yLoc, G.X0 + G.W, G.yLoc, 'ns-resize')
+    + man('com', G.xR, G.yCom, G.X0 + G.W, G.yCom, 'ns-resize')
+    + man('elab', G.xR, G.yElab, G.X0 + G.W, G.yElab, 'ns-resize')
+    + man('tab', G.X0, G.yTab, G.X0 + G.W, G.yTab, 'ns-resize')
+    + '</svg>';
+}
+/* Trascinando una linea cambia la misura del riquadro che le sta sopra (o accanto) */
+function legaManiglieTestatina() {
+  const svg = el('tt-svg'); if (!svg || !canW()) return;
+  let k = null, y0 = 0, x0 = 0, L0 = null;
+  const mm = e => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * 210 / r.width, y: (e.clientY - r.top) * 297 / r.height }; };
+  svg.addEventListener('pointerdown', e => {
+    const m = e.target.closest('[data-man]'); if (!m) return;
+    leggiCampiTestatina();
+    k = m.dataset.man; const q = mm(e); x0 = q.x; y0 = q.y; L0 = ttLayout(TT.dati);
+    svg.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!k) return;
+    const q = mm(e), dy = q.y - y0, dx = q.x - x0, L = Object.assign({}, L0);
+    if (k === 'img') L.img = L0.img + dy;
+    else if (k === 'sx') L.sx = L0.sx + dx;
+    else if (k === 'loc') L.loc = L0.loc + dy;
+    else if (k === 'com') L.com = L0.com + dy;
+    else if (k === 'elab') L.elab = L0.elab - dy;
+    else if (k === 'tab') L.tab = L0.tab - dy;
+    /* il riquadro dell'oggetto non scende sotto i 12 mm */
+    const cand = ttLayout({ layout: L });
+    if (geomTestatina(cand).ogg >= 12) TT.dati.layout = cand;
+    ridisegnaAnteprimaTestatina();
+  });
+  const fine = () => { if (!k) return; k = null; ridisegnaAnteprimaTestatina(); salvaTestatinaPresto(); };
+  svg.addEventListener('pointerup', fine); svg.addEventListener('pointercancel', fine);
+}
+/* Si ridisegna il contenuto dell'anteprima, non l'elemento: chi sta
+   trascinando non perde la presa */
+function ridisegnaAnteprimaTestatina() {
+  const svg = el('tt-svg'); if (!svg || !TT) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = svgTestatina(TT.dati, TT.immagine, byId(S.projects, TT.pid));
+  svg.innerHTML = tmp.firstChild.innerHTML;
+  const L = ttLayout(TT.dati);
+  qsa('[data-ttl]').forEach(i => { if (document.activeElement !== i) i.value = Math.round(L[i.dataset.ttl]); });
+}
+/* Quello che si scrive si salva da solo poco dopo */
+function salvaTestatinaPresto() {
+  if (!TT || !canW()) return;
+  clearTimeout(TT.timer);
+  TT.timer = setTimeout(() => salvaTestatina(true), 900);
+}
+function legaTestatine() {
+  if (!TT || !el('tt-svg')) return;
+  legaManiglieTestatina();
+  const f = el('tt-img'); if (f) f.onchange = e => { caricaImmagineTestatina(e.target.files && e.target.files[0]); e.target.value = ''; };
+  const pg = el('page');
+  pg.oninput = e => { if (!e.target.closest('[data-tt],[data-ttrev],[data-ttel],[data-ttl]')) return;
+    leggiCampiTestatina(); ridisegnaAnteprimaTestatina(); };
+  pg.onchange = e => { if (!e.target.closest('[data-tt],[data-ttrev],[data-ttel],[data-ttl]')) return;
+    leggiCampiTestatina(); ridisegnaAnteprimaTestatina(); salvaTestatinaPresto(); };
+}
+async function azioneTestatina(a, i) {
+  if (!TT) return;
+  leggiCampiTestatina();
+  if (a === 'ttsalva') return salvaTestatina();
+  if (a === 'ttstampa') return stampaTestatine('tutti');
+  if (a === 'ttstampauno') return stampaTestatine('uno');
+  if (a === 'ttpdf') return stampaTestatine('tutti', i);
+  if (!canW()) return;
+  if (a === 'tttogliimg') { if (!confirm('Tolgo l’immagine dalle testatine?')) return; TT.immagine = null; TT.dati.img = null; }
+  else if (a === 'ttlayoutbase') TT.dati.layout = Object.assign({}, TT_LAYOUT);
+  else if (a === 'ttaddel') { const ult = (TT.dati.elaborati || []).slice(-1)[0];
+    TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '' }]); }
+  else if (a === 'ttdel') { const x = TT.dati.elaborati[i]; if (!x) return;
+    if ((x.numero || x.titolo) && !confirm('Tolgo «' + [x.numero, x.titolo].filter(Boolean).join(' · ') + '» dall’elenco?')) return;
+    TT.dati.elaborati.splice(i, 1); }
+  render(); salvaTestatinaPresto();
+  if (a === 'ttaddel') { const c = qsa('[data-ttel^="numero|"]'); if (c.length) c[c.length - 1].focus(); }
+}
+
+/* --- la scheda della commessa --- */
+function testatinePanel(p) {
+  if (!TT || TT.pid !== p.id) { caricaTestatina(p.id); return '<div class="card"><div class="empty"><p>Carico le testatine…</p></div></div>'; }
+  if (!TT.carico) return '<div class="card"><div class="empty"><p>Carico le testatine…</p></div></div>';
+  if (TT.errore) return '<div class="card"><div class="wbox">Le testatine non si leggono: ' + esc(TT.errore)
+    + (/does not exist|schema cache/i.test(TT.errore) ? '<br>Va eseguita la migrazione <code>sql/055_testatine_elaborati.sql</code>.' : '') + '</div></div>';
+  const d = TT.dati, w = canW(), dis = w ? '' : ' disabled';
+  const campo = (et, k, ph, tipo) => '<div class="fg"><label class="fl">' + et + '</label><input class="fc" data-tt="' + k + '"' + dis
+    + (tipo ? ' type="' + tipo + '"' : '') + ' placeholder="' + esc(ph || '') + '" value="' + esc(d[k] || '') + '"></div>';
+  const L = ttLayout(d);
+  const misura = (k, et) => '<label style="font-size:12px;display:flex;gap:6px;align-items:center">' + et
+    + ' <input class="fc" type="number" min="' + TT_LIMITI[k][0] + '" max="' + TT_LIMITI[k][1] + '" style="width:72px" data-ttl="' + k + '"' + dis
+    + ' value="' + Math.round(L[k]) + '"> mm</label>';
+  const revs = (d.revisioni || []).concat([{}, {}, {}, {}]).slice(0, 4);
+  const els = d.elaborati || [];
+  return '<div class="card mb16"><div class="card-h"><span class="card-t">Testatine degli elaborati</span>'
+      + '<span class="row" style="gap:6px;flex-wrap:wrap">'
+      + (w ? '<button class="btn btn-sm" data-act="ttsalva">&#128190; Salva</button>' : '')
+      + '<button class="btn btn-p btn-sm" data-act="ttstampa"' + (els.length ? '' : ' disabled') + '>&#128424;&#65039; PDF di tutti gli elaborati (' + els.length + ')</button>'
+      + '<button class="btn btn-sm" data-act="ttstampauno"' + (els.length ? '' : ' disabled') + ' title="Un file PDF per ogni elaborato">Un PDF per elaborato</button>'
+      + '</span></div>'
+    + '<div class="hint" style="margin-bottom:12px">I dati qui sotto valgono per tutti gli elaborati della commessa; per ciascun elaborato cambiano solo il '
+      + '<b>numero</b> e il <b>nome</b>, nell’elenco in fondo. Il <b>committente</b> e il <b>codice commessa</b> vengono dalla commessa: '
+      + '<b>' + esc(p.client || '—') + '</b> · <b>' + esc(p.codice || '—') + '</b>.</div>'
+    + '<div class="g2" style="gap:16px;align-items:start">'
+    + '<div>'
+      + '<div class="fg2">' + campo('Comune', 'comune', 'PORTO SANT’ELPIDIO (FM)') + campo('Luogo', 'luogo', 'VIA COSTA - LOCALITÀ CORVA') + '</div>'
+      + campo('Catasto', 'catasto', 'DATI CATASTALI FG. 14 P.LLA 1379')
+      + '<div class="fg"><label class="fl">Oggetto</label><textarea class="fc" rows="3" data-tt="oggetto"' + dis + '>' + esc(d.oggetto || '') + '</textarea></div>'
+      + '<div class="fg"><label class="fl">Progettisti (uno per riga)</label><textarea class="fc" rows="5" data-tt="progettisti"' + dis
+        + ' placeholder="arch. NOME COGNOME&#10;ing. NOME COGNOME">' + esc(d.progettisti || '') + '</textarea></div>'
+      + '<div class="fg2">' + campo('Scala disegni', 'scala', 'Es. 1:100 oppure –') + campo('Data', 'data', '', 'date') + '</div>'
+      + '<div class="fg"><label class="fl">Revisioni</label><div class="tw"><table class="tsm"><thead><tr><th>Rev.</th><th>Data</th><th>Motivo revisione</th><th>Esecutore</th></tr></thead><tbody>'
+        + revs.map((x, i) => '<tr>' + ['rev', 'data', 'motivo', 'esecutore'].map(k => '<td><input class="fc" style="min-width:' + (k === 'motivo' ? 140 : k === 'data' ? 130 : 60) + 'px"'
+            + (k === 'data' ? ' type="date"' : '') + ' data-ttrev="' + k + '|' + i + '"' + dis + ' value="' + esc(x[k] || '') + '"></td>').join('') + '</tr>').join('')
+        + '</tbody></table></div></div>'
+      + '<div class="fg"><label class="fl">Immagine in alto</label><div class="row" style="gap:8px;flex-wrap:wrap">'
+        + (w ? '<label class="btn btn-sm" style="cursor:pointer">&#128247; ' + (TT.immagine ? 'Cambia immagine' : 'Inserisci immagine')
+          + '<input type="file" accept="image/*" id="tt-img" style="display:none"></label>' : '')
+        + (w && TT.immagine ? '<button class="btn btn-sm btn-d" data-act="tttogliimg">Togli immagine</button>' : '')
+        + '<span class="hint" style="margin:0">Si adatta da sola allo spazio bianco, senza deformarsi.</span></div></div>'
+    + '</div>'
+    + '<div>'
+      + '<div class="hint" style="margin-bottom:6px">Anteprima: <b>trascina le linee tratteggiate blu</b> per alzare, abbassare o allargare i riquadri.</div>'
+      + '<div id="tt-anteprima" style="text-align:center">' + svgTestatina(d, TT.immagine, p) + '</div>'
+      + '<div class="row" style="gap:8px 14px;flex-wrap:wrap;margin-top:8px">'
+        + misura('img', 'Spazio immagine') + misura('sx', 'Colonna progettisti') + misura('loc', 'Comune/luogo')
+        + misura('com', 'Committente') + misura('elab', 'Elaborato') + misura('tab', 'Tabella in basso')
+        + (w ? '<button class="btn btn-xs" data-act="ttlayoutbase">Misure di partenza</button>' : '') + '</div>'
+    + '</div></div></div>'
+    + '<div class="card"><div class="card-h"><span class="card-t">Elenco elaborati</span>'
+      + (w ? '<button class="btn btn-sm" data-act="ttaddel">＋ Elaborato</button>' : '') + '</div>'
+    + (els.length
+        ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria (prima riga)</th><th>Nome elaborato</th><th></th></tr></thead><tbody>'
+          + els.map((x, i) => '<tr>'
+              + '<td><input class="fc" style="min-width:80px" data-ttel="numero|' + i + '"' + dis + ' placeholder="1_E.3" value="' + esc(x.numero || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:200px" data-ttel="categoria|' + i + '"' + dis + ' placeholder="ELABORATI AMMINISTRATIVI" value="' + esc(x.categoria || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:220px" data-ttel="titolo|' + i + '"' + dis + ' placeholder="COMPUTO METRICO ESTIMATIVO" value="' + esc(x.titolo || '') + '"></td>'
+              + '<td style="white-space:nowrap"><button class="btn btn-xs" data-act="ttpdf" data-tti="' + i + '" title="Solo questo elaborato">PDF</button>'
+              + (w ? ' <button class="btn btn-xs btn-d" data-act="ttdel" data-tti="' + i + '" title="Togli">&#10005;</button>' : '') + '</td></tr>').join('')
+          + '</tbody></table></div>'
+        : '<div class="empty"><p>Nessun elaborato in elenco.</p><p style="font-size:12px;margin-top:6px">Aggiungi gli elaborati: per ciascuno uscirà una testatina.</p></div>')
+    + '</div>';
+}
+
+/* --- il PDF --- */
+const TT_PT = 72 / 25.4;
+async function immagineComeDato(url) {
+  try {
+    const r = await fetch(url); if (!r.ok) return null;
+    const b = await r.blob();
+    const dato = await new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); });
+    const dim = await new Promise(ok => { const im = new Image(); im.onload = () => ok({ w: im.width, h: im.height }); im.onerror = () => ok(null); im.src = dato; });
+    return dim ? { dato, w: dim.w, h: dim.h } : null;
+  } catch (e) { return null; }
+}
+/* un'immagine dentro un riquadro (mm), centrata e senza deformarla */
+function immagineNelRiquadro(im, x, y, w, h) {
+  if (!im) return null;
+  const k = Math.min(w / im.w, h / im.h), iw = im.w * k, ih = im.h * k;
+  return { image: im.dato, width: iw * TT_PT, height: ih * TT_PT, absolutePosition: { x: (x + (w - iw) / 2) * TT_PT, y: (y + (h - ih) / 2) * TT_PT } };
+}
+/* un testo in un riquadro: una tabella di una cella senza bordi, cosi' va a capo nella larghezza giusta */
+function testoNelRiquadro(x, y, w, contenuto, opz) {
+  return Object.assign({ absolutePosition: { x: x * TT_PT, y: y * TT_PT },
+    table: { widths: [w * TT_PT], body: [[Object.assign({ text: contenuto }, opz || {})]] }, layout: 'noBorders' });
+}
+function paginaTestatina(d, p, el1, loghi, img) {
+  const L = ttLayout(d), G = geomTestatina(L), out = [], linee = [];
+  const ln = (x1, y1, x2, y2, lw) => linee.push({ type: 'line', x1: x1 * TT_PT, y1: y1 * TT_PT, x2: x2 * TT_PT, y2: y2 * TT_PT, lineWidth: lw || 0.6 });
+  linee.push({ type: 'rect', x: G.X0 * TT_PT, y: G.Y0 * TT_PT, w: G.W * TT_PT, h: G.H * TT_PT, lineWidth: 0.9 });
+  ln(G.X0, G.yMid, G.X0 + G.W, G.yMid); ln(G.xR, G.yMid, G.xR, G.yTab);
+  ln(G.xR, G.yLoc, G.X0 + G.W, G.yLoc); ln(G.xR, G.yCom, G.X0 + G.W, G.yCom); ln(G.xR, G.yElab, G.X0 + G.W, G.yElab);
+  ln(G.X0, G.yTab, G.X0 + G.W, G.yTab, 0.9); ln(G.X0, G.yVal, G.X0 + G.W, G.yVal); ln(G.X0, G.yRevH, G.cx[3], G.yRevH);
+  [1, 2, 3].forEach(i => ln(G.cx[i], G.yTab, G.cx[i], G.yPiede));
+  ln(G.xRev, G.yRevH, G.xRev, G.yPiede, 0.4);
+  [0, 1, 2, 3].forEach(i => ln(G.X0, G.yRevH + 6 + i * G.hRiga, G.cx[3], G.yRevH + 6 + i * G.hRiga, 0.4));
+  ln(G.X0, G.yPiede, G.X0 + G.W, G.yPiede);
+  out.push({ canvas: linee, absolutePosition: { x: 0, y: 0 } });
+  if (img) { const i = immagineNelRiquadro(img, G.X0 + 1, G.Y0 + 1, G.W - 2, L.img - 2); if (i) out.push(i); }
+  /* colonna di sinistra: logo, progettisti, certificazione */
+  const wSx = G.xR - G.X0;
+  if (loghi.studio) out.push(immagineNelRiquadro(loghi.studio, G.X0 + 6, G.yMid + 4, wSx - 12, 26));
+  out.push(testoNelRiquadro(G.X0 + 4, G.yMid + 34, wSx - 8, 'Progettisti', { alignment: 'center', fontSize: 10 }));
+  out.push(testoNelRiquadro(G.X0 + 4, G.yMid + 41, wSx - 8,
+    String(d.progettisti || '').split('\n').map(s => s.trim()).filter(Boolean).join('\n'), { fontSize: 9.5, lineHeight: 1.45 }));
+  if (loghi.cert) out.push(immagineNelRiquadro(loghi.cert, G.X0 + 6, G.yTab - 26, wSx - 12, 22));
+  /* colonna di destra */
+  const wDx = G.X0 + G.W - G.xR - 6, xT = G.xR + 3;
+  const riga = (et, v) => ({ columns: [{ text: et, width: 24 * TT_PT, fontSize: 10 }, { text: v || '', italics: true, fontSize: 10 }], columnGap: 4 });
+  out.push(Object.assign(testoNelRiquadro(xT, G.yMid + 3, wDx, ''), { table: { widths: [wDx * TT_PT],
+    body: [[{ stack: [riga('Comune:', d.comune), riga('Luogo:', d.luogo), riga('Catasto:', d.catasto)], lineHeight: 1.15 }]] } }));
+  out.push(Object.assign(testoNelRiquadro(xT, G.yLoc + 3, wDx, ''), { table: { widths: [wDx * TT_PT],
+    body: [[riga('Committente:', String(p.client || '').toUpperCase())]] } }));
+  out.push(Object.assign(testoNelRiquadro(xT, G.yCom + 3, wDx, ''), { table: { widths: [wDx * TT_PT],
+    body: [[{ columns: [{ text: 'Oggetto:', width: 24 * TT_PT, fontSize: 10 }, { text: d.oggetto || '', italics: true, fontSize: 9.5 }], columnGap: 4 }]] } }));
+  out.push(Object.assign(testoNelRiquadro(xT, G.yElab + 3, wDx, ''), { table: { widths: [wDx * TT_PT],
+    body: [[{ columns: [{ text: 'Elaborato:', width: 24 * TT_PT, fontSize: 10, margin: [0, 2, 0, 0] },
+      { stack: [{ text: el1.categoria || '', fontSize: 12.5 }, { text: el1.titolo || '', italics: true, fontSize: 10.5, margin: [0, 2, 0, 0] }] }], columnGap: 4 }]] } }));
+  /* tabella in basso */
+  const cella = (i, y, h, testo, opz) => testoNelRiquadro(G.cx[i] + 1, y, G.cx[i + 1] - G.cx[i] - 2, testo, Object.assign({ alignment: 'center' }, opz));
+  ['Commessa', 'Scala disegni', 'Data', 'Elaborato'].forEach((s, i) => out.push(cella(i, G.yTab + 2, 0, s, { fontSize: 11 })));
+  const hVal = G.yRevH - G.yVal;
+  out.push(cella(0, G.yVal + hVal / 2 - 4, 0, p.codice || '', { fontSize: 17, bold: true }));
+  out.push(cella(1, G.yVal + hVal / 2 - 2.5, 0, d.scala || '', { fontSize: 11 }));
+  out.push(cella(2, G.yVal + hVal / 2 - 2.5, 0, d.data ? fdate(d.data).replace(/\/(\d{2})(\d{2})$/, '/$2') : '', { fontSize: 11 }));
+  out.push(cella(3, G.yVal + (G.yPiede - G.yVal) / 2 - 5, 0, el1.numero || '', { fontSize: 22, bold: true }));
+  /* revisioni */
+  const xr = [G.X0, G.xRev, G.cx[1], G.cx[2], G.cx[3]];
+  ['Revisione', 'Data', 'Motivo revisione', 'Esecutore'].forEach((s, i) =>
+    out.push(testoNelRiquadro(xr[i] + 0.5, G.yRevH + 1.4, xr[i + 1] - xr[i] - 1, s, { alignment: 'center', fontSize: 7.5 })));
+  (d.revisioni || []).slice(0, 4).forEach((r, k) => {
+    const y = G.yRevH + 6 + k * G.hRiga + G.hRiga / 2 - 1.6;
+    [r.rev, r.data ? fdate(r.data).replace(/\/(\d{2})(\d{2})$/, '/$2') : '', r.motivo, r.esecutore].forEach((v, i) =>
+      out.push(testoNelRiquadro(xr[i] + 0.5, y, xr[i + 1] - xr[i] - 1, v || '', { alignment: 'center', fontSize: 7.5 })));
+  });
+  /* piede con i dati dello studio */
+  const piede = [STUDIO.denominazione, [STUDIO.indirizzo, STUDIO.civico].filter(Boolean).join(' n.'), STUDIO.cap,
+    [STUDIO.comune, STUDIO.provincia ? '(' + STUDIO.provincia + ')' : ''].filter(Boolean).join(' ').toUpperCase(),
+    STUDIO.telefono, STUDIO.email, STUDIO.sito].filter(Boolean).join(' - ');
+  out.push(testoNelRiquadro(G.X0, G.yPiede + 1.2, G.W, piede, { alignment: 'center', fontSize: 6.5, color: '#555' }));
+  return out.filter(Boolean);
+}
+async function pdfTestatine(quali) {
+  if (!TT) return;
+  leggiCampiTestatina();
+  const p = byId(S.projects, TT.pid); if (!p) return;
+  const els = (TT.dati.elaborati || []).filter((x, i) => !quali || quali.indexOf(i) >= 0)
+    .filter(x => String(x.numero || x.titolo || '').trim());
+  if (!els.length) return toast('Scrivi almeno un elaborato nell’elenco (numero o nome).', 'error');
+  let pm; try { pm = await caricaPdfMake(); } catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
+  const loghi = { studio: await immagineComeDato('icons/logo-scs.png'), cert: await immagineComeDato('icons/logo-certificazione.png') };
+  const img = TT.immagine && TT.dati.img ? { dato: TT.immagine, w: TT.dati.img.w, h: TT.dati.img.h } : null;
+  const def = els => ({ pageSize: 'A4', pageMargins: [0, 0, 0, 0], info: { title: 'Testatine ' + (p.codice || '') },
+    defaultStyle: { fontSize: 10 },
+    content: els.map((x, i) => ({ stack: paginaTestatina(TT.dati, p, x, loghi, img), pageBreak: i ? 'before' : undefined })) });
+  const nome = x => 'Testatina_' + String(x.numero || x.titolo || 'elaborato').replace(/[^\w.-]+/g, '_') + '.pdf';
+  return { pm, def, els, nome, codice: p.codice };
+}
+async function stampaTestatine(modo, indice) {
+  if (canW()) await salvaTestatina(true);
+  const r = await pdfTestatine(indice !== undefined ? [indice] : null); if (!r) return;
+  if (modo === 'uno') {
+    for (const x of r.els) { r.pm.createPdf(r.def([x])).download(r.nome(x)); await new Promise(z => setTimeout(z, 400)); }
+    toast(r.els.length + ' PDF scaricati, uno per elaborato', 'success');
+  } else {
+    const nome = r.els.length === 1 ? r.nome(r.els[0]) : 'Testatine_' + String(r.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf';
+    r.pm.createPdf(r.def(r.els)).download(nome);
+    toast('PDF delle testatine scaricato (' + r.els.length + (r.els.length === 1 ? ' elaborato)' : ' elaborati)'), 'success');
+  }
+}
+
 function statBox(l, v, alert) {
   return '<div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)">' + l + '</div>'
     + '<div style="font-weight:600;margin-top:2px' + (alert ? ';color:var(--red)' : '') + '">' + esc(v) + '</div></div>';
@@ -14371,7 +14777,7 @@ const TABELLE_COPIA = ['profiles', 'clienti', 'enti_pa', 'projects', 'commessa_f
   'task_messaggi', 'task_comments', 'commessa_fatture', 'commessa_fattura_righe', 'commessa_contratti',
   'commessa_sal', 'commessa_varianti', 'commessa_spese', 'commessa_pratiche', 'pratica_eventi',
   'pratiche_catalogo', 'preventivi', 'preventivo_modelli', 'costi_generali', 'profili_costi',
-  'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni'];
+  'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni', 'commessa_testatine'];
 const CHIAVE_COPIA = 'scs-ultima-copia';
 const TIPO_COPIA = 'SCS Gestionale Progetti - copia di sicurezza';
 const GIORNI_COPIA = 7;
@@ -14508,8 +14914,8 @@ const ORDINE_RIPRISTINO = ['enti_pa', 'clienti', 'projects', 'preventivi', 'comm
   'commessa_fasi', 'commessa_sal', 'commessa_varianti', 'project_fasi', 'project_sottofasi',
   'commessa_pratiche', 'tasks', 'task_messaggi', 'task_comments', 'pratica_eventi',
   'commessa_fatture', 'commessa_fattura_righe', 'commessa_spese', 'time_entries', 'files',
-  'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni'];
-const NOMI_TABELLE = { studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
+  'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni', 'commessa_testatine'];
+const NOMI_TABELLE = { commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
   preventivi:'Preventivi', commessa_contratti:'Contratti', commessa_fasi:'Fasi', commessa_sal:'SAL',
   commessa_varianti:'Varianti', project_fasi:'Fasi (vecchio schema)', project_sottofasi:'Sottofasi (vecchio schema)',
   commessa_pratiche:'Pratiche', tasks:'Attività', task_messaggi:'Messaggi delle attività',
@@ -16806,6 +17212,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'pcnuova')  return apriVoceCatalogo(null);
       if (a === 'fattstd')  return scaglioniStandard(S.projId);
       if (a === 'fattprev') return scaglioniDalPreventivo(S.projId);
+      if (/^tt/.test(a))    return azioneTestatina(a, Number(n.dataset.tti));
       if (a === 'nuovaspesa') return openSpesa(null, S.projId);
       if (a === 'nuovoesterno') return openOre(S.projId, null, 'ext');
       if (a === 'expand')   { fasiOf(S.projId).forEach(x => S.openGrp.add(x.id)); return render(); }
