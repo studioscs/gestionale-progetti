@@ -105,11 +105,18 @@ const blocco = (titolo, campi, pre, nota, classe) => '<div class="card' + (class
   + (nota ? '<p class="nota" style="margin:-4px 0 10px">' + nota + '</p>' : '')
   + '<div class="griglia">' + campi.map(c => campo(c, pre, 'f_')).join('') + '</div></div>';
 
-const D = leggiLink();
+let D = leggiLink();
 const box = document.getElementById('contenuto');
 if (!D || !D.tipo) {
-  box.innerHTML = '<div class="err">Questo link non è completo. Chiedi allo studio di rimandartelo.</div>';
-} else {
+  /* il link e' arrivato tagliato (alcune app di posta spezzano i link lunghi):
+     si compila lo stesso, a mano, e lo studio carica il file nella pratica giusta */
+  box.innerHTML = '<div class="err">Il link è arrivato incompleto (succede con alcune app di posta), ma puoi compilare lo stesso: '
+    + 'i dati che lo studio aveva già scritto non ci sono, scrivili tu.</div>'
+    + '<div class="card"><h2>Chi compila?</h2><button class="btn btn-p" data-tipo="cliente">Il committente (proprietario, richiedente)</button>'
+    + '<button class="btn btn-s" data-tipo="impresa">L’impresa che esegue i lavori</button></div>';
+  box.querySelectorAll('[data-tipo]').forEach(b => { b.onclick = () => { D = { tipo: b.dataset.tipo }; mostra(); }; });
+} else mostra();
+function mostra() {
   const pre = D.pre || {}, comm = D.commessa || {}, studio = D.studio || {};
   document.title = 'Raccolta dati ' + (D.tipo === 'impresa' ? 'impresa' : 'committente') + ' — ' + (studio.nome || 'Studio Tecnico');
   document.getElementById('titolo').textContent = D.tipo === 'impresa' ? 'Dati dell’impresa' : 'Dati del committente';

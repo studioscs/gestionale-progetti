@@ -1820,7 +1820,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.07';
+const VERSIONE = '2026.12.14.08';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -12485,6 +12485,9 @@ function testatinaVuota(p) {
     elaborati: [], layout: Object.assign({}, TT_LAYOUT), img: null
   };
 }
+/* la scala e' di ogni elaborato (le relazioni non ne hanno); le testatine
+   salvate prima avevano una scala sola per tutti: vale per chi non ha la sua */
+const scalaElaborato = (d, x) => x && x.scala !== undefined && x.scala !== null ? String(x.scala) : String((d && d.scala) || '');
 const ttLayout = d => { const L = Object.assign({}, TT_LAYOUT, (d && d.layout) || {});
   Object.keys(TT_LIMITI).forEach(k => { L[k] = Math.min(TT_LIMITI[k][1], Math.max(TT_LIMITI[k][0], Number(L[k]) || TT_LAYOUT[k])); });
   return L; };
@@ -12605,7 +12608,7 @@ function svgTestatina(d, img, p) {
     + cent(G.X0, G.xR - G.X0, G.yMid + 14, 'LOGO STUDIO', 3, 'fill="#9AA5B1"') + cent(G.X0, G.xR - G.X0, G.yTab - 8, 'LOGO CERTIFICAZIONE', 2.6, 'fill="#9AA5B1"')
     + ['Commessa', 'Scala disegni', 'Data', 'Elaborato'].map((s, i) => cent(G.cx[i], G.cx[i + 1] - G.cx[i], G.yTab + 5.5, s, 3)).join('')
     + cent(G.cx[0], G.cx[1] - G.cx[0], G.yVal + G.hHead, (p && p.codice) || '', 5, 'font-weight="bold"')
-    + cent(G.cx[1], G.cx[2] - G.cx[1], G.yVal + G.hHead, d.scala || '', 3)
+    + cent(G.cx[1], G.cx[2] - G.cx[1], G.yVal + G.hHead, scalaElaborato(d, el1), 3)
     + cent(G.cx[2], G.cx[3] - G.cx[2], G.yVal + G.hHead, d.data ? fdate(d.data) : '', 3)
     + cent(G.cx[3], G.cx[4] - G.cx[3], G.yVal + 18, el1.numero || 'N.', 6, 'font-weight="bold"')
     /* le maniglie: si trascinano */
@@ -12689,7 +12692,7 @@ async function azioneTestatina(a, i) {
   else if (a === 'tttogliimg') { if (!confirm('Tolgo l’immagine dalle testatine?')) return; TT.immagine = null; TT.dati.img = null; }
   else if (a === 'ttlayoutbase') TT.dati.layout = Object.assign({}, TT_LAYOUT);
   else if (a === 'ttaddel') { const ult = (TT.dati.elaborati || []).slice(-1)[0];
-    TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '' }]); }
+    TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '', scala: ult ? scalaElaborato(TT.dati, ult) : '' }]); }
   else if (a === 'ttdel') { const x = TT.dati.elaborati[i]; if (!x) return;
     if ((x.numero || x.titolo) && !confirm('Tolgo «' + [x.numero, x.titolo].filter(Boolean).join(' · ') + '» dall’elenco?')) return;
     TT.dati.elaborati.splice(i, 1); }
@@ -12718,8 +12721,8 @@ function testatinePanel(p) {
       + '<button class="btn btn-p btn-sm" data-act="ttstampa"' + (els.length ? '' : ' disabled') + '>&#128424;&#65039; PDF di tutti gli elaborati (' + els.length + ')</button>'
       + '<button class="btn btn-sm" data-act="ttstampauno"' + (els.length ? '' : ' disabled') + ' title="Un file PDF per ogni elaborato">Un PDF per elaborato</button>'
       + '</span></div>'
-    + '<div class="hint" style="margin-bottom:12px">I dati qui sotto valgono per tutti gli elaborati della commessa; per ciascun elaborato cambiano solo il '
-      + '<b>numero</b> e il <b>nome</b>, nell’elenco in fondo. Il <b>committente</b> e il <b>codice commessa</b> vengono dalla commessa: '
+    + '<div class="hint" style="margin-bottom:12px">I dati qui sotto valgono per tutti gli elaborati della commessa; per ciascun elaborato cambiano il '
+      + '<b>numero</b>, il <b>nome</b> e la <b>scala</b>, nell’elenco in fondo. Il <b>committente</b> e il <b>codice commessa</b> vengono dalla commessa: '
       + '<b>' + esc(p.client || '—') + '</b> · <b>' + esc(p.codice || '—') + '</b>.</div>'
     + '<div class="tt-g">'
     + '<div>'
@@ -12737,7 +12740,7 @@ function testatinePanel(p) {
                     + (c ? '&#10003; ' : '＋ ') + esc(n) + '</button>'; }).join('') + '</div>';
           })() : '')
         + '</div>'
-      + '<div class="fg2">' + campo('Scala disegni', 'scala', 'Es. 1:100 oppure –') + campo('Data', 'data', '', 'date') + '</div>'
+      + '<div class="fg2">' + campo('Data', 'data', '', 'date') + '<div class="hint" style="align-self:end">La <b>scala</b> si scrive per ogni elaborato, nell’elenco in fondo.</div></div>'
       + '<div class="fg"><label class="fl">Revisioni</label><div class="tw"><table class="tsm"><thead><tr><th>Rev.</th><th>Data</th><th>Motivo revisione</th><th>Esecutore</th></tr></thead><tbody>'
         + revs.map((x, i) => '<tr>' + ['rev', 'data', 'motivo', 'esecutore'].map(k => '<td><input class="fc" style="min-width:' + (k === 'motivo' ? 140 : k === 'data' ? 130 : 60) + 'px"'
             + (k === 'data' ? ' type="date"' : '') + ' data-ttrev="' + k + '|' + i + '"' + dis + ' value="' + esc(x[k] || '') + '"></td>').join('') + '</tr>').join('')
@@ -12759,11 +12762,12 @@ function testatinePanel(p) {
     + '<div class="card"><div class="card-h"><span class="card-t">Elenco elaborati</span>'
       + (w ? '<button class="btn btn-sm" data-act="ttaddel">＋ Elaborato</button>' : '') + '</div>'
     + (els.length
-        ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria (prima riga)</th><th>Nome elaborato</th><th></th></tr></thead><tbody>'
+        ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria (prima riga)</th><th>Nome elaborato</th><th>Scala</th><th></th></tr></thead><tbody>'
           + els.map((x, i) => '<tr>'
               + '<td><input class="fc" style="min-width:80px" data-ttel="numero|' + i + '"' + dis + ' placeholder="1_E.3" value="' + esc(x.numero || '') + '"></td>'
               + '<td><input class="fc" style="min-width:200px" data-ttel="categoria|' + i + '"' + dis + ' placeholder="ELABORATI AMMINISTRATIVI" value="' + esc(x.categoria || '') + '"></td>'
               + '<td><input class="fc" style="min-width:220px" data-ttel="titolo|' + i + '"' + dis + ' placeholder="COMPUTO METRICO ESTIMATIVO" value="' + esc(x.titolo || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:90px;width:100px" data-ttel="scala|' + i + '"' + dis + ' placeholder="1:100" title="Vuota per le relazioni" value="' + esc(scalaElaborato(d, x)) + '"></td>'
               + '<td style="white-space:nowrap"><button class="btn btn-xs" data-act="ttpdf" data-tti="' + i + '" title="Solo questo elaborato">PDF</button>'
               + (w ? ' <button class="btn btn-xs btn-d" data-act="ttdel" data-tti="' + i + '" title="Togli">&#10005;</button>' : '') + '</td></tr>').join('')
           + '</tbody></table></div>'
@@ -12832,7 +12836,7 @@ function paginaTestatina(d, p, el1, loghi, img) {
   ['Commessa', 'Scala disegni', 'Data', 'Elaborato'].forEach((s, i) => out.push(cella(i, G.yTab + 2, 0, s, { fontSize: 11 })));
   const hVal = G.yRevH - G.yVal;
   out.push(cella(0, G.yVal + hVal / 2 - 4, 0, p.codice || '', { fontSize: 17, bold: true }));
-  out.push(cella(1, G.yVal + hVal / 2 - 2.5, 0, d.scala || '', { fontSize: 11 }));
+  out.push(cella(1, G.yVal + hVal / 2 - 2.5, 0, scalaElaborato(d, el1), { fontSize: 11 }));
   out.push(cella(2, G.yVal + hVal / 2 - 2.5, 0, d.data ? fdate(d.data).replace(/\/(\d{2})(\d{2})$/, '/$2') : '', { fontSize: 11 }));
   out.push(cella(3, G.yVal + (G.yPiede - G.yVal) / 2 - 5, 0, el1.numero || '', { fontSize: 22, bold: true }));
   /* revisioni */
@@ -12990,7 +12994,7 @@ function apriLinkRaccolta(pid) {
           + '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">'
           + '<button class="btn btn-sm" type="button" data-raccopia="' + esc(chiave) + '">&#128203; Copia il link</button>'
           + '<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(testo) + '">WhatsApp</a>'
-          + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Dati per la pratica ' + (p.codice || '')) + '&body=' + encodeURIComponent(testo) + '">Email</a>'
+          + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Dati per la pratica ' + (p.codice || '')) + '&body=' + encodeURIComponent(testo.replace(url, '') + '\n\n<' + url + '>\n') + '">Email</a>'
           + '<a class="btn btn-sm" target="_blank" rel="noopener" href="' + esc(url) + '">Apri la pagina</a></div>'
           + '<input class="fc" readonly style="margin-top:8px;font-size:12px" data-racurl="' + esc(chiave) + '" value="' + esc(url) + '"></div>';
       }).join('');
@@ -13229,7 +13233,8 @@ async function salvaSoggetto(elimina) {
   if (tipo === 'committente' && !ds[k].length && id === 'cliente' && elimina) return closeM('m-sogg');
   let lista = ds[k];
   if (elimina) {
-    if (!confirm('Togliere questo soggetto dalla commessa?')) return;
+    const chi = (ds[k].find(x => x.id === id) || {});
+    if (!confirm('Cancellare «' + (nomeSogg(tipo, chi) || 'questo soggetto') + '» dalla commessa?\n\nSe i dati erano sbagliati puoi poi ricaricare il file ricevuto o scriverli a mano.')) return;
     lista = lista.filter(x => x.id !== id);
   } else {
     const dati = {};
@@ -13243,6 +13248,7 @@ async function salvaSoggetto(elimina) {
   setLoading('sg-ok', true);
   try { if (!(await salvaDatiScia(pid, ds))) return; } finally { setLoading('sg-ok', false); }
   closeM('m-sogg'); SOGG = null; render();
+  if (elimina) toast('Cancellato', 'success');
 }
 async function spostaSoggetto(pid, tipo, id, verso) {
   const p = byId(S.projects, pid); if (!p || !canW()) return;
@@ -13266,10 +13272,12 @@ function elencoSoggettiHtml(p, tipo, titolo) {
         + (sotto ? '<div style="font-size:11.5px;color:var(--mut);overflow-wrap:anywhere">' + esc(sotto) + '</div>' : '') + '</div>'
       + '<span class="row" style="gap:4px;flex-shrink:0">'
         + (w && !s.dalCliente && l.length > 1 ? '<button class="btn btn-xs" type="button" data-sgsu="' + tipo + '|' + s.id + '" title="Sposta su"' + (i ? '' : ' disabled') + '>↑</button>' : '')
-        + '<button class="btn btn-xs" type="button" data-sgapri="' + tipo + '|' + s.id + '">' + (w ? 'Modifica' : 'Vedi') + '</button></span></div>';
+        + '<button class="btn btn-xs" type="button" data-sgapri="' + tipo + '|' + s.id + '">' + (w ? 'Modifica' : 'Vedi') + '</button>'
+        + (w && !s.dalCliente ? '<button class="btn btn-xs btn-d" type="button" data-sgtogli="' + tipo + '|' + s.id + '" title="Cancella: dati sbagliati, da reimportare o riscrivere">&#128465;</button>' : '')
+        + '</span></div>';
   };
   return '<div><div class="spread" style="margin-bottom:4px"><span class="sez" style="margin:0">' + titolo + ' <span style="color:var(--mut);font-weight:400">(' + l.length + ')</span></span>'
-    + (w ? '<button class="btn btn-xs" type="button" data-sgnuovo="' + tipo + '">＋ Aggiungi</button>' : '') + '</div>'
+    + (w ? '<button class="btn btn-xs" type="button" data-sgnuovo="' + tipo + '" title="Scrivi i dati a mano">＋ Aggiungi a mano</button>' : '') + '</div>'
     + (l.length ? l.map(riga).join('') : '<div class="hint">Nessuno.</div>') + '</div>';
 }
 
@@ -17968,7 +17976,8 @@ document.addEventListener('DOMContentLoaded', () => {
   el('ric-body').addEventListener('change', e => { if (e.target.id === 'ric-dest' && RICEVUTI) { RICEVUTI.dest = e.target.value; disegnaRicevuti(); } });
   /* soggetti coinvolti: i pulsanti dell'anagrafica */
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu]'); if (!b || !S.projId) return;
+    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli]'); if (!b || !S.projId) return;
+    if (b.dataset.sgtogli) { const [t, id] = b.dataset.sgtogli.split('|'); SOGG = { pid: S.projId, tipo: t, id }; return salvaSoggetto(true); }
     if (b.dataset.sgnuovo) return apriSoggetto(S.projId, b.dataset.sgnuovo, null);
     const [t, id] = (b.dataset.sgapri || b.dataset.sgsu).split('|');
     if (b.dataset.sgsu) return spostaSoggetto(S.projId, t, id, -1);

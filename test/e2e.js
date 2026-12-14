@@ -4503,11 +4503,11 @@ function launchOpts(){
     must(g0.svg&&g0.comune==='RECANATI (MC)'&&/scuola elementare/.test(g0.ogg),'dati di partenza dalla commessa: '+JSON.stringify(g0).slice(0,200));
     must(/COMUNE DI PROVA/.test(g0.txt)&&/2025_96/.test(g0.txt),'committente e codice dalla commessa non mostrati');
     await p.fill('[data-tt="progettisti"]','arch. UNO\ning. DUE');
-    for(const [n,c,t2] of [['1_E.3','ELABORATI AMMINISTRATIVI','COMPUTO METRICO ESTIMATIVO'],['1_E.4','','ELENCO PREZZI'],['1_E.5','','CAPITOLATO']]){
+    for(const [n,c,t2,sc] of [['1_E.3','ELABORATI AMMINISTRATIVI','COMPUTO METRICO ESTIMATIVO',''],['1_E.4','','PIANTE','1:100'],['1_E.5','','CAPITOLATO','']]){
       await p.click('[data-act="ttaddel"]'); await p.waitForTimeout(200);
       const i=await p.evaluate(()=>TT.dati.elaborati.length-1);
       await p.fill('[data-ttel="numero|'+i+'"]',n); if(c) await p.fill('[data-ttel="categoria|'+i+'"]',c);
-      await p.fill('[data-ttel="titolo|'+i+'"]',t2); await p.dispatchEvent('[data-ttel="titolo|'+i+'"]','change');
+      await p.fill('[data-ttel="titolo|'+i+'"]',t2); await p.fill('[data-ttel="scala|'+i+'"]',sc); await p.dispatchEvent('[data-ttel="titolo|'+i+'"]','change');
     }
     /* la categoria passa all'elaborato aggiunto dopo */
     must(await p.inputValue('[data-ttel="categoria|2"]')==='ELABORATI AMMINISTRATIVI','la categoria non si ripete sul nuovo elaborato');
@@ -4517,13 +4517,15 @@ function launchOpts(){
     await p.mouse.move(box.x+100*k,box.y+105*k); await p.mouse.down(); await p.mouse.move(box.x+100*k,box.y+120*k,{steps:4}); await p.mouse.up();
     await p.waitForTimeout(1300);
     const g1=await p.evaluate(pid=>{ const r=__DB.commessa_testatine.find(x=>x.project_id===pid);
-      return r&&{n:r.dati.elaborati.length,img:r.dati.layout&&r.dati.layout.img,prog:r.dati.progettisti}; },pid);
+      return r&&{n:r.dati.elaborati.length,img:r.dati.layout&&r.dati.layout.img,prog:r.dati.progettisti,sc:r.dati.elaborati.map(x=>x.scala)}; },pid);
+    must(g1&&JSON.stringify(g1.sc)==='["","1:100",""]','la scala non è per elaborato: '+JSON.stringify(g1&&g1.sc));
+    must(await p.evaluate(()=>scalaElaborato({scala:'1:200'},{numero:'A'})==='1:200'&&scalaElaborato({scala:'1:200'},{scala:''})===''),'testatine vecchie: la scala comune non vale più');
     must(g1&&g1.n===3&&g1.img>110&&/ing\. DUE/.test(g1.prog),'non salvato da solo, o riquadro non spostato: '+JSON.stringify(g1));
     const [dl]=await Promise.all([p.waitForEvent('download',{timeout:20000}).catch(()=>null),p.click('[data-act="ttstampa"]')]);
     must(dl,'nessun PDF scaricato');
     const pdf=await pdfParse(fs.readFileSync(await dl.path()));
     must(pdf.numpages===3,'pagine del PDF: '+pdf.numpages);
-    must(/1_E\.3/.test(pdf.text)&&/1_E\.5/.test(pdf.text)&&/CAPITOLATO/.test(pdf.text)&&/COMUNE DI PROVA/.test(pdf.text)&&/2025_96/.test(pdf.text),'testo del PDF: '+pdf.text.slice(0,300));
+    must(/1_E\.3/.test(pdf.text)&&/1_E\.5/.test(pdf.text)&&/CAPITOLATO/.test(pdf.text)&&(pdf.text.match(/1:100/g)||[]).length===1&&/COMUNE DI PROVA/.test(pdf.text)&&/2025_96/.test(pdf.text),'testo del PDF: '+pdf.text.slice(0,300));
     /* riaprendo la commessa i dati ci sono */
     await p.evaluate(()=>{ TT=null; go('projects'); }); await p.waitForTimeout(200);
     await p.evaluate(pid=>goProject(pid,'testatine'),pid); await p.waitForTimeout(800);
@@ -6017,6 +6019,17 @@ function launchOpts(){
     const txt=await p.textContent('#page');
     must(/Soggetti coinvolti/.test(txt)&&/VERDI ANNA/.test(txt),'l’anagrafica non mostra il secondo titolare');
   });
+  await t('raccolta dati: un link arrivato tagliato si compila lo stesso, a mano',async()=>{
+    const url=await p.evaluate(pid=>linkRaccolta(pid,'impresa','nuovo'),PID_MOD);
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'..','raccolta-dati.html')+url.slice(url.indexOf('#'),url.indexOf('#')+30));
+    must(/incompleto/.test(await q.textContent('#contenuto')),'non avvisa del link tagliato');
+    await q.click('[data-tipo="impresa"]');
+    await q.fill('#f_ragione_sociale','DITTA A MANO SRL');
+    const [dl]=await Promise.all([q.waitForEvent('download'),q.click('#scarica')]);
+    const txt=fs.readFileSync(await dl.path(),'utf8'); await q.close();
+    must(/"tipo":"impresa"/.test(txt)&&/DITTA A MANO SRL/.test(txt),'file: '+txt.slice(-300));
+  });
   await t('soggetti: si aggiungono a mano due imprese e un tecnico',async()=>{
     for(const [rs,piva] of [['EDILE ROSSI SRL','01234567890'],['IMPIANTI BIANCHI SNC','09876543210']]){
       await p.click('[data-sgnuovo="impresa"]'); await p.waitForSelector('#m-sogg.show');
@@ -6037,6 +6050,11 @@ function launchOpts(){
     const g=await p.evaluate(pid=>{ const p=__DB.projects.find(x=>x.id===pid); return {i:p.dati_scia.imprese[0].ragione_sociale,
       v:valoreDato('si.ragione_sociale',contestoModulo(pid)),t:valoreDato('te.ordine_num',contestoModulo(pid))}; },PID_MOD);
     must(g.i==='IMPIANTI BIANCHI SNC'&&g.v==='IMPIANTI BIANCHI SNC'&&g.t==='A1234','ordine o moduli: '+JSON.stringify(g));
+    /* dati sbagliati: si cancella dall'elenco e si riscrive */
+    const id2=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.imprese[1].id,PID_MOD);
+    await p.click('[data-sgtogli="impresa|'+id2+'"]'); await p.waitForTimeout(500);
+    const r=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.imprese.map(x=>x.ragione_sociale),PID_MOD);
+    must(r.length===1&&r[0]==='IMPIANTI BIANCHI SNC','cancellazione: '+JSON.stringify(r));
   });
   await t('SCA: senza data di fine lavori non si stampa; con la data il PDF ha titolari, tecnico e scelte',async()=>{
     await p.click('[data-act="sca"]'); await p.waitForSelector('#m-sca.show');

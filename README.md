@@ -1231,7 +1231,9 @@ Nella commessa, scheda **Anagrafica**, il riquadro **«Soggetti coinvolti e modu
   (pubblicata accanto al gestionale) con i dati già noti scritti; chi compila
   preme «Invia allo studio» e rimanda un file. I dati viaggiano nel link dopo
   il `#`, che non arriva a nessun server, e la pagina non ha accesso al
-  database.
+  database. Se il link arriva tagliato (alcune app di posta spezzano i link
+  lunghi; nella mail il link va fra `< >` per evitarlo) la pagina lo dice e
+  fa compilare lo stesso, a mano.
 - **Carica dati ricevuti**: si carica quel file; tutti i dati entrano nella
   commessa (`dati_scia`, mostrati nel riquadro) e si sceglie quali portare
   anche nella scheda del cliente e nella commessa (spuntati quelli che
@@ -1242,7 +1244,7 @@ Nella commessa, scheda **Anagrafica**, il riquadro **«Soggetti coinvolti e modu
 Nello stesso riquadro ci sono tre elenchi: **committenti / titolari**,
 **imprese** e **tecnici** (in `projects.dati_scia`: `committenti`, `imprese`,
 `tecnici`, ognuno con il suo `id`; nessuna migrazione). Si aggiungono a mano
-(«＋ Aggiungi»), con il link di raccolta («per un altro committente», «per
+(«＋ Aggiungi a mano», se la ditta non manda il modulo), con il link di raccolta («per un altro committente», «per
 un'altra impresa») o caricando il file ricevuto: lo stesso codice fiscale (o
 partita IVA) aggiorna il soggetto che c'è già, altrimenti se ne aggiunge uno
 nuovo; la scelta si può cambiare. Solo il **primo committente** aggiorna la
@@ -1250,7 +1252,8 @@ scheda del cliente e la commessa. Se non c'è ancora nessun committente vale il
 cliente della commessa. Il **primo** di ogni elenco (si riordina con ↑) è
 quello che i moduli PDF usano come committente, impresa, tecnico. Per un
 tecnico si possono riprendere quelli già scritti in altre commesse o le
-persone dello studio. I dati scritti prima di questa versione (un solo
+persone dello studio. Il cestino 🗑 accanto a ogni soggetto lo cancella (dati
+sbagliati): poi si ricarica il file o si riscrive a mano. I dati scritti prima di questa versione (un solo
 committente e una sola impresa) diventano il primo dell'elenco.
 
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
@@ -1304,9 +1307,13 @@ Nella commessa, scheda **Testatine**: il frontespizio di ogni elaborato di proge
 - **Dati comuni**, scritti una volta: comune, luogo, catasto (proposti dalla
   commessa), oggetto (proposto dall'oggetto del servizio), progettisti (uno per
   riga, si scrivono per ogni commessa: sotto ci sono i nomi già usati nelle altre
-  commesse, da aggiungere o togliere con un tocco), scala,
+  commesse, da aggiungere o togliere con un tocco),
   data e fino a quattro revisioni. **Committente** e **codice commessa** vengono
   dalla commessa e non si riscrivono.
+- **Scala**: si scrive **per ogni elaborato**, nell'elenco (vuota per le
+  relazioni); un elaborato nuovo riprende quella del precedente. Nelle
+  testatine salvate prima vale la scala comune di allora, finché non se ne
+  scrive una.
 - **Immagine in alto**: «Inserisci immagine» la carica (ridotta a 2000 px, in JPEG)
   e la adatta da sola allo spazio bianco, centrata e senza deformarla.
 - **Riquadri**: nell'anteprima si **trascinano le linee tratteggiate blu** (spazio
