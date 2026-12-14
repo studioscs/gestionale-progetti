@@ -6217,6 +6217,10 @@ function launchOpts(){
     must(await val('note')==='Nota di prova','note: '+await val('note'));
     must(await q.$eval('body',b=>!b.dataset.salvato),'il pulsante ha premuto «Salva»');
     must(await q.isVisible('text=dati scritti'),'manca il resoconto sulla pagina');
+    /* senza dati (niente negli appunti, finestrella lasciata vuota) lo dice e spiega cosa fare */
+    q.once('dialog',d=>d.dismiss());
+    await q.evaluate(async fn=>{ const f=eval('('+fn+')'); await f(); },fn);
+    must(await q.isVisible('text=Non ho i dati della pratica'),'senza dati il pulsante non dice niente');
     await q.close();
   });
   /* ---------------- MODULI WORD DEL GENIO CIVILE ---------------- */

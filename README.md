@@ -1365,8 +1365,12 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    istruzioni per Chrome/Edge e Safari sono nella finestra); se il gestionale
    è aperto nel browser si può anche trascinare il pulsante nella barra, ma
    dall'app installata no, perché la sua finestra non ha i preferiti;
-3. sulla pagina del modulo nel portale si preme «Compila portale», si
-   incollano i dati e il pulsante riempie i campi che riconosce: per sezione
+3. sulla pagina del modulo nel portale si preme «Compila portale»: un
+   riquadro in alto a destra compare subito; il pulsante legge i dati dagli
+   appunti (se il browser non lo permette chiede di incollarli; senza dati
+   spiega cosa fare; se il modulo sta in una finestra di un altro sito, che il
+   pulsante non può leggere, propone di aprirlo a pagina intera) e riempie i
+   campi che riconosce: per sezione
    (`SEZIONI_PORTALE`: «Dati del titolare», «Sede legale», «e) Localizzazione»,
    «Il sottoscritto progettista»…) e nome del campo, aspettando i comuni che
    arrivano dopo la provincia; le caselle per **codice** (a.1, d.1.1,

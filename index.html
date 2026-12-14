@@ -1320,7 +1320,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         <li><b>Solo la prima volta</b>, nel browser dove apri il portale, crea il pulsante «Compila portale» nei preferiti
           (vedi qui sotto come).</li>
         <li>Apri la pratica sul portale del Comune, alla pagina del modulo da compilare.</li>
-        <li>Premi <b>«Compila portale»</b> nei preferiti e <b>incolla</b> i dati (Ctrl+V, su Mac Cmd+V), poi OK.</li>
+        <li>Premi <b>«Compila portale»</b> nei preferiti: legge da solo i dati copiati qui (se il browser chiede il permesso di leggere gli appunti, consenti;
+          se compare una finestrella, incolla con Cmd+V o Ctrl+V e premi OK).</li>
         <li>Il pulsante scrive i dati che riconosce e in un riquadro elenca cosa resta da fare a mano. <b>Controlla</b> e premi tu «Salva».</li>
       </ol>
       <details class="mb16" style="border:1px solid var(--bord);border-radius:6px;padding:6px 10px" id="portale-come">
@@ -1869,7 +1870,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.14';
+const VERSIONE = '2026.12.14.15';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14263,14 +14264,28 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
    gestionale (diventa il testo del pulsante).
    =========================================================================== */
 async function riempiPortale(datiDati) {
-  const testo = datiDati || prompt('Incolla qui i dati copiati dal gestionale (pulsante «Dati per il portale»)');
-  if (!testo) return;
-  let D; try { D = typeof testo === 'string' ? JSON.parse(testo) : testo; } catch (e) { alert('Questi non sono i dati del gestionale: copiali di nuovo e riprova.'); return; }
-  if (!D || D.gestionale !== 1) { alert('Questi non sono i dati del gestionale: copiali di nuovo e riprova.'); return; }
+  /* il riquadro in alto a destra: si vede subito, cosi' si sa che il pulsante e' partito */
+  const vecchio = document.getElementById('scs-portale'); if (vecchio) vecchio.remove();
+  const box = document.createElement('div'); box.id = 'scs-portale';
+  box.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;background:#fff;color:#222;border:2px solid #1f5fa8;border-radius:10px;padding:12px 14px;max-width:400px;max-height:75vh;overflow:auto;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+  const riquadro = html => { box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>Gestionale SCS · Compila portale</b><a href="#" style="text-decoration:none;font-size:18px;color:#555">&times;</a></div>' + html;
+    box.querySelector('a').onclick = ev => { ev.preventDefault(); box.remove(); }; };
+  riquadro('<div style="margin-top:6px">Leggo i dati copiati dal gestionale…</div>');
+  document.body.appendChild(box);
+  const leggi = x => { try { const d = typeof x === 'string' ? JSON.parse(x.trim()) : x; return d && d.gestionale === 1 ? d : null; } catch (e) { return null; } };
+  let D = datiDati ? leggi(datiDati) : null;
+  /* i dati si prendono dagli appunti (copiati con «Dati per il portale»); se il browser non lo permette, si incollano */
+  if (!D && !datiDati) { try { D = leggi(await navigator.clipboard.readText()); } catch (e) { } }
+  if (!D && !datiDati) { const x = prompt('Incolla qui i dati copiati dal gestionale (Cmd+V o Ctrl+V), poi OK'); if (x) D = leggi(x); }
+  if (!D) { riquadro('<div style="margin-top:8px;color:#a33"><b>Non ho i dati della pratica.</b></div><ol style="margin:6px 0 0 18px;padding:0">'
+      + '<li>Nel gestionale apri la commessa e il modulo (CILA, SCIA…) e premi <b>«Dati per il portale»</b>.</li>'
+      + '<li>Torna qui e premi di nuovo <b>«Compila portale»</b> (se il browser chiede il permesso di leggere gli appunti, consenti; se compare una finestrella, incolla).</li></ol>');
+    return { scritti: [], mancati: ['dati'] }; }
   const pausa = ms => new Promise(r => setTimeout(r, ms));
-  const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+  const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
   const docs = [document];
-  document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); } catch (e) { } });
+  const chiusi = [];
+  document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); else if (f.src) chiusi.push(f.src); } catch (e) { if (f.src) chiusi.push(f.src); } });
   const visibile = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   const SEZ = (D.sezioni || []).map(([k, r]) => [k, new RegExp(r, 'i')]);
   /* i testi brevi (possibili etichette), per cercare quello sopra un campo */
@@ -14386,15 +14401,16 @@ async function riempiPortale(datiDati) {
       voce.riga.forEach((v, i) => { if (v && ins[i]) { metti(ins[i], v); scritti.push(voce.n + ' ' + (i + 1)); } else if (v) mancati.push(voce.n + ': ' + v); });
     }
   }
-  /* il resoconto, in alto a destra; si chiude con la ×. «Salva» lo premi tu */
-  const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;background:#fff;color:#222;border:2px solid #1f5fa8;border-radius:10px;padding:12px 14px;max-width:380px;max-height:70vh;overflow:auto;font:13px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
+  /* il resoconto; «Salva» lo premi tu */
   const li = l => l.map(x => '<li>' + String(x).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;') + '</li>').join('');
-  box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>Gestionale SCS · ' + scritti.length + ' dati scritti</b><a href="#" style="text-decoration:none;font-size:18px;color:#555">&times;</a></div>'
-    + (mancati.length ? '<div style="margin-top:8px;color:#a33"><b>Da completare a mano (' + mancati.length + ')</b><ul style="margin:4px 0 0 18px;padding:0">' + li(mancati) + '</ul></div>' : '<div style="margin-top:6px;color:#2a7">Tutti i dati della pratica sono stati scritti.</div>')
-    + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».</div>';
-  box.querySelector('a').onclick = ev => { ev.preventDefault(); box.remove(); };
-  document.body.appendChild(box);
+  const fuori = chiusi.length && scritti.length < 3
+    ? '<div style="margin-top:8px;color:#a33"><b>Il modulo sta dentro una finestra che il pulsante non può leggere.</b> Aprilo a pagina intera e premi di nuovo «Compila portale»: '
+      + chiusi.map((u, i) => '<a href="' + u.replace(/"/g, '&quot;') + '" target="_blank" style="color:#1f5fa8">apri il modulo' + (chiusi.length > 1 ? ' ' + (i + 1) : '') + '</a>').join(' · ') + '</div>'
+    : !campi.length ? '<div style="margin-top:8px;color:#a33">In questa pagina non trovo campi da compilare: apri la pagina del modulo (dove ci sono i dati del titolare) e riprova.</div>' : '';
+  riquadro('<div style="margin-top:6px"><b>' + scritti.length + '</b> dati scritti (' + (D.modulo || '') + (D.commessa ? ' · ' + D.commessa : '') + ').</div>' + fuori
+    + (mancati.length ? '<div style="margin-top:8px;color:#a33"><b>Da completare a mano (' + mancati.length + ')</b><ul style="margin:4px 0 0 18px;padding:0">' + li(mancati) + '</ul></div>'
+      : scritti.length ? '<div style="margin-top:6px;color:#2a7">Tutti i dati della pratica sono stati scritti.</div>' : '')
+    + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».</div>');
   return { scritti, mancati };
 }
 /* le sezioni della pagina del portale (modulistica unificata): da dove a dove vale un nome di campo */
