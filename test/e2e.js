@@ -6192,11 +6192,13 @@ function launchOpts(){
     const href=await p.getAttribute('#portale-link','href');
     must(/^javascript:/.test(href),'il pulsante non è un segnalibro');
     new Function(decodeURIComponent(href.slice(11)));   /* il testo del pulsante e' JavaScript valido */
-    const cod=await p.evaluate(()=>codicePulsantePortale());
-    must(/^javascript:\(async function riempiPortale/.test(cod)&&cod.indexOf('/*')<0,'codice da incollare: '+cod.slice(0,80));
-    new Function(cod.slice(11));
+    const ind=await p.evaluate(()=>linkPulsantePortale());
+    must(/^javascript:%28async%20function%20riempiPortale/.test(ind)&&!/[\s'"<>()]/.test(ind),'indirizzo da incollare non valido: '+ind.slice(0,80));
+    must(href===ind,'il pulsante da trascinare e quello da copiare sono diversi');
+    const cod=decodeURIComponent(ind.slice(11)); must(cod.indexOf('/*')<0,'commenti nel pulsante');
+    new Function(cod);
     must(await p.isVisible('#portale-codice')||await p.$('#portale-come'),'manca «Copia il pulsante»');
-    const fn=cod.slice(12,-3);   /* proprio il testo che si incolla nel segnalibro */
+    const fn=cod.slice(1,-3);   /* proprio il codice dell'indirizzo che si incolla nel segnalibro */
     await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
     const q=await b.newPage();
     await q.goto('file://'+path.join(__dirname,'portale_prova.html'));
