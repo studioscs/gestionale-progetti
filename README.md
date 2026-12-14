@@ -1256,6 +1256,35 @@ persone dello studio. Il cestino 🗑 accanto a ogni soggetto lo cancella (dati
 sbagliati): poi si ricarica il file o si riscrive a mano. I dati scritti prima di questa versione (un solo
 committente e una sola impresa) diventano il primo dell'elenco.
 
+### Moduli ufficiali della Regione Marche (CILA)
+
+I moduli edilizi della Regione Marche sono PDF «piatti» (stampe, senza campi
+da compilare): «Compila modulo PDF» non li può riempire. Per questi il
+gestionale tiene nella cartella `moduli/` il **PDF ufficiale** e la sua
+**mappa** (`moduli/<nome>.json`): dove sta ogni riga da riempire, ogni gruppo
+di caselle `|__|__|` e ogni casella da spuntare. Compilare vuol dire scrivere
+i dati **sopra il modulo originale** (pdf-lib), che resta identico pagina per
+pagina; in fondo si aggiunge l'allegato **«Soggetti coinvolti»** con tutti i
+titolari, i tecnici (progettista, direttore dei lavori, strutturista, altri) e
+le imprese (con i dati per il DURC).
+
+- **CILA** (Allegato A, `moduli/marche_cila.pdf`): il pulsante «CILA» nel
+  riquadro dei soggetti coinvolti apre la finestra delle scelte (quadri a–i,
+  tipologia e descrizione delle opere, tolleranze 1BIS, strumenti urbanistici,
+  2BIS, note, allegati) e scarica il PDF compilato. Titolare (e ditta, se è una
+  società), procuratore, immobile e progettista vengono dalla commessa; le
+  caselle del quadro riepilogativo si spuntano da sole secondo le scelte. Le
+  scelte restano in `dati_scia.cila`.
+
+**Un modulo nuovo** (SCIA, permesso di costruire…): si mette il PDF ufficiale
+in `moduli/`, si scrive la sua «ricetta» in `strumenti/` (quale dato va dopo
+quale parola, riga per riga: vedi `strumenti/marche_cila_ricetta.py`) e si
+lancia `python3 strumenti/mappa_modulo.py moduli/<nome>.pdf strumenti/<nome>_ricetta.py`,
+che scrive la mappa. Poi nell'app: la voce in `MODULI_REGIONE`, l'elenco delle
+scelte e la funzione che dai dati ricava testi e caselle (come `valoriCila`).
+Il test «la mappa del modulo ha tutti i punti» controlla che ogni dato abbia
+il suo posto nel modulo.
+
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
 
 Il pulsante **«SCA agibilità»** apre il modulo unificato della Regione Marche

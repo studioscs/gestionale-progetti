@@ -43,6 +43,10 @@ function launchOpts(){
     const f=r.request().url().match(/build\/([^?]+)/)[1];
     r.fulfill({path:path.join(__dirname,'node_modules','pdfjs-dist','build',f),contentType:'application/javascript'});
   });
+  /* i moduli ufficiali della Regione (cartella moduli/): aperta da disco l'app li chiede al sito */
+  await p.route(/studioscs\.github\.io\/gestionale-progetti\/(moduli\/[^?]+)/, r=>{
+    r.fulfill({path:path.join(__dirname,'..',r.request().url().match(/(moduli\/[^?]+)/)[1])});
+  });
   const errs=[];
   /* Un solo gestore per tutti i dialoghi: i p.once() sparsi restavano appesi
      quando la finestra non compariva, e due gestori sullo stesso dialogo
@@ -6083,6 +6087,37 @@ function launchOpts(){
     await p.click('[data-act="sca"]'); await p.waitForSelector('#m-sca.show');
     must(await p.inputValue('#sca-body [data-sca="data_fine"]')==='2026-11-30','la data non è ricordata');
     await p.evaluate(()=>closeM('m-sca'));
+  });
+
+  await t('CILA della Regione: dati sopra il modulo ufficiale, caselle spuntate, soggetti coinvolti in fondo',async()=>{
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    await p.check('input[name="mreg-d"][value="d.1"]'); await p.check('input[name="mreg-d1"][value="d.1.1"]');
+    await p.fill('[data-mreg="data_inizio"]','2027-01-15');
+    await p.fill('[data-mreg="tipo_intervento"]','Manutenzione straordinaria');
+    await p.check('input[name="mreg-f"][value="f.2"]'); await p.check('input[name="mreg-f2"][value="f.2.1"]');
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:30000}),p.click('#mreg-pdf')]);
+    must(/^CILA_.*\.pdf$/.test(dl.suggestedFilename()),'nome: '+dl.suggestedFilename());
+    const pdf=await pdfParse(fs.readFileSync(await dl.path())), tx=pdf.text.replace(/\s+/g,' ');
+    must(pdf.numpages>=13,'pagine: '+pdf.numpages);
+    for(const x of ['COMUNICAZIONE INIZIO LAVORI ASSEVERATA','Manutenzione straordinaria','SOGGETTI COINVOLTI','VERDI ANNA','NERI LUCA','A1234','IMPIANTI BIANCHI SNC'])
+      must(tx.indexOf(x)>=0,'nel PDF manca «'+x+'»');
+    const sc=await p.evaluate(pid=>__DB.projects.find(x=>x.id===pid).dati_scia.cila,PID_MOD);
+    must(sc&&sc.f==='f.2'&&sc.data_inizio==='2027-01-15','scelte non salvate: '+JSON.stringify(sc));
+    /* le caselle discendono dalle scelte */
+    const g=await p.evaluate(pid=>{ const r=valoriCila(pid,Object.assign({},__DB.projects.find(x=>x.id===pid).dati_scia.cila)); return {X:[...r.X],d:r.T['d.1.1.data']}; },PID_MOD);
+    for(const k of ['d.1','d.1.1','f.2','f.2.1','all.prospetto_contributo','all.ricevuta_contributo','all.diritti','sportello.SUE'])
+      must(g.X.indexOf(k)>=0,'casella non spuntata: '+k+' '+JSON.stringify(g.X));
+    must(g.d==='15012027','data nelle caselle: '+g.d);
+    await p.evaluate(()=>closeM('m-mreg'));
+  });
+  await t('CILA: la mappa del modulo ha tutti i punti che il gestionale usa',async()=>{
+    const m=JSON.parse(fs.readFileSync(path.join(__dirname,'..','moduli','marche_cila.json'),'utf8'));
+    must(m.pagine===12&&m.campi.length>60&&m.spunte.length>80,'mappa: '+m.pagine+' '+m.campi.length+' '+m.spunte.length);
+    const k=new Set([].concat(m.campi,m.celle,m.spunte).map(x=>x.k));
+    const usati=await p.evaluate(pid=>{ const v=Object.assign(cilaPredefinita(byId(S.projects,pid)),{procura:true,d:'d.2',f:'f.2',f2:'f.2.2',i:'i.2',i3:'i.3.2','1BIS.6':true,tol6:'1BIS.6.2',tol62:'1BIS.6.2.1',tol621:'1BIS.6.2.1.1','2bis':'2BIS.2','2bis2':'2BIS.2.sanatoria',c:'c.3','urb.prg':true});
+      const r=valoriCila(pid,v); return Object.keys(r.T).concat([...r.X]); },PID_MOD);
+    const mancano=usati.filter(x=>!k.has(x));
+    must(!mancano.length,'punti senza posto nel modulo: '+mancano.join(', '));
   });
 
   /* ---------------- LA PARTE ECONOMICA SOLO ALL'AMMINISTRAZIONE (057) ---------------- */

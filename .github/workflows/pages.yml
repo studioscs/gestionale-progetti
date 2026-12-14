@@ -46,6 +46,7 @@ jobs:
           cp index.html _site/
           # pagina che cliente e impresa compilano dal link di raccolta dati
           cp raccolta-dati.html _site/
+          cp -r moduli _site/
           # app installabile: manifest, service worker e icone (vedi sw.js)
           cp manifest.webmanifest sw.js _site/
           cp -r icons _site/

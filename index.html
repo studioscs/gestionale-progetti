@@ -1298,6 +1298,18 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
   </div>
 </div>
 
+<div class="ov ro-ok" id="m-mreg">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="mreg-t">Modulo della Regione</h3><button class="mx" data-close="m-mreg">&#10005;</button></div>
+    <div class="mb" id="mreg-body"></div>
+    <div class="mf">
+      <button class="btn" data-close="m-mreg">Chiudi</button>
+      <button class="btn" id="mreg-salva">Salva le scelte</button>
+      <button class="btn btn-p ro-ok" id="mreg-pdf">&#128196; Scarica il PDF compilato</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="m-spesa">
   <div class="modal modal-sm">
     <div class="mh"><h3 id="msp-t">Nuova spesa anticipata</h3><button class="mx" data-close="m-spesa">&#10005;</button></div>
@@ -1820,7 +1832,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.08';
+const VERSIONE = '2026.12.14.09';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13116,11 +13128,12 @@ function datiSciaPanel(p) {
       + (canW() ? '<button class="btn btn-sm" data-act="raclink">&#128279; Link per raccolta dati</button>'
         + '<label class="btn btn-sm" style="cursor:pointer">&#128229; Carica dati ricevuti<input type="file" accept=".html,.htm,.json,text/html,application/json" id="ric-file" style="display:none"></label>'
         + '<label class="btn btn-sm" style="cursor:pointer">&#128221; Compila modulo PDF<input type="file" accept="application/pdf,.pdf" id="mod-file" style="display:none"></label>' : '')
+      + '<button class="btn btn-p btn-sm" data-act="mreg" data-mod="cila">&#128196; CILA</button>'
       + '<button class="btn btn-p btn-sm" data-act="sca">&#128196; SCA agibilità</button>'
       + '</span></div>'
     + '<div class="hint" style="margin-bottom:10px">Committenti, imprese e tecnici possono essere più di uno: il <b>primo</b> di ogni elenco è quello che va nei moduli. '
       + 'Con il <b>link</b> committenti e imprese compilano i loro dati; il file che rimandano si <b>carica</b> qui. '
-      + '<b>SCA agibilità</b> prepara la segnalazione di fine lavori e agibilità (modulo della Regione Marche).</div>'
+      + '<b>CILA</b> e <b>SCA agibilità</b> compilano i moduli ufficiali della Regione Marche con questi dati.</div>'
     + '<div class="g3" style="gap:16px">' + elencoSoggettiHtml(p, 'committente', 'Committenti / titolari') + elencoSoggettiHtml(p, 'impresa', 'Imprese')
       + elencoSoggettiHtml(p, 'tecnico', 'Tecnici') + '</div></div>';
 }
@@ -13140,7 +13153,7 @@ const TECNICO_CAMPI = [
   ['ordine', 'Iscritto all’ordine/collegio'], ['ordine_prov', 'Ordine: provincia'], ['ordine_num', 'Ordine: numero'],
   ['tel', 'Telefono'], ['cell', 'Cellulare'], ['pec', 'PEC'], ['email', 'Email']];
 RACCOLTA_CAMPI.tecnico = TECNICO_CAMPI;
-const RUOLI_TECNICO = ['Direttore dei lavori', 'Progettista', 'Professionista abilitato', 'Coordinatore per la sicurezza', 'Collaudatore', 'Altro'];
+const RUOLI_TECNICO = ['Direttore dei lavori', 'Progettista', 'Progettista strutturale', 'Professionista abilitato', 'Coordinatore per la sicurezza', 'Collaudatore', 'Altro'];
 const TIPI_SOGG = { committente: 'Committente / titolare', impresa: 'Impresa', tecnico: 'Tecnico' };
 const nomeSogg = (tipo, s) => !s ? '' : tipo === 'impresa' ? (s.ragione_sociale || '')
   : tipo === 'committente' && s.soggetto === 'societa' ? (s.ragione_sociale || '')
@@ -13680,6 +13693,368 @@ async function stampaSca() {
   let pm; try { pm = await caricaPdfMake(); } catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
   const p = byId(S.projects, SCA.pid) || {};
   pm.createPdf(scaPdf(SCA.pid, v)).download('SCA-agibilita_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf');
+}
+
+/* ===========================================================================
+   MODULI DELLA REGIONE MARCHE (modulistica edilizia unificata)
+   I moduli della Regione sono PDF «piatti»: stampe, senza campi da compilare.
+   Il gestionale ha nella cartella moduli/ il PDF ufficiale e la sua mappa
+   (moduli/<nome>.json, fatta una volta con strumenti/mappa_modulo.py): dove
+   sta ogni riga da riempire, ogni gruppo di caselle |__|__| e ogni casella da
+   spuntare. Compilare = scrivere i dati SOPRA il modulo originale (pdf-lib),
+   che resta identico pagina per pagina.
+   I dati vengono dalla commessa e dai soggetti coinvolti; le scelte
+   (dichiarazioni, tolleranze, allegati) si fanno in una finestra e si
+   salvano in projects.dati_scia.<modulo>.
+   Al modulo si aggiunge l'allegato «Soggetti coinvolti» con tutti i
+   titolari, i tecnici e le imprese.
+   =========================================================================== */
+const MODULI_REGIONE = {
+  cila: { nome: 'CILA', titolo: 'CILA · comunicazione inizio lavori asseverata', file: 'moduli/marche_cila' }
+};
+/* aperta da disco (le prove) il browser non legge i file accanto: si chiede al sito */
+const urlModuloRegione = f => (location.protocol === 'file:' ? 'https://studioscs.github.io/gestionale-progetti/' : '') + f;
+let MREG = null;   /* { id, pid, v } */
+
+/* --- le scelte della CILA: la finestra si costruisce da questo elenco ---
+   radio: il valore scelto e' anche la casella da spuntare nel modulo;
+   chk: la chiave e' la casella; txt: un testo; se: quando si vede */
+const SCELTE_CILA = [
+  { sez: 'Destinatario' },
+  { t: 'txt', k: 'comune', l: 'Al Comune di' },
+  { t: 'radio', k: 'sportello', o: [['sportello.SUE', 'SUE (edilizia)'], ['sportello.SUAP', 'SUAP (attività produttive)']] },
+  { t: 'radio', k: 'tipo', o: [['tipo.cila', 'CILA'], ['tipo.altre', 'CILA con altre comunicazioni o SCIA'], ['tipo.atti', 'CILA con richiesta contestuale di atti presupposti']] },
+  { sez: 'Titolare', info: 'titolari' },
+  { t: 'chk', k: 'procura', l: 'C’è un procuratore/delegato che presenta la pratica' },
+  { t: 'sel', k: 'procuratore', l: 'Procuratore', se: v => v.procura, o: 'soggetti' },
+  { sez: 'a) Titolarità dell’intervento' },
+  { t: 'txt', k: 'titolo', l: 'Ha titolo in quanto', ph: 'proprietario, comproprietario, usufruttuario, amministratore di condominio…' },
+  { t: 'radio', k: 'a', o: [['a.1', 'a.1 titolarità esclusiva all’esecuzione dell’intervento'], ['a.2', 'a.2 non esclusiva, ma con la dichiarazione di assenso dei terzi titolari']] },
+  { sez: 'b) Opere su parti comuni o modifiche esterne' },
+  { t: 'radio', k: 'b', o: [['b.1', 'b.1 non riguardano parti comuni'], ['b.2', 'b.2 parti comuni di un fabbricato condominiale'],
+    ['b.3', 'b.3 parti comuni di un fabbricato con più proprietà, non in condominio (approvato dai comproprietari)'],
+    ['b.4', 'b.4 parti comuni senza bisogno di assenso (art. 1102 c.c.)']] },
+  { sez: 'c) Presentazione' },
+  { t: 'radio', k: 'c', o: [['c.1', 'c.1 non servono altri atti di assenso, segnalazioni o comunicazioni'], ['c.2', 'c.2 allega altre comunicazioni o SCIA'],
+    ['c.3', 'c.3 chiede contestualmente gli atti di assenso']] },
+  { sez: 'd) Qualificazione dell’intervento' },
+  { t: 'radio', k: 'd', o: [['d.1', 'd.1 intervento da fare'], ['d.2', 'd.2 intervento in corso di esecuzione (sanzione € 333)'], ['d.3', 'd.3 intervento già realizzato (sanzione € 1.000)']] },
+  { t: 'radio', k: 'd1', se: v => v.d === 'd.1', o: [['d.1.1', 'd.1.1 i lavori inizieranno in data…'], ['d.1.2', 'd.1.2 i lavori inizieranno dopo l’acquisizione degli atti di assenso']] },
+  { t: 'txt', k: 'data_inizio', l: 'Data di inizio lavori', tipo: 'date', se: v => v.d === 'd.1' && v.d1 === 'd.1.1' },
+  { t: 'txt', k: 'data_corso', l: 'Iniziato in data', tipo: 'date', se: v => v.d === 'd.2' },
+  { t: 'txt', k: 'data_realizzato', l: 'Realizzato in data', tipo: 'date', se: v => v.d === 'd.3' },
+  { t: 'radio', k: 'dsuap', se: v => v.sportello === 'sportello.SUAP', o: [['', 'non compilare'], ['d.4', 'd.4 procedimento automatizzato (SUAP)'], ['d.5', 'd.5 procedimento ordinario (SUAP)']] },
+  { sez: 'e) Immobile' },
+  { riga: [{ t: 'txt', k: 'imm_indirizzo', l: 'Sito in (via, piazza…)' }, { t: 'txt', k: 'imm_civico', l: 'N.' }, { t: 'txt', k: 'imm_cap', l: 'CAP' }] },
+  { riga: [{ t: 'txt', k: 'imm_scala', l: 'Scala' }, { t: 'txt', k: 'imm_piano', l: 'Piano' }, { t: 'txt', k: 'imm_interno', l: 'Interno' }] },
+  { t: 'radio', k: 'censito', o: [['imm.fabbricati', 'Catasto fabbricati'], ['imm.terreni', 'Catasto terreni']] },
+  { riga: [{ t: 'txt', k: 'imm_foglio', l: 'Foglio' }, { t: 'txt', k: 'imm_mappale', l: 'Mappale' }, { t: 'txt', k: 'imm_sub', l: 'Sub' }] },
+  { riga: [{ t: 'txt', k: 'imm_sez', l: 'Sez.' }, { t: 'txt', k: 'imm_sez_urb', l: 'Sez. urb.' }, { t: 'txt', k: 'imm_coordinate', l: 'Coordinate' }] },
+  { t: 'txt', k: 'imm_destinazione', l: 'Destinazione d’uso', ph: 'residenziale, commerciale…' },
+  { sez: 'f) Contributo di costruzione' },
+  { t: 'radio', k: 'f', o: [['f.1', 'f.1 a titolo gratuito'], ['f.2', 'f.2 a titolo oneroso (manutenzione straordinaria con aumento di carico urbanistico)']] },
+  { t: 'radio', k: 'f2', se: v => v.f === 'f.2', o: [['f.2.1', 'f.2.1 allega la ricevuta di versamento'], ['f.2.2', 'f.2.2 pagherà prima dell’inizio dei lavori']] },
+  { sez: 'g) Tecnici · h) Impresa', info: 'tecnici_imprese' },
+  { t: 'radio', k: 'g', o: [['g.1', 'g.1 ha incaricato anche altri tecnici (sezione 2 dei soggetti coinvolti)'], ['g.2', 'g.2 gli altri tecnici saranno individuati prima dell’inizio dei lavori']] },
+  { t: 'radio', k: 'h', o: [['h.1', 'h.1 lavori eseguiti dalle imprese indicate (sezione 3 dei soggetti coinvolti)'], ['h.2', 'h.2 lavori in prima persona, senza ditte esterne']] },
+  { sez: 'i) Salute e sicurezza (d.lgs. 81/2008)' },
+  { t: 'radio', k: 'i', o: [['i.1', 'i.1 non ricade nel d.lgs. 81/2008'], ['i.2', 'i.2 ricade nel d.lgs. 81/2008'], ['i.4', 'i.4 ricade, ma le dichiarazioni si presentano prima dell’inizio dei lavori']] },
+  { t: 'radio', k: 'i21', se: v => v.i === 'i.2', o: [['i.2.1.1', 'i.2.1.1 cantiere sotto i 200 uomini-giorno, senza rischi particolari'], ['i.2.1.2', 'i.2.1.2 cantiere da 200 uomini-giorno o con rischi particolari']] },
+  { t: 'radio', k: 'i3', se: v => v.i === 'i.2', o: [['i.3.1', 'i.3.1 non soggetto alla notifica preliminare'], ['i.3.2', 'i.3.2 soggetto alla notifica preliminare, che si allega']] },
+  { sez: 'Dichiarazioni del progettista' },
+  { t: 'sel', k: 'progettista', l: 'Progettista', o: 'tecnici' },
+  { t: 'txt', k: 'tipo_intervento', l: '1) Tipologia di intervento (d.P.R. 380/2001)', ph: 'es. manutenzione straordinaria (art. 3, comma 1, lett. b)', area: 2 },
+  { t: 'txt', k: 'opere', l: 'e che consistono in', area: 2 },
+  { t: 'apri', l: '1BIS) Tolleranze (art. 34-bis e 34-ter)', voci: [
+    { t: 'chk', k: '1BIS.1', l: '1BIS.1 tolleranza art. 34-bis c. 1 e 1-ter, secondo periodo (entro il 2%)' },
+    { t: 'chk', k: '1BIS.2', l: '1BIS.2 tolleranza art. 34-bis c. 1-bis e 1-ter, primo periodo (interventi entro il 24/05/2024)' },
+    { t: 'radio', k: 'tol2', se: v => v['1BIS.2'], o: [['1BIS.2.1', '2% (U.I. oltre 500 mq)'], ['1BIS.2.2', '3% (da 300 a 500 mq)'], ['1BIS.2.3', '4% (da 100 a 300 mq)'], ['1BIS.2.4', '5% (da 60 a 100 mq)'], ['1BIS.2.5', '6% (sotto 60 mq)']] },
+    { t: 'chk', k: '1BIS.3', l: '1BIS.3 tolleranza art. 34-bis c. 2 (irregolarità geometriche, finiture, impianti e opere interne)' },
+    { t: 'chk', k: '1BIS.4', l: '1BIS.4 tolleranza art. 34-bis c. 2-bis (interventi entro il 24/05/2024)' },
+    { t: 'chk', k: '1BIS.5', l: '1BIS.5 tolleranza art. 34-ter c. 4 (parziali difformità con agibilità rilasciata)' },
+    { t: 'chk', k: '1BIS.5.1', l: '1BIS.5.1 tolleranza art. 9-bis L.R. 17/2015' },
+    { t: 'chk', k: '1BIS.6', l: '1BIS.6 immobile in zona sismica 1 o 2: rilevanza strutturale della tolleranza' },
+    { t: 'radio', k: 'tol6', se: v => v['1BIS.6'], o: [['1BIS.6.1', 'non ha rilevanza strutturale'], ['1BIS.6.2', 'ha rilevanza strutturale']] },
+    { t: 'radio', k: 'tol62', se: v => v['1BIS.6'] && v.tol6 === '1BIS.6.2', o: [['1BIS.6.2.1', 'intervento rilevante (art. 94-bis c. 1 lett. a)'], ['1BIS.6.2.2', 'di minore rilevanza (lett. b)'], ['1BIS.6.2.3', 'privo di rilevanza (lett. c)']] },
+    { t: 'radio', k: 'tol621', se: v => v['1BIS.6'] && v.tol6 === '1BIS.6.2' && v.tol62 === '1BIS.6.2.1', o: [['1BIS.6.2.1.1', 'allega l’autorizzazione sismica'], ['1BIS.6.2.1.2', 'silenzio assenso sull’istanza di autorizzazione']] }] },
+  { t: 'apri', l: '2) Strumenti urbanistici', voci: [
+    ['urb.prg', 'PRG'], ['urb.pp', 'Piano particolareggiato'], ['urb.pdr', 'Piano di recupero'], ['urb.pip', 'P.I.P.'], ['urb.peep', 'P.E.E.P.'], ['urb.altro', 'Altro']]
+    .map(([k, l]) => ({ riga: [{ t: 'chk', k, l }, { t: 'txt', k: k + '.specifica', l: 'Specificare', se: v => v[k] }, { t: 'txt', k: k + '.zona', l: 'Zona', se: v => v[k] }, { t: 'txt', k: k + '.art', l: 'Art.', se: v => v[k] }] })) },
+  { t: 'apri', l: '2BIS) Interventi privi di rilevanza in zona sismica', voci: [
+    { t: 'radio', k: '2bis', o: [['', 'non compilare'], ['2BIS.1', '2BIS.1 nessuna opera da denunciare o autorizzare (artt. 93, 94, 94-bis)'], ['2BIS.2', '2BIS.2 interventi privi di rilevanza, soggetti a deposito']] },
+    { t: 'radio', k: '2bis2', se: v => v['2bis'] === '2BIS.2', o: [['2BIS.2.non_iniziate', 'le opere non hanno ancora avuto inizio'], ['2BIS.2.sanatoria', 'le opere sono iniziate o ultimate: CILA in sanatoria']] },
+    { t: 'txt', k: '2bis_casistica', l: 'Gli interventi privi di rilevanza riguardano', se: v => v['2bis'] === '2BIS.2' }] },
+  { t: 'txt', k: 'note', l: 'Note', area: 2 },
+  { sez: 'Allegati (quadro riepilogativo)', info: 'allegati' },
+  { t: 'chk', k: 'all.diritti', l: 'Ricevuta del versamento dei diritti di segreteria' },
+  { t: 'chk', k: 'all.identita', l: 'Copia del documento di identità (se non si firma digitalmente)' },
+  { t: 'chk', k: 'all.foto', l: 'Documentazione fotografica' },
+  { t: 'chk', k: 'all.copertura', l: 'Elaborato tecnico della copertura' },
+  { t: 'txt', k: 'all.altre_segnalazioni.testo', l: 'Altre comunicazioni o segnalazioni allegate (specificare)', se: v => v.c === 'c.2' },
+  { t: 'txt', k: 'all.atti_assenso.testo', l: 'Atti di assenso richiesti (specificare)', se: v => v.c === 'c.3' },
+  { sez: 'Firma' },
+  { riga: [{ t: 'txt', k: 'luogo', l: 'Luogo' }, { t: 'txt', k: 'data', l: 'Data', tipo: 'date' }] }
+];
+function cilaPredefinita(p) {
+  const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico');
+  const prog = tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
+  const imp = soggettiDi(p, 'impresa');
+  return { comune: p.comune || '', sportello: 'sportello.SUE', tipo: 'tipo.cila', titolo: 'proprietario', a: 'a.1', b: 'b.1', c: 'c.1',
+    d: 'd.1', d1: 'd.1.1', imm_indirizzo: p.indirizzo || '', censito: 'imm.fabbricati', imm_foglio: cat.foglio, imm_mappale: cat.particella, imm_sub: cat.sub,
+    f: 'f.1', g: tec.length > 1 ? 'g.1' : 'g.2', h: imp.length ? 'h.1' : 'h.2', i: imp.length ? 'i.2' : 'i.1', i21: 'i.2.1.1', i3: 'i.3.1',
+    progettista: prog ? prog.id : '', tipo_intervento: '', opere: p.oggetto_servizio || '',
+    luogo: STUDIO.comune || '', data: todayISO(), 'all.diritti': true };
+}
+const DEF_MREG = { cila: { scelte: SCELTE_CILA, predefinita: cilaPredefinita } };
+
+/* --- la finestra --- */
+function apriModuloRegione(id, pid) {
+  const p = byId(S.projects, pid); if (!p || !DEF_MREG[id]) return;
+  MREG = { id, pid, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
+  el('mreg-t').textContent = MODULI_REGIONE[id].titolo;
+  disegnaModuloRegione(); openM('m-mreg');
+}
+function disegnaModuloRegione() {
+  const p = byId(S.projects, MREG.pid) || {}, v = MREG.v;
+  const tit = titolariDi(MREG.pid), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
+  const val = k => esc(v[k] == null ? '' : v[k]);
+  const voce = x => {
+    if (x.se && !x.se(v)) return '';
+    if (x.riga) return '<div class="fg3" style="grid-template-columns:repeat(' + x.riga.length + ',minmax(0,1fr));align-items:end">' + x.riga.map(voce).join('') + '</div>';
+    if (x.sez) return '<div class="sez">' + esc(x.sez) + '</div>' + (x.info ? infoModuloRegione(x.info, p, tit, tec, imp) : '');
+    if (x.t === 'apri') return '<details style="margin:8px 0"' + (x.voci.some(y => y.k && v[y.k] && y.t === 'chk') || MREG.aperti && MREG.aperti[x.l] ? ' open' : '') + ' data-mregapri="' + esc(x.l) + '">'
+      + '<summary style="cursor:pointer;font-size:12.5px;font-weight:600">' + esc(x.l) + '</summary><div style="padding:4px 0 0 12px">' + x.voci.map(voce).join('') + '</div></details>';
+    if (x.t === 'chk') return '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start;margin:3px 0"><input type="checkbox" data-mreg="' + esc(x.k) + '"' + (v[x.k] ? ' checked' : '') + '><span>' + esc(x.l) + '</span></label>';
+    if (x.t === 'radio') return '<div style="display:flex;flex-direction:column;gap:4px;margin:4px 0 8px">' + x.o.map(([o, l]) =>
+      '<label style="font-size:12.5px;display:flex;gap:6px;align-items:flex-start"><input type="radio" name="mreg-' + esc(x.k) + '" data-mreg="' + esc(x.k) + '" value="' + esc(o) + '"'
+      + ((v[x.k] || '') === o ? ' checked' : '') + '><span>' + esc(l) + '</span></label>').join('') + '</div>';
+    if (x.t === 'sel') {
+      const opz = x.o === 'tecnici' ? tec.map(t => [t.id, nomeSogg('tecnico', t) + (t.ruolo ? ' · ' + t.ruolo : '')])
+        : tec.map(t => [t.id, nomeSogg('tecnico', t) + ' (tecnico)']).concat(tit.map(t => [t.id, nomeSogg('committente', t) + ' (titolare)']));
+      return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><select class="fc" data-mreg="' + esc(x.k) + '"><option value="">— scegli —</option>'
+        + opz.map(([i, n]) => '<option value="' + esc(i) + '"' + (v[x.k] === i ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>';
+    }
+    if (x.area) return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><textarea class="fc" rows="' + x.area + '" data-mreg="' + esc(x.k) + '" placeholder="' + esc(x.ph || '') + '">' + val(x.k) + '</textarea></div>';
+    return '<div class="fg"><label class="fl">' + esc(x.l) + '</label><input class="fc" type="' + (x.tipo || 'text') + '" data-mreg="' + esc(x.k) + '" value="' + val(x.k) + '" placeholder="' + esc(x.ph || '') + '"></div>';
+  };
+  el('mreg-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Modulo ufficiale della Regione Marche: il gestionale scrive i dati <b>sopra il modulo originale</b>, '
+      + 'che resta identico. Titolari, tecnici e imprese vengono dai <b>soggetti coinvolti</b> della commessa e vanno anche nell’allegato «Soggetti coinvolti», '
+      + 'aggiunto in fondo al PDF. Le scelte si salvano nella commessa.</div>'
+    + DEF_MREG[MREG.id].scelte.map(voce).join('');
+}
+function infoModuloRegione(tipo, p, tit, tec, imp) {
+  const nomi = (l, t) => l.map(x => esc(nomeSogg(t, x) || '—')).join(', ') || '<i>nessuno</i>';
+  if (tipo === 'titolari') return '<div class="hint">Nel modulo: <b>' + nomi(tit.slice(0, 1), 'committente') + '</b>'
+    + (tit.length > 1 ? '; gli altri (' + nomi(tit.slice(1), 'committente') + ') nell’allegato «Soggetti coinvolti»' : '')
+    + '. Si cambiano dai soggetti coinvolti, nell’anagrafica della commessa.</div>';
+  if (tipo === 'tecnici_imprese') return '<div class="hint">Tecnici: ' + nomi(tec, 'tecnico') + ' · Imprese: ' + nomi(imp, 'impresa') + '.</div>';
+  if (tipo === 'allegati') return '<div class="hint">Procura, assenso dei terzi, oblazione, contributo, notifica preliminare e attestazioni sismiche si spuntano da soli secondo le scelte qui sopra; '
+    + 'soggetti coinvolti, relazione tecnica ed elaborati grafici sono già spuntati nel modulo. Questi li decidi tu:</div>';
+  return '';
+}
+function leggiModuloRegione() {
+  if (!MREG) return;
+  qsa('[data-mreg]', el('mreg-body')).forEach(i => {
+    const k = i.dataset.mreg;
+    if (i.type === 'checkbox') MREG.v[k] = i.checked;
+    else if (i.type === 'radio') { if (i.checked) MREG.v[k] = i.value; }
+    else MREG.v[k] = i.value;
+  });
+  MREG.aperti = {}; qsa('[data-mregapri]', el('mreg-body')).forEach(d => { if (d.open) MREG.aperti[d.dataset.mregapri] = true; });
+}
+async function salvaModuloRegione() {
+  if (!MREG || !canW()) return true;
+  leggiModuloRegione();
+  const p = byId(S.projects, MREG.pid); if (!p) return false;
+  const ds = datiSciaNuovi(p); ds[MREG.id] = Object.assign({}, MREG.v);
+  return salvaDatiScia(MREG.pid, ds);
+}
+
+/* --- dai dati ai punti del modulo --- */
+const soloCifreData = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? d.slice(8, 10) + d.slice(5, 7) + d.slice(0, 4) : '';
+const statoDi = prov => prov ? 'ITALIA' : '';
+function valoriCila(pid, v) {
+  const p = byId(S.projects, pid) || {}, tit = titolariDi(pid), tec = soggettiDi(p, 'tecnico');
+  const t0 = tit[0] || {}, soc = t0.soggetto === 'societa';
+  const chi = soc ? { cognome: t0.firm_cognome, nome: t0.firm_nome, cf: t0.firm_cf, nascita_luogo: t0.firm_nascita_luogo, nascita_prov: t0.firm_nascita_prov,
+    nascita_data: t0.firm_nascita_data } : t0;
+  const T = {}, X = new Set();
+  const nomeComp = s => [s.cognome, s.nome].filter(Boolean).join(' ');
+  Object.assign(T, { comune: v.comune, 'tit.nome': nomeComp(chi), 'tit.cf': chi.cf, 'tit.nascita_luogo': chi.nascita_luogo, 'tit.nascita_prov': chi.nascita_prov,
+    'tit.nascita_stato': statoDi(chi.nascita_prov), 'tit.nascita_data': soloCifreData(chi.nascita_data),
+    'tit.comune': t0.comune, 'tit.provincia': t0.provincia, 'tit.stato': statoDi(t0.provincia), 'tit.indirizzo': t0.indirizzo, 'tit.civico': t0.civico,
+    'tit.cap': t0.cap, 'tit.pec': t0.pec || t0.email, 'tit.tel': t0.tel });
+  if (soc) Object.assign(T, { 'dit.qualita': t0.firm_qualita || 'legale rappresentante', 'dit.ragione_sociale': t0.ragione_sociale,
+    'dit.cf': t0.piva || t0.cf_societa, 'dit.cciaa': t0.cciaa_prov, 'dit.rea': t0.rea, 'dit.sede_comune': t0.sede_comune, 'dit.sede_prov': t0.sede_provincia,
+    'dit.sede_indirizzo': t0.sede_indirizzo, 'dit.pec': t0.pec || t0.email, 'dit.sede_cap': t0.sede_cap, 'dit.tel': t0.tel });
+  if (v.procura) {
+    const pr = tec.concat(tit).find(x => x.id === v.procuratore);
+    if (pr) Object.assign(T, { 'pro.cognome': pr.cognome || pr.firm_cognome, 'pro.nome': pr.nome || pr.firm_nome, 'pro.cf': pr.cf || pr.firm_cf,
+      'pro.nascita_luogo': pr.nascita_luogo, 'pro.nascita_prov': pr.nascita_prov, 'pro.nascita_stato': statoDi(pr.nascita_prov),
+      'pro.nascita_data': soloCifreData(pr.nascita_data), 'pro.comune': pr.comune, 'pro.provincia': pr.provincia, 'pro.stato': statoDi(pr.provincia),
+      'pro.indirizzo': pr.indirizzo, 'pro.civico': pr.civico, 'pro.cap': pr.cap, 'pro.pec': pr.pec || pr.email, 'pro.tel': pr.cell || pr.tel });
+  }
+  T.titolo = v.titolo;
+  T['d.1.1.data'] = v.d === 'd.1' && v.d1 === 'd.1.1' ? soloCifreData(v.data_inizio) : '';
+  T['d.2.data'] = v.d === 'd.2' ? soloCifreData(v.data_corso) : '';
+  T['d.3.data'] = v.d === 'd.3' ? soloCifreData(v.data_realizzato) : '';
+  ['indirizzo', 'civico', 'scala', 'piano', 'interno', 'cap', 'foglio', 'mappale', 'sub', 'sez', 'sez_urb', 'destinazione', 'coordinate']
+    .forEach(k => { T['imm.' + k] = v['imm_' + k]; });
+  const pg = tec.find(x => x.id === v.progettista);
+  if (pg) Object.assign(T, { 'prog.nome': nomeComp(pg), 'prog.ordine': pg.ordine, 'prog.ordine_prov': pg.ordine_prov, 'prog.ordine_num': pg.ordine_num });
+  const due = (s, n) => { const r = String(s || '').replace(/\s+/g, ' ').trim(); if (!r) return ['', '']; return dividiRiga(r, n); };
+  [T['1.tipo_1'], T['1.tipo_2']] = due(v.tipo_intervento, 110);
+  [T['1.opere_1'], T['1.opere_2']] = due(v.opere, 110);
+  [T.note_1, T.note_2] = due(v.note, 110);
+  T['2BIS.casistica'] = v['2bis'] === '2BIS.2' ? v['2bis_casistica'] : '';
+  const quando = [v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', ');
+  T.luogo_data = quando; T['prog.luogo_data'] = quando; T.suap_di = v.comune; T.suap_di_2 = v.comune;
+  T['all.altre_segnalazioni.testo'] = v.c === 'c.2' ? v['all.altre_segnalazioni.testo'] : '';
+  T['all.atti_assenso.testo'] = v.c === 'c.3' ? v['all.atti_assenso.testo'] : '';
+  /* le caselle: i valori delle scelte, le spunte, e quelle che ne discendono */
+  const se = (cond, k) => { if (cond) X.add(k); };
+  ['sportello', 'tipo', 'a', 'b', 'c', 'd', 'censito', 'f', 'g', 'h', 'i'].forEach(k => se(v[k], v[k]));
+  se(v.d === 'd.1' && v.d1, v.d1); se(v.sportello === 'sportello.SUAP' && v.dsuap, v.dsuap); se(v.f === 'f.2' && v.f2, v.f2);
+  se(v.i === 'i.2' && v.i21, v.i21); if (v.i === 'i.2' && v.i3) { X.add(v.i3); se(v.i3 === 'i.3.2', 'i.3.2.1'); }
+  se(v.tipo_intervento, '1.tipo');
+  ['1BIS.1', '1BIS.3', '1BIS.4', '1BIS.5', '1BIS.5.1'].forEach(k => se(v[k], k));
+  if (v['1BIS.2']) { X.add('1BIS.2'); se(v.tol2, v.tol2); }
+  if (v['1BIS.6']) { X.add('1BIS.6'); se(v.tol6, v.tol6);
+    if (v.tol6 === '1BIS.6.2') { se(v.tol62, v.tol62); se(v.tol62 === '1BIS.6.2.1' && v.tol621, v.tol621); } }
+  ['urb.prg', 'urb.pp', 'urb.pdr', 'urb.pip', 'urb.peep', 'urb.altro'].forEach(k => { if (v[k]) { X.add(k); ['specifica', 'zona', 'art'].forEach(c => { T[k + '.' + c] = v[k + '.' + c]; }); } });
+  if (v['2bis']) { X.add(v['2bis']); se(v['2bis'] === '2BIS.2' && v['2bis2'], v['2bis2']); }
+  /* allegati */
+  se(v.procura, 'all.procura'); se(v.a === 'a.2', 'all.assenso'); se(v.d === 'd.2', 'all.oblazione_corso'); se(v.d === 'd.3', 'all.oblazione_realizzato');
+  se(v.f === 'f.2', 'all.prospetto_contributo'); se(v.f === 'f.2' && v.f2 === 'f.2.1', 'all.ricevuta_contributo');
+  se(v.i === 'i.2' && v.i3 === 'i.3.2', 'all.notifica');
+  se(v['1BIS.6'] && v.tol6 === '1BIS.6.2' && v.tol62 === '1BIS.6.2.1' && v.tol621 === '1BIS.6.2.1.1', 'all.aut_sismica');
+  se(v['1BIS.6'] && v.tol6 === '1BIS.6.2' && v.tol62 === '1BIS.6.2.2', 'all.dep_minore');
+  se(v['1BIS.6'] && v.tol6 === '1BIS.6.2' && v.tol62 === '1BIS.6.2.3', 'all.dep_privi_tolleranze');
+  se(v['2bis'] === '2BIS.2', 'all.dep_privi_2bis');
+  se(v.c === 'c.2', 'all.altre_segnalazioni'); se(v.c === 'c.3', 'all.atti_assenso');
+  ['all.diritti', 'all.identita', 'all.foto', 'all.copertura'].forEach(k => se(v[k], k));
+  return { T, X };
+}
+/* un testo lungo su due righe, spezzato fra le parole */
+function dividiRiga(s, n) {
+  if (s.length <= n) return [s, ''];
+  const i = s.lastIndexOf(' ', n);
+  const j = i > n * 0.6 ? i : n;
+  return [s.slice(0, j).trim(), s.slice(j).trim()];
+}
+
+/* --- il PDF: il modulo con i dati sopra, poi i soggetti coinvolti --- */
+async function compilaModuloRegione() {
+  if (!MREG) return;
+  leggiModuloRegione();
+  const { id, pid, v } = MREG, def = MODULI_REGIONE[id], p = byId(S.projects, pid) || {};
+  if (id === 'cila' && v.d === 'd.1' && v.d1 === 'd.1.1' && !v.data_inizio && !confirm('Manca la data di inizio dei lavori (d.1.1). Scarico lo stesso?')) return;
+  await salvaModuloRegione();
+  setLoading('mreg-pdf', true);
+  try {
+    let PL, pm;
+    try { PL = await caricaPdfLib(); pm = await caricaPdfMake(); }
+    catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
+    const [rPdf, rMap] = await Promise.all([fetch(urlModuloRegione(def.file + '.pdf')), fetch(urlModuloRegione(def.file + '.json'))]);
+    if (!rPdf.ok || !rMap.ok) return toast('Non trovo il modulo ' + def.nome + ' sul sito: riprova più tardi.', 'error');
+    const mappa = await rMap.json();
+    const doc = await PL.PDFDocument.load(await rPdf.arrayBuffer());
+    const font = await doc.embedFont(PL.StandardFonts.Helvetica), blu = PL.rgb(0.05, 0.15, 0.55);
+    const pagine = doc.getPages();
+    const { T, X } = valoriCila(pid, v);
+    /* Helvetica dei PDF conosce solo i caratteri dell'europa occidentale */
+    const pulito = s => String(s).replace(/[“”]/g, '"').replace(/[‘’]/g, '\'').replace(/[–—]/g, '-').replace(/[^\x20-\x7E\xA0-\xFF€]/g, '');
+    mappa.campi.forEach(c => {
+      const s = pulito(T[c.k] == null ? '' : T[c.k]).trim(); if (!s) return;
+      const P = pagine[c.p - 1], H = P.getHeight();
+      let size = 9; while (size > 5.5 && font.widthOfTextAtSize(s, size) > c.w) size -= 0.5;
+      P.drawText(s, { x: c.x, y: H - c.y, size, font, color: blu, maxWidth: c.w + 40 });
+    });
+    mappa.celle.forEach(c => {
+      const s = pulito(T[c.k] == null ? '' : T[c.k]).replace(/\s+/g, '').toUpperCase(); if (!s) return;
+      const P = pagine[c.p - 1], H = P.getHeight();
+      [...s].slice(0, c.x.length).forEach((ch, i) => P.drawText(ch, { x: c.x[i] - font.widthOfTextAtSize(ch, 9) / 2, y: H - c.y, size: 9, font, color: blu }));
+    });
+    mappa.spunte.forEach(s => {
+      if (!X.has(s.k)) return;
+      const P = pagine[s.p - 1], H = P.getHeight(), r = s.s / 2 - 0.9;
+      P.drawLine({ start: { x: s.x - r, y: H - s.y - r }, end: { x: s.x + r, y: H - s.y + r }, thickness: 1.1, color: blu });
+      P.drawLine({ start: { x: s.x - r, y: H - s.y + r }, end: { x: s.x + r, y: H - s.y - r }, thickness: 1.1, color: blu });
+    });
+    /* l'allegato «Soggetti coinvolti» */
+    const buf = await new Promise(ok => pm.createPdf(soggettiCoinvoltiPdf(pid, v, def.nome)).getBuffer(ok));
+    const sc = await PL.PDFDocument.load(buf);
+    (await doc.copyPages(sc, sc.getPageIndices())).forEach(pg => doc.addPage(pg));
+    doc.setTitle(def.nome + ' ' + (p.codice || ''));
+    const blob = new Blob([await doc.save()], { type: 'application/pdf' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = def.nome + '_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    toast(def.nome + ' compilata e scaricata', 'success');
+  } finally { setLoading('mreg-pdf', false); }
+}
+
+/* L'allegato «SOGGETTI COINVOLTI» della modulistica unificata: 1 titolari,
+   2 tecnici incaricati, 3 imprese esecutrici. Tutti, non solo il primo. */
+function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
+  const p = byId(S.projects, pid) || {}, tit = titolariDi(pid), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
+  const L = (et, val, n) => [et + ' ', (val !== undefined && val !== null && String(val).trim() !== '') ? { text: String(val), bold: true } : '_'.repeat(n || 18)];
+  const riga = (...pezzi) => ({ text: pezzi.reduce((a, x, i) => a.concat(i ? ['   '] : [], x), []), margin: [0, 2, 0, 2] });
+  const dt = d => d ? fdate(d) : '';
+  const box = (titolo, righe) => ({ table: { widths: ['*'], body: [[{ text: titolo, bold: true, fillColor: '#e8e8e8', fontSize: 8.5 }], [{ stack: righe, margin: [2, 2, 2, 4] }]] },
+    layout: { hLineWidth: () => 0.6, vLineWidth: () => 0.6 }, margin: [0, 5, 0, 3], unbreakable: true });
+  const persona = s => [
+    riga(L('Cognome e Nome', [s.cognome, s.nome].filter(Boolean).join(' '), 40)),
+    riga(L('codice fiscale', s.cf, 20)),
+    riga(L('nato a', s.nascita_luogo), L('prov.', s.nascita_prov, 4), L('stato', statoDi(s.nascita_prov), 10), L('nato il', dt(s.nascita_data), 12)),
+    riga(L('residente in', s.comune), L('prov.', s.provincia, 4), L('stato', statoDi(s.provincia), 10)),
+    riga(L('indirizzo', s.indirizzo, 30), L('n.', s.civico, 4), L('C.A.P.', s.cap, 6)),
+    riga(L('PEC / posta elettronica', s.pec || s.email, 30)), riga(L('Telefono fisso / cellulare', [s.tel, s.cell].filter(Boolean).join(' / '), 24))];
+  const titolare = s => s.soggetto === 'societa' ? persona({ cognome: s.firm_cognome, nome: s.firm_nome, cf: s.firm_cf, nascita_luogo: s.firm_nascita_luogo,
+      nascita_prov: s.firm_nascita_prov, nascita_data: s.firm_nascita_data, comune: s.comune, provincia: s.provincia, indirizzo: s.indirizzo, cap: s.cap,
+      pec: s.pec, email: s.email, tel: s.tel })
+    .concat([riga(L('in qualità di', s.firm_qualita || 'legale rappresentante', 20), L('della ditta / società', s.ragione_sociale, 30)),
+      riga(L('codice fiscale / p. IVA', [s.cf_societa, s.piva].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' / '), 24)),
+      riga(L('con sede in', s.sede_comune), L('prov.', s.sede_provincia, 4), L('indirizzo', s.sede_indirizzo, 24), L('C.A.P.', s.sede_cap, 6))])
+    : persona(s);
+  const tecnico = s => persona(s).concat([
+    riga(L('con studio in', s.studio_comune), L('prov.', s.studio_provincia, 4), L('indirizzo', [s.studio_indirizzo, s.studio_civico].filter(Boolean).join(' '), 24), L('C.A.P.', s.studio_cap, 6)),
+    riga(L('Iscritto all’ordine/collegio', s.ordine), L('di', s.ordine_prov, 12), L('al n.', s.ordine_num, 8))]);
+  const impresa = s => [
+    riga(L('Ragione sociale', s.ragione_sociale, 40)),
+    riga(L('codice fiscale / p. IVA', [s.cf, s.piva].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' / '), 24)),
+    riga(L('Iscritta alla C.C.I.A.A. di', s.cciaa_prov), L('n.', s.rea, 10)),
+    riga(L('con sede in', s.sede_comune), L('prov.', s.sede_provincia, 4), L('indirizzo', s.sede_indirizzo, 24), L('C.A.P.', s.sede_cap, 6)),
+    riga(L('il cui legale rappresentante è', [s.lr_cognome, s.lr_nome].filter(Boolean).join(' '), 30), L('codice fiscale', s.lr_cf, 18)),
+    riga(L('nato a', s.lr_nascita_luogo), L('prov.', s.lr_nascita_prov, 4), L('nato il', dt(s.lr_nascita_data), 12)),
+    riga(L('Telefono', s.tel, 14), L('PEC / posta elettronica', s.pec || s.email, 24)),
+    { text: 'Dati per la verifica della regolarità contributiva', italics: true, margin: [0, 4, 0, 1] },
+    riga(L('Cassa edile sede di', s.cassa_edile), L('codice impresa', s.cassa_edile_codice, 12)),
+    riga(L('INPS sede di', s.inps_sede), L('matricola', s.inps_matricola, 12)),
+    riga(L('INAIL codice impresa', s.inail_codice, 12), L('PAT', s.inail_pat, 12))];
+  /* il titolo della sezione sta con il suo primo riquadro: non resta da solo in fondo alla pagina */
+  const sezione = (t, el) => [{ stack: [{ text: t, bold: true, margin: [0, 10, 0, 2] }, el[0]], unbreakable: true }].concat(el.slice(1));
+  const ordineRuoli = ['Progettista', 'Direttore dei lavori'];
+  const tecOrd = tec.slice().sort((a, b) => { const ia = ordineRuoli.indexOf(a.ruolo), ib = ordineRuoli.indexOf(b.ruolo);
+    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
+  const titRuolo = r => r === 'Progettista' ? 'PROGETTISTA DELLE OPERE ARCHITETTONICHE' : r === 'Direttore dei lavori' ? 'DIRETTORE DEI LAVORI'
+    : r === 'Progettista strutturale' ? 'PROGETTISTA DELLE OPERE STRUTTURALI' : 'ALTRO TECNICO' + (r ? ' — incaricato come ' + r.toLowerCase() : '');
+  const firma = (chi) => ({ columns: [{ text: ['Data e luogo  ', { text: [v.luogo, v.data ? fdate(v.data) : ''].filter(Boolean).join(', '), bold: true }] },
+    { text: chi + '\n\n______________________________', alignment: 'center' }], margin: [0, 14, 0, 4] });
+  const content = [
+    { columns: [{ text: 'Modulistica edilizia — Regione Marche', fontSize: 8, color: '#555' }, { text: 'Allegato al modulo ' + nomeModulo, fontSize: 8, alignment: 'right', color: '#555' }] },
+    { text: 'SOGGETTI COINVOLTI', fontSize: 12, bold: true, alignment: 'center', margin: [0, 8, 0, 2] },
+    { text: 'Pratica ' + (p.codice || '') + (v.comune ? ' — Comune di ' + v.comune : ''), alignment: 'center', fontSize: 8.5, margin: [0, 0, 0, 6] },
+    ]
+    .concat(sezione('1. TITOLARI', tit.map((s, i) => box('TITOLARE ' + (i + 1) + (i === 0 ? ' (indicato anche nel modulo)' : ''), titolare(s)))))
+    .concat(sezione('2. TECNICI INCARICATI', tecOrd.length ? tecOrd.map(s => box(titRuolo(s.ruolo), tecnico(s))) : [{ text: 'Nessun tecnico indicato nella commessa.', italics: true }]))
+    .concat(sezione('3. IMPRESE ESECUTRICI DEI LAVORI', v.h === 'h.2' ? [{ text: 'I lavori sono eseguiti in prima persona dal titolare, senza affidamento a ditte esterne (quadro h.2).', italics: true }]
+      : imp.length ? imp.map((s, i) => box('IMPRESA ' + (i + 1), impresa(s))) : [{ text: 'Le imprese saranno indicate prima dell’inizio dei lavori.', italics: true }]))
+    .concat([firma('Il/I Dichiarante/i'), firma('Il Progettista')]);
+  return { pageSize: 'A4', pageMargins: [40, 40, 40, 40], defaultStyle: { fontSize: 8.5, lineHeight: 1.15 }, content,
+    footer: (n, t) => ({ text: 'Soggetti coinvolti · ' + n + ' / ' + t, alignment: 'right', fontSize: 7, color: '#777', margin: [40, 12, 40, 0] }) };
 }
 
 /* ===========================================================================
@@ -17998,6 +18373,15 @@ document.addEventListener('DOMContentLoaded', () => {
   el('sca-salva').onclick = async () => { if (!canW()) return closeM('m-sca'); setLoading('sca-salva', true);
     try { if (await salvaSca()) { toast('Scelte della SCA salvate', 'success'); closeM('m-sca'); } } finally { setLoading('sca-salva', false); } };
   el('sca-pdf').onclick = stampaSca;
+  /* moduli della Regione: le scelte che cambiano la finestra la ridisegnano */
+  el('mreg-body').addEventListener('change', e => {
+    if (!MREG) return; leggiModuloRegione();
+    if (e.target.type === 'radio' || e.target.type === 'checkbox' || e.target.tagName === 'SELECT') {
+      const y = el('mreg-body').scrollTop; disegnaModuloRegione(); el('mreg-body').scrollTop = y; }
+  });
+  el('mreg-salva').onclick = async () => { if (!canW()) return closeM('m-mreg'); setLoading('mreg-salva', true);
+    try { if (await salvaModuloRegione()) { toast('Scelte salvate', 'success'); closeM('m-mreg'); } } finally { setLoading('mreg-salva', false); } };
+  el('mreg-pdf').onclick = compilaModuloRegione;
   /* sul telefono il cassetto del menu si chiude: dietro c'e' la pagina che lavora */
   el('sn-ripr').onclick = () => { if (!isAd()) return; chiudiMenu(); el('ripr-file').value = ''; el('ripr-file').click(); };
   el('ripr-file').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) apriRipristino(f); };
@@ -18490,6 +18874,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (/^tt/.test(a))    return azioneTestatina(a, Number(n.dataset.tti));
       if (a === 'raclink')  return apriLinkRaccolta(S.projId);
       if (a === 'sca')      return apriSca(S.projId);
+      if (a === 'mreg')     return apriModuloRegione(n.dataset.mod, S.projId);
       if (a === 'nuovaspesa') return openSpesa(null, S.projId);
       if (a === 'nuovoesterno') return openOre(S.projId, null, 'ext');
       if (a === 'expand')   { fasiOf(S.projId).forEach(x => S.openGrp.add(x.id)); return render(); }
