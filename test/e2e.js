@@ -4503,6 +4503,7 @@ function launchOpts(){
     /* la categoria passa all'elaborato aggiunto dopo */
     must(await p.inputValue('[data-ttel="categoria|2"]')==='ELABORATI AMMINISTRATIVI','la categoria non si ripete sul nuovo elaborato');
     /* una linea trascinata: lo spazio dell'immagine cresce */
+    await p.locator('#tt-svg').scrollIntoViewIfNeeded(); await p.waitForTimeout(200);
     const box=await p.locator('#tt-svg').boundingBox(), k=box.width/210;
     await p.mouse.move(box.x+100*k,box.y+105*k); await p.mouse.down(); await p.mouse.move(box.x+100*k,box.y+120*k,{steps:4}); await p.mouse.up();
     await p.waitForTimeout(1300);
