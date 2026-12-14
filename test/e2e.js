@@ -4519,6 +4519,18 @@ function launchOpts(){
     await p.evaluate(pid=>goProject(pid,'testatine'),pid); await p.waitForTimeout(800);
     must(await p.evaluate(()=>TT&&TT.dati.elaborati.length)===3,'riaprendo, l elenco non c è');
   });
+  await t('testatine: in un altra commessa i progettisti si scrivono da capo, con i nomi già usati a un tocco',async()=>{
+    await p.evaluate(async()=>{ const {data}=await SB.from('projects').insert({codice:'2025_97',name:'2025_97_ALTRA',status:'attivo',client:'ALTRO'}).select().single();
+      await loadAll(true); TT=null; goProject(data.id,'testatine'); });
+    await p.waitForTimeout(800);
+    must(await p.inputValue('[data-tt="progettisti"]')==='','i progettisti sono stati copiati dall altra commessa');
+    const nomi=await p.evaluate(()=>[...document.querySelectorAll('[data-act="ttprog"]')].map(b=>b.textContent));
+    must(nomi.some(x=>/arch\. UNO/.test(x))&&nomi.some(x=>/ing\. DUE/.test(x)),'nomi già usati non proposti: '+nomi.join(' | '));
+    await p.click('[data-act="ttprog"] >> text=ing. DUE'); await p.waitForTimeout(200);
+    must(await p.inputValue('[data-tt="progettisti"]')==='ing. DUE','il tocco non aggiunge il nome');
+    await p.click('[data-act="ttprog"] >> text=ing. DUE'); await p.waitForTimeout(200);
+    must(await p.inputValue('[data-tt="progettisti"]')==='','il secondo tocco non lo toglie');
+  });
   await t('Progetti divisi in sezioni: la fila filtra e conta',async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); S.psez=''; go('projects'); });
     await p.waitForTimeout(400);

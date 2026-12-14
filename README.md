@@ -1215,7 +1215,8 @@ Nella commessa, scheda **Testatine**: il frontespizio di ogni elaborato di proge
 
 - **Dati comuni**, scritti una volta: comune, luogo, catasto (proposti dalla
   commessa), oggetto (proposto dall'oggetto del servizio), progettisti (uno per
-  riga; una commessa nuova riprende quelli dell'ultima testatina fatta), scala,
+  riga, si scrivono per ogni commessa: sotto ci sono i nomi già usati nelle altre
+  commesse, da aggiungere o togliere con un tocco), scala,
   data e fino a quattro revisioni. **Committente** e **codice commessa** vengono
   dalla commessa e non si riscrivono.
 - **Immagine in alto**: «Inserisci immagine» la carica (ridotta a 2000 px, in JPEG)

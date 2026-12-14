@@ -1758,7 +1758,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.02';
+const VERSIONE = '2026.12.14.03';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -12436,12 +12436,15 @@ async function caricaTestatina(pid) {
   if (data) {
     TT.id = data.id; TT.immagine = data.immagine || null;
     TT.dati = Object.assign(testatinaVuota(p), data.dati || {});
-  } else {
-    /* commessa nuova: i progettisti dell'ultima testatina fatta, che di solito sono gli stessi */
-    const { data: ult } = await SB.from('commessa_testatine').select('dati').order('updated_at', { ascending: false }).limit(1);
-    const u = ult && ult[0] && ult[0].dati;
-    if (u && u.progettisti) TT.dati.progettisti = u.progettisti;
   }
+  /* I PROGETTISTI CAMBIANO DA COMMESSA A COMMESSA: si scrivono ogni volta.
+     Per non riscriverli, sotto il riquadro ci sono i nomi gia' usati nelle
+     altre testatine: un tocco li aggiunge o li toglie. */
+  const { data: tutte } = await SB.from('commessa_testatine').select('dati');
+  const visti = new Map();
+  (tutte || []).forEach(r => String((r.dati && r.dati.progettisti) || '').split('\n').map(x => x.trim()).filter(Boolean)
+    .forEach(n => { const k = n.toLowerCase().replace(/\s+/g, ' '); if (!visti.has(k)) visti.set(k, n); }));
+  TT.nomiNoti = [...visti.values()].sort((a, b) => a.replace(/^\S+\s+/, '').localeCompare(b.replace(/^\S+\s+/, ''), 'it'));
   TT.carico = true;
   if (S.page === 'project' && S.projId === pid && S.tab === 'testatine') render();
 }
@@ -12598,7 +12601,14 @@ async function azioneTestatina(a, i) {
   if (a === 'ttstampauno') return stampaTestatine('uno');
   if (a === 'ttpdf') return stampaTestatine('tutti', i);
   if (!canW()) return;
-  if (a === 'tttogliimg') { if (!confirm('Tolgo l’immagine dalle testatine?')) return; TT.immagine = null; TT.dati.img = null; }
+  if (a === 'ttprog') {
+    const n = (TT.nomiNoti || [])[i]; if (!n) return;
+    const righe = String(TT.dati.progettisti || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const k = n.toLowerCase().replace(/\s+/g, ' '), j = righe.findIndex(x => x.toLowerCase().replace(/\s+/g, ' ') === k);
+    if (j >= 0) righe.splice(j, 1); else righe.push(n);
+    TT.dati.progettisti = righe.join('\n');
+  }
+  else if (a === 'tttogliimg') { if (!confirm('Tolgo l’immagine dalle testatine?')) return; TT.immagine = null; TT.dati.img = null; }
   else if (a === 'ttlayoutbase') TT.dati.layout = Object.assign({}, TT_LAYOUT);
   else if (a === 'ttaddel') { const ult = (TT.dati.elaborati || []).slice(-1)[0];
     TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '' }]); }
@@ -12638,8 +12648,17 @@ function testatinePanel(p) {
       + '<div class="fg2">' + campo('Comune', 'comune', 'PORTO SANT’ELPIDIO (FM)') + campo('Luogo', 'luogo', 'VIA COSTA - LOCALITÀ CORVA') + '</div>'
       + campo('Catasto', 'catasto', 'DATI CATASTALI FG. 14 P.LLA 1379')
       + '<div class="fg"><label class="fl">Oggetto</label><textarea class="fc" rows="3" data-tt="oggetto"' + dis + '>' + esc(d.oggetto || '') + '</textarea></div>'
-      + '<div class="fg"><label class="fl">Progettisti (uno per riga)</label><textarea class="fc" rows="5" data-tt="progettisti"' + dis
-        + ' placeholder="arch. NOME COGNOME&#10;ing. NOME COGNOME">' + esc(d.progettisti || '') + '</textarea></div>'
+      + '<div class="fg"><label class="fl">Progettisti di questa commessa (uno per riga)</label><textarea class="fc" rows="5" data-tt="progettisti"' + dis
+        + ' placeholder="arch. NOME COGNOME&#10;ing. NOME COGNOME">' + esc(d.progettisti || '') + '</textarea>'
+        + (w && (TT.nomiNoti || []).length ? (() => {
+            const qui = String(d.progettisti || '').split('\n').map(x => x.trim().toLowerCase().replace(/\s+/g, ' '));
+            return '<div class="hint" style="margin-top:6px">Già usati in altre commesse — tocca per aggiungere o togliere:</div>'
+              + '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">'
+              + TT.nomiNoti.map((n, i) => { const c = qui.indexOf(n.toLowerCase().replace(/\s+/g, ' ')) >= 0;
+                  return '<button type="button" class="btn btn-xs' + (c ? ' btn-p' : '') + '" data-act="ttprog" data-tti="' + i + '">'
+                    + (c ? '&#10003; ' : '＋ ') + esc(n) + '</button>'; }).join('') + '</div>';
+          })() : '')
+        + '</div>'
       + '<div class="fg2">' + campo('Scala disegni', 'scala', 'Es. 1:100 oppure –') + campo('Data', 'data', '', 'date') + '</div>'
       + '<div class="fg"><label class="fl">Revisioni</label><div class="tw"><table class="tsm"><thead><tr><th>Rev.</th><th>Data</th><th>Motivo revisione</th><th>Esecutore</th></tr></thead><tbody>'
         + revs.map((x, i) => '<tr>' + ['rev', 'data', 'motivo', 'esecutore'].map(k => '<td><input class="fc" style="min-width:' + (k === 'motivo' ? 140 : k === 'data' ? 130 : 60) + 'px"'
