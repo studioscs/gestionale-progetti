@@ -6223,6 +6223,46 @@ function launchOpts(){
     must(await q.isVisible('text=Non ho i dati della pratica'),'senza dati il pulsante non dice niente');
     await q.close();
   });
+  await t('Portale del Comune: l\'estensione per Vivaldi/Chrome/Edge si scarica e compila anche un modulo dentro una finestra di un altro sito',async()=>{
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',titolo:'proprietario',opere:'Opere della prova estensione'}); disegnaModuloRegione(); });
+    await p.click('#mreg-portale'); await p.waitForSelector('#m-portale.show');
+    const dati=await p.inputValue('#portale-json');
+    must(await p.isVisible('#portale-estensione'),'manca «Scarica l\'estensione»');
+    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:15000}).catch(()=>null),p.click('#portale-estensione')]);
+    must(dl,'l\'estensione non si scarica');
+    const z=await require('jszip').loadAsync(fs.readFileSync(await dl.path()));
+    const man=JSON.parse(await z.file('compila-portale/manifest.json').async('string')), bg=await z.file('compila-portale/background.js').async('string');
+    must(man.manifest_version===3&&man.background.service_worker==='background.js'&&/^\d+\.\d+\.\d+$/.test(man.version)&&man.version.split('.').every(x=>+x<65536),'manifest: '+JSON.stringify(man));
+    must(z.file('compila-portale/LEGGIMI.txt'),'manca il LEGGIMI');
+    new Function(bg.replace(/\bchrome\./g,'({}).'));   /* JavaScript valido */
+    await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
+    /* la si installa davvero in un Chromium e si preme l'icona */
+    const dir=fs.mkdtempSync(path.join(require('os').tmpdir(),'est-'));
+    for(const f of Object.keys(z.files)) if(!z.files[f].dir) fs.writeFileSync(path.join(dir,path.basename(f)),await z.file(f).async('nodebuffer'));
+    const ctx=await chromium.launchPersistentContext(fs.mkdtempSync(path.join(require('os').tmpdir(),'prof-')),{...launchOpts(),headless:true,
+      args:['--disable-extensions-except='+dir,'--load-extension='+dir]});
+    try {
+      const prova=fs.readFileSync(path.join(__dirname,'portale_prova.html'),'utf8');
+      await ctx.route('http://portale.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body><h1>Sportello</h1><iframe src="http://modulo.test/m" style="width:1200px;height:3000px"></iframe></body></html>'}));
+      await ctx.route('http://modulo.test/**',r=>r.fulfill({contentType:'text/html',body:prova}));
+      await ctx.route('http://vuota.test/**',r=>r.fulfill({contentType:'text/html',body:'<html><body>niente</body></html>'}));
+      const sw=ctx.serviceWorkers()[0]||await ctx.waitForEvent('serviceworker',{timeout:10000});
+      const q=await ctx.newPage(); q.on('dialog',d=>d.accept(dati));   /* negli appunti del test non c'e' niente: i dati si incollano */
+      await q.goto('http://portale.test/');
+      await sw.evaluate(async()=>{ const [t]=await chrome.tabs.query({url:'http://portale.test/*'}); await compila(t); });
+      const f=q.frames().find(x=>x.url().includes('modulo.test'));
+      await f.waitForSelector('#scs-portale >> text=dati scritti',{timeout:8000});
+      must(await f.inputValue('#tit-cognome')==='ROSSI','estensione: cognome '+await f.inputValue('#tit-cognome'));
+      must(await f.inputValue('#opere')==='Opere della prova estensione','estensione: descrizione '+await f.inputValue('#opere'));
+      must(await f.isChecked('#t-cila')&&await f.isChecked('#a1'),'estensione: caselle non spuntate');
+      must(!(await q.$('#scs-portale')),'estensione: riquadro doppio nella pagina esterna');
+      const v=await ctx.newPage(); v.on('dialog',d=>d.dismiss());
+      await v.goto('http://vuota.test/');
+      await sw.evaluate(async()=>{ const [t]=await chrome.tabs.query({url:'http://vuota.test/*'}); await compila(t); });
+      await v.waitForSelector('#scs-portale >> text=Non ho i dati della pratica',{timeout:5000});
+    } finally { await ctx.close(); }
+  });
   /* ---------------- MODULI WORD DEL GENIO CIVILE ---------------- */
   const JSZipN=require('jszip');
   const campiDocx=xml=>{ const out=[]; const re=/<w:fldChar\b[^>]*w:fldCharType="(begin|separate|end)"[^>]*?(\/>|>([\s\S]*?)<\/w:fldChar>)|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g; let m,st=null,cur=null;

@@ -1317,15 +1317,26 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mb">
       <div class="ibox mb16" style="font-size:12.5px"><span id="portale-info"></span> <b id="portale-copiato"></b></div>
       <ol style="font-size:13px;line-height:1.6;padding-left:20px;margin:0 0 12px">
-        <li><b>Solo la prima volta</b>, nel browser dove apri il portale, crea il pulsante «Compila portale» nei preferiti
-          (vedi qui sotto come).</li>
+        <li><b>Solo la prima volta</b>, nel browser dove apri il portale, installa l'estensione «Compila portale»
+          (Vivaldi, Chrome, Edge: vedi qui sotto) oppure crea il pulsante nei preferiti.</li>
         <li>Apri la pratica sul portale del Comune, alla pagina del modulo da compilare.</li>
-        <li>Premi <b>«Compila portale»</b> nei preferiti: legge da solo i dati copiati qui (se il browser chiede il permesso di leggere gli appunti, consenti;
+        <li>Premi l'icona <b>«Compila portale»</b> dell'estensione (o il pulsante nei preferiti): legge da solo i dati copiati qui (se il browser chiede il permesso di leggere gli appunti, consenti;
           se compare una finestrella, incolla con Cmd+V o Ctrl+V e premi OK).</li>
         <li>Il pulsante scrive i dati che riconosce e in un riquadro elenca cosa resta da fare a mano. <b>Controlla</b> e premi tu «Salva».</li>
       </ol>
+      <details class="mb16" style="border:1px solid var(--bord);border-radius:6px;padding:6px 10px" id="portale-est" open>
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">Installare l'estensione (Vivaldi, Chrome, Edge — consigliata, una volta sola)</summary>
+        <ol style="font-size:12.5px;line-height:1.6;margin:6px 0 0;padding-left:20px">
+          <li>Premi <button class="btn btn-sm btn-p" id="portale-estensione" type="button">&#11015; Scarica l'estensione</button> e apri il file scaricato
+            (doppio clic): compare la cartella <b>compila-portale</b>. Spostala in un posto dove resta, per esempio in Documenti.</li>
+          <li>Nella barra degli indirizzi scrivi <b>vivaldi://extensions</b> (Chrome: chrome://extensions, Edge: edge://extensions) e premi Invio.</li>
+          <li>Accendi <b>Modalità sviluppatore</b> (in alto a destra).</li>
+          <li>Premi <b>Carica estensione non pacchettizzata</b> e scegli la cartella <b>compila-portale</b>.</li>
+          <li>Vicino alla barra degli indirizzi compare l'icona «Compila portale» (se non la vedi, è nel pezzo del puzzle: fissala).</li>
+        </ol>
+      </details>
       <details class="mb16" style="border:1px solid var(--bord);border-radius:6px;padding:6px 10px" id="portale-come">
-        <summary style="cursor:pointer;font-weight:600;font-size:13px">Come creare il pulsante «Compila portale» (una volta sola)</summary>
+        <summary style="cursor:pointer;font-weight:600;font-size:13px">In alternativa: il pulsante nei preferiti (Safari, o se non puoi installare l'estensione)</summary>
         <div style="font-size:12.5px;line-height:1.6;margin-top:6px">
           <p style="margin:0 0 6px"><b>1.</b> Premi <button class="btn btn-sm" id="portale-codice" type="button">&#128203; Copia il pulsante</button></p>
           <p style="margin:0 0 4px"><b>2. Chrome o Edge</b> (Mac e Windows): fai comparire la barra dei preferiti (Cmd+Maiusc+B su Mac, Ctrl+Maiusc+B su Windows),
@@ -1870,7 +1881,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.14.15';
+const VERSIONE = '2026.12.15.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14263,7 +14274,9 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
    riempiPortale gira nella pagina del portale: non deve usare niente del
    gestionale (diventa il testo del pulsante).
    =========================================================================== */
-async function riempiPortale(datiDati) {
+async function riempiPortale(datiDati, opz) {
+  /* con l'estensione: gira in ogni finestra della pagina e quelle senza campi restano zitte */
+  const est = !!(opz && opz.estensione), muto = est && !opz.avvisa;
   /* il riquadro in alto a destra: si vede subito, cosi' si sa che il pulsante e' partito */
   const vecchio = document.getElementById('scs-portale'); if (vecchio) vecchio.remove();
   const box = document.createElement('div'); box.id = 'scs-portale';
@@ -14271,21 +14284,23 @@ async function riempiPortale(datiDati) {
   const riquadro = html => { box.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px"><b>Gestionale SCS · Compila portale</b><a href="#" style="text-decoration:none;font-size:18px;color:#555">&times;</a></div>' + html;
     box.querySelector('a').onclick = ev => { ev.preventDefault(); box.remove(); }; };
   riquadro('<div style="margin-top:6px">Leggo i dati copiati dal gestionale…</div>');
-  document.body.appendChild(box);
+  if (!muto) document.body.appendChild(box);
   const leggi = x => { try { const d = typeof x === 'string' ? JSON.parse(x.trim()) : x; return d && d.gestionale === 1 ? d : null; } catch (e) { return null; } };
   let D = datiDati ? leggi(datiDati) : null;
   /* i dati si prendono dagli appunti (copiati con «Dati per il portale»); se il browser non lo permette, si incollano */
-  if (!D && !datiDati) { try { D = leggi(await navigator.clipboard.readText()); } catch (e) { } }
-  if (!D && !datiDati) { const x = prompt('Incolla qui i dati copiati dal gestionale (Cmd+V o Ctrl+V), poi OK'); if (x) D = leggi(x); }
+  if (!D && !datiDati && !est) { try { D = leggi(await navigator.clipboard.readText()); } catch (e) { } }
+  if (!D && !datiDati && !est) { const x = prompt('Incolla qui i dati copiati dal gestionale (Cmd+V o Ctrl+V), poi OK'); if (x) D = leggi(x); }
+  if (!D && muto) return { scritti: [], mancati: ['dati'], campi: 0 };
   if (!D) { riquadro('<div style="margin-top:8px;color:#a33"><b>Non ho i dati della pratica.</b></div><ol style="margin:6px 0 0 18px;padding:0">'
       + '<li>Nel gestionale apri la commessa e il modulo (CILA, SCIA…) e premi <b>«Dati per il portale»</b>.</li>'
-      + '<li>Torna qui e premi di nuovo <b>«Compila portale»</b> (se il browser chiede il permesso di leggere gli appunti, consenti; se compare una finestrella, incolla).</li></ol>');
-    return { scritti: [], mancati: ['dati'] }; }
+      + (est ? '<li>Torna qui e premi di nuovo l\'icona <b>«Compila portale»</b> dell\'estensione (se compare una finestrella, incolla i dati).</li></ol>' : '<li>Torna qui e premi di nuovo <b>«Compila portale»</b> (se il browser chiede il permesso di leggere gli appunti, consenti; se compare una finestrella, incolla).</li></ol>'));
+    return { scritti: [], mancati: ['dati'], campi: 0 }; }
   const pausa = ms => new Promise(r => setTimeout(r, ms));
   const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
   const docs = [document];
   const chiusi = [];
-  document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); else if (f.src) chiusi.push(f.src); } catch (e) { if (f.src) chiusi.push(f.src); } });
+  /* l'estensione entra da sola in ogni finestra interna: qui basta la pagina */
+  if (!est) document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); else if (f.src) chiusi.push(f.src); } catch (e) { if (f.src) chiusi.push(f.src); } });
   const visibile = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   const SEZ = (D.sezioni || []).map(([k, r]) => [k, new RegExp(r, 'i')]);
   /* i testi brevi (possibili etichette), per cercare quello sopra un campo */
@@ -14401,6 +14416,8 @@ async function riempiPortale(datiDati) {
       voce.riga.forEach((v, i) => { if (v && ins[i]) { metti(ins[i], v); scritti.push(voce.n + ' ' + (i + 1)); } else if (v) mancati.push(voce.n + ': ' + v); });
     }
   }
+  if (muto && !campi.length) { box.remove(); return { scritti: [], mancati: [], campi: 0 }; }
+  if (!box.isConnected) document.body.appendChild(box);
   /* il resoconto; «Salva» lo premi tu */
   const li = l => l.map(x => '<li>' + String(x).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;') + '</li>').join('');
   const fuori = chiusi.length && scritti.length < 3
@@ -14411,7 +14428,7 @@ async function riempiPortale(datiDati) {
     + (mancati.length ? '<div style="margin-top:8px;color:#a33"><b>Da completare a mano (' + mancati.length + ')</b><ul style="margin:4px 0 0 18px;padding:0">' + li(mancati) + '</ul></div>'
       : scritti.length ? '<div style="margin-top:6px;color:#2a7">Tutti i dati della pratica sono stati scritti.</div>' : '')
     + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».</div>');
-  return { scritti, mancati };
+  return { scritti, mancati, campi: campi.length };
 }
 /* le sezioni della pagina del portale (modulistica unificata): da dove a dove vale un nome di campo */
 const SEZIONI_PORTALE = [['tit', '^dati del titolare'], ['soc', '^in qualit. di'], ['sede', '^sede legale$'], ['cciaa', '^iscrizione al registro imprese'],
@@ -14500,6 +14517,59 @@ function datiPortale() {
    una riga sola, senza spazi ne' a capo (i browser accettano solo cosi' un indirizzo «javascript:») */
 const codicePulsantePortale = () => '(' + riempiPortale.toString().replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(r => r.trim()).filter(Boolean).join('\n') + ')()';
 const linkPulsantePortale = () => 'javascript:' + encodeURIComponent(codicePulsantePortale()).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+/* L'ESTENSIONE «Compila portale» (Vivaldi, Chrome, Edge): fa lo stesso lavoro
+   del pulsante nei preferiti, ma il browser non la blocca (alcuni portali
+   vietano i preferiti «javascript:») ed entra anche nelle finestre interne
+   del portale che vengono da un altro sito. Premendo l'icona: legge i dati
+   dagli appunti e lancia riempiPortale in ogni finestra della pagina. */
+function fileEstensionePortale() {
+  const manifest = { manifest_version: 3, name: 'Compila portale – Gestionale SCS', version: VERSIONE.split('.').map(Number).reduce((v, x, i) => i === 0 ? [x - 2000] : i === 2 ? [v[0], v[1] * 100 + x] : v.concat(x), []).join('.'),
+    description: 'Scrive nel portale del Comune i dati della pratica copiati dal Gestionale SCS («Dati per il portale»). Non preme mai «Salva».',
+    action: { default_title: 'Compila portale (dati copiati dal gestionale)' },
+    permissions: ['activeTab', 'scripting', 'clipboardRead'], host_permissions: ['<all_urls>'],
+    background: { service_worker: 'background.js' } };
+  const riempi = riempiPortale.toString().replace(/\/\*[\s\S]*?\*\//g, '');
+  const bg = `/* Gestionale SCS · Compila portale (versione ${VERSIONE}) */
+const RIEMPI = ${riempi};
+async function leggiAppunti() {
+  const buono = t => t && t.indexOf('"gestionale"') >= 0;
+  try { const t = await navigator.clipboard.readText(); if (buono(t)) return t; } catch (e) { }
+  try { const a = document.createElement('textarea'); a.style.cssText = 'position:fixed;top:-200px;left:0';
+    document.body.appendChild(a); a.focus(); document.execCommand('paste'); const t = a.value; a.remove(); if (buono(t)) return t; } catch (e) { }
+  return prompt('Incolla qui i dati copiati dal gestionale (Cmd+V o Ctrl+V), poi OK') || '';
+}
+async function compila(tab) {
+  const scheda = { tabId: tab.id };
+  let testo = '';
+  try { const [r] = await chrome.scripting.executeScript({ target: scheda, func: leggiAppunti }); testo = (r && r.result) || ''; }
+  catch (e) { return; }
+  let campi = 0;
+  try {
+    const ris = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: RIEMPI, args: [testo, { estensione: true }] });
+    ris.forEach(x => { campi += (x && x.result && x.result.campi) || 0; });
+  } catch (e) { }
+  if (!campi) await chrome.scripting.executeScript({ target: scheda, func: RIEMPI, args: [testo, { estensione: true, avvisa: true }] }).catch(() => { });
+}
+chrome.action.onClicked.addListener(compila);
+`;
+  return { manifest, bg };
+}
+async function scaricaEstensionePortale() {
+  const JSZip = await caricaJsZip(), z = new JSZip(), { manifest, bg } = fileEstensionePortale(), dir = z.folder('compila-portale');
+  if (location.protocol !== 'file:') try { const r = await fetch('icons/icona-192.png'); if (r.ok) { dir.file('icona.png', await r.arrayBuffer()); manifest.icons = { 128: 'icona.png' }; manifest.action.default_icon = 'icona.png'; } } catch (e) { }
+  dir.file('manifest.json', JSON.stringify(manifest, null, 2));
+  dir.file('background.js', bg);
+  dir.file('LEGGIMI.txt', 'Estensione «Compila portale» del Gestionale SCS\r\n\r\nInstallazione (una volta sola), Vivaldi / Chrome / Edge:\r\n'
+    + '1. Estrai questo archivio (doppio clic sul file .zip): ottieni la cartella «compila-portale». Mettila in un posto dove resta (es. Documenti).\r\n'
+    + '2. Nella barra degli indirizzi scrivi vivaldi://extensions (Chrome: chrome://extensions, Edge: edge://extensions) e premi Invio.\r\n'
+    + '3. Accendi «Modalità sviluppatore» (in alto a destra).\r\n'
+    + '4. Premi «Carica estensione non pacchettizzata» e scegli la cartella «compila-portale».\r\n'
+    + '5. Compare l\'icona «Compila portale» vicino alla barra degli indirizzi (se non la vedi, cercala nel pezzo del puzzle e fissala).\r\n\r\n'
+    + 'Uso: nel gestionale premi «Dati per il portale»; poi sul portale, alla pagina del modulo, premi l\'icona. Controlla e premi tu «Salva».\r\n');
+  const blob = await z.generateAsync({ type: 'blob' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'compila-portale-estensione.zip';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 async function apriDatiPortale() {
   const d = datiPortale(), testo = JSON.stringify(d);
   el('portale-json').value = testo;
@@ -19046,6 +19116,10 @@ document.addEventListener('DOMContentLoaded', () => {
   el('mreg-pdf').onclick = compilaModuloRegione;
   el('mreg-portale').onclick = apriDatiPortale;
   el('portale-link').onclick = e => { e.preventDefault(); toast('Non cliccarlo qui: trascinalo nella barra dei preferiti del browser.', 'info'); };
+  el('portale-estensione').onclick = async () => { setLoading('portale-estensione', true);
+    try { await scaricaEstensionePortale(); toast('Estensione scaricata: segui i passi per installarla', 'success'); }
+    catch (e) { toast('Non riesco a preparare l\'estensione: ' + (e.message || e), 'error'); }
+    finally { setLoading('portale-estensione', false); } };
   el('portale-codice').onclick = async () => { const t = linkPulsantePortale();
     try { await navigator.clipboard.writeText(t); toast('Pulsante copiato: ora incollalo come indirizzo del segnalibro', 'success'); }
     catch (e) { el('portale-json').value = t; el('portale-json').select(); document.execCommand('copy'); toast('Pulsante copiato', 'success'); } };

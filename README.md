@@ -1348,7 +1348,7 @@ la mappa» avvisa se la Regione cambia un modulo: in quel caso si sostituisce il
 file in `moduli/` e si aggiorna la sua riga in `GC_DOCX`. La libreria JSZip
 (per aprire e richiudere il `.docx`) si carica dal CDN solo quando serve.
 
-### Compilare il portale del Comune (pulsante nei preferiti)
+### Compilare il portale del Comune (estensione o pulsante nei preferiti)
 
 Alcuni portali (es. lo sportello telematico del Comune) creano loro il PDF
 della pratica dopo la compilazione online e accettano solo quel file, firmato
@@ -1359,7 +1359,17 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    portale»** copia negli appunti i dati della pratica (titolare o società,
    PEC per le comunicazioni, titolo, immobile e catasto, progettista, tipo di
    intervento e descrizione, strumenti urbanistici, note) e le voci spuntate;
-2. una volta sola, nel browser dove si apre il portale, si crea il segnalibro
+2. una volta sola, nel browser dove si apre il portale, si installa
+   l'**estensione «Compila portale»** (Vivaldi, Chrome, Edge: consigliata):
+   «Scarica l'estensione» nella finestra dà uno zip con la cartella
+   `compila-portale` (manifest, `background.js`, icona, LEGGIMI); si estrae,
+   si apre `vivaldi://extensions` (o `chrome://`, `edge://`), si accende
+   «Modalità sviluppatore» e con «Carica estensione non pacchettizzata» si
+   sceglie la cartella. L'estensione non si ferma davanti ai portali che
+   vietano i segnalibri «javascript:» ed entra anche nelle finestre interne
+   che vengono da un altro sito (lancia `riempiPortale` in ogni finestra della
+   pagina; quelle senza campi restano zitte). In alternativa (Safari, o se non
+   si può installare) si crea il segnalibro
    **«Compila portale»**: «Copia il pulsante» nella finestra e si incolla come
    indirizzo (URL) di un segnalibro nuovo nella barra dei preferiti (le
    istruzioni per Chrome/Edge e Safari sono nella finestra); se il gestionale
@@ -1381,10 +1391,12 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
 4. alla fine un riquadro dice quanti dati ha scritto e **cosa resta da fare a
    mano**. «Salva» non lo preme mai: lo preme lo studio dopo aver controllato.
 
-Il pulsante è la funzione `riempiPortale` (in `index.html`), che gira nella
+Il pulsante e l'estensione sono la stessa funzione `riempiPortale` (in `index.html`; l'estensione la
+riceve dentro `background.js`, costruito da `fileEstensionePortale`), che gira nella
 pagina del portale senza usare niente del gestionale e senza mandare dati da
 nessuna parte. `test/portale_prova.html` è una pagina finta, fatta come quella
-dello sportello, su cui il test lo prova.
+dello sportello, su cui il test lo prova; il test installa anche l'estensione
+in Chromium e la prova con il modulo dentro una finestra di un altro sito.
 
 ### SCA: segnalazione certificata per l'agibilità (fine lavori)
 
