@@ -1893,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.4';
+const VERSIONE = '2026.12.15.5';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13012,6 +13012,23 @@ function soggettiDi(p, tipo) {
   return vecchio && typeof vecchio === 'object' && Object.keys(vecchio).length ? [Object.assign({ id: 'v-' + tipo }, vecchio)] : [];
 }
 /* una copia di dati_scia da modificare, con gli elenchi gia' nel formato nuovo */
+/* --- gli incarichi dei tecnici (progettista, direttore dei lavori ...) ---
+   dati_scia.incarichi = { 'Progettista': idTecnico, 'Direttore dei lavori': idTecnico, ... }:
+   la stessa persona puo' avere piu' incarichi. Chi non e' scelto qui vale il
+   «Ruolo» scritto nella scheda del tecnico (com'era prima). '' = nessuno. */
+const INCARICHI_TECNICI = ['Progettista', 'Direttore dei lavori', 'Progettista strutturale', 'Coordinatore per la sicurezza', 'Collaudatore'];
+const incarichiDi = p => (datiScia(p || {}).incarichi) || {};
+function tecnicoPer(p, re) {
+  const tec = soggettiDi(p, 'tecnico'), inc = incarichiDi(p);
+  const r = typeof re === 'string' ? x => x === re : x => re.test(x);
+  for (const k of Object.keys(inc)) if (r(k)) { if (!inc[k]) return null; const t = tec.find(x => x.id === inc[k]); if (t) return t; }
+  return tec.find(t => r(t.ruolo || '') && !(t.ruolo in inc)) || null;
+}
+function ruoliTecnico(p, t) {
+  const inc = incarichiDi(p), l = Object.keys(inc).filter(k => inc[k] === t.id);
+  if (t.ruolo && !(t.ruolo in inc) && l.indexOf(t.ruolo) < 0) l.push(t.ruolo);
+  return l.sort((a, b) => (INCARICHI_TECNICI.indexOf(a) + 99) % 99 - (INCARICHI_TECNICI.indexOf(b) + 99) % 99);
+}
 function datiSciaNuovi(p) {
   const ds = JSON.parse(JSON.stringify(datiScia(p)));
   Object.keys(LISTE_SOGG).forEach(t => { ds[LISTE_SOGG[t]] = soggettiDi(p, t).map(x => Object.assign({}, x)); delete ds[t]; });
@@ -13143,6 +13160,13 @@ function disegnaRicevuti() {
     + '<div class="fg mb16"><label class="fl">' + (tipo === 'impresa' ? 'Impresa' : 'Committente / titolare') + '</label><select class="fc" id="ric-dest">'
       + lista.map(x => '<option value="' + esc(x.id) + '"' + (x.id === RICEVUTI.dest ? ' selected' : '') + '>Aggiorna ' + esc(nomeSogg(tipo, x) || '—') + '</option>').join('')
       + '<option value="nuovo"' + (RICEVUTI.dest === 'nuovo' ? ' selected' : '') + '>Aggiungi come ' + (lista.length ? 'nuovo soggetto' : 'primo ' + (tipo === 'impresa' ? 'impresa' : 'committente')) + '</option></select></div>'
+    /* un soggetto in piu': va nel modulo (intestatario / impresa principale) o negli altri soggetti? */
+    + (lista.length && (RICEVUTI.dest === 'nuovo' || lista[0].id !== RICEVUTI.dest)
+      ? '<div class="fg mb16"><label class="fl">Nei moduli</label><div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">'
+        + '<label style="display:flex;gap:6px"><input type="radio" name="ric-testa" value="altro"' + (RICEVUTI.inTesta ? '' : ' checked') + '> Va negli <b>altri soggetti</b> (allegato «Soggetti coinvolti»); resta '
+          + (tipo === 'impresa' ? 'impresa principale' : 'intestatario') + ' ' + esc(nomeSogg(tipo, lista[0]) || '—') + '</label>'
+        + '<label style="display:flex;gap:6px"><input type="radio" name="ric-testa" value="testa"' + (RICEVUTI.inTesta ? ' checked' : '') + '> È ' + (tipo === 'impresa' ? 'l’<b>impresa principale</b>' : 'l’<b>intestatario</b> del modulo')
+          + '; ' + esc(nomeSogg(tipo, lista[0]) || '—') + ' passa negli altri soggetti</label></div></div>' : '')
     + (RICEVUTI.mod.length ? '<div class="tw mb16"><table class="tsm"><thead><tr><th></th><th>Dove</th><th>Dato</th><th>Adesso</th><th>Ricevuto</th></tr></thead><tbody>'
         + RICEVUTI.mod.map((m, i) => '<tr><td><input type="checkbox" data-ricusa="' + i + '"' + (m.usa ? ' checked' : '') + '></td>'
           + '<td style="font-size:12px">' + (m.dove === 'cliente' ? 'Scheda cliente' : 'Commessa') + '</td><td style="font-size:12px">' + esc(m.et) + '</td>'
@@ -13163,6 +13187,8 @@ async function confermaDatiRicevuti() {
     const i = lista.findIndex(x => x.id === RICEVUTI.dest);
     if (i >= 0) lista[i] = Object.assign({}, lista[i], nuovi);
     else lista.push(Object.assign({ id: idSogg() }, nuovi));
+    /* scelto come intestatario / impresa principale: va in testa all'elenco */
+    if (RICEVUTI.inTesta) { const j = i >= 0 ? i : lista.length - 1; if (j > 0) lista.unshift(lista.splice(j, 1)[0]); }
     const aggP = { dati_scia: ds };
     scelte.filter(m => m.dove === 'commessa').forEach(m => { aggP[m.k] = m.nuovo; });
     /* 2. i dati del cliente: nella scheda se c'e' (arrivano da li' a tutte le sue commesse), altrimenti nella commessa */
@@ -13342,7 +13368,8 @@ function elencoSoggettiHtml(p, tipo, titolo) {
       : [s.soggetto === 'societa' ? (s.firm_cognome ? 'firma ' + [s.firm_cognome, s.firm_nome].filter(Boolean).join(' ') : 'società') : (s.cf || ''), s.titolo, s.quota].filter(Boolean).join(' · ');
     return '<div class="spread" style="padding:6px 0;border-top:1px solid var(--bord);gap:8px">'
       + '<div style="min-width:0"><b style="font-size:13px">' + esc(nomeSogg(tipo, s) || '—') + '</b>'
-        + (i === 0 && l.length > 1 ? ' <span class="chip">primo</span>' : '')
+        + (i === 0 && l.length > 1 ? ' <span class="chip">' + (tipo === 'committente' ? 'intestatario' : tipo === 'impresa' ? 'principale' : 'primo') + '</span>' : '')
+        + (tipo === 'tecnico' && ruoliTecnico(p, s).length ? ' <span class="chip chip-c">' + esc(ruoliTecnico(p, s).join(' · ')) + '</span>' : '')
         + (s.dalCliente ? ' <span class="chip">dal cliente della commessa</span>' : '')
         + (s.ricevuto_il ? ' <span class="chip chip-c">ricevuto il ' + fdate(String(s.ricevuto_il).slice(0, 10)) + '</span>' : '')
         + (sotto ? '<div style="font-size:11.5px;color:var(--mut);overflow-wrap:anywhere">' + esc(sotto) + '</div>' : '') + '</div>'
@@ -13352,9 +13379,40 @@ function elencoSoggettiHtml(p, tipo, titolo) {
         + (w && !s.dalCliente ? '<button class="btn btn-xs btn-d" type="button" data-sgtogli="' + tipo + '|' + s.id + '" title="Cancella: dati sbagliati, da reimportare o riscrivere">&#128465;</button>' : '')
         + '</span></div>';
   };
+  /* chi va nel modulo: il primo dell'elenco (gli altri nell'allegato «Soggetti coinvolti») */
+  const sceltaPrimo = tipo !== 'tecnico' && vero.length > 1
+    ? '<div class="fg" style="margin:4px 0 6px"><label class="fl">' + (tipo === 'impresa' ? 'Impresa principale (nel modulo; le altre negli «altri soggetti»)' : 'Intestatario del modulo (gli altri negli «altri soggetti»)') + '</label>'
+      + '<select class="fc" data-sgprimo="' + tipo + '"' + (w ? '' : ' disabled') + '>' + vero.map((x, i) => '<option value="' + esc(x.id) + '"' + (i ? '' : ' selected') + '>' + esc(nomeSogg(tipo, x) || '—') + '</option>').join('') + '</select></div>' : '';
+  /* gli incarichi dei tecnici: chi e' progettista, direttore dei lavori ... (anche piu' incarichi alla stessa persona) */
+  const incarichi = tipo === 'tecnico' && vero.length
+    ? '<div style="margin:6px 0 8px;padding:6px 8px;background:var(--bg2,#f6f8fb);border-radius:6px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">Incarichi</div>'
+      + '<div class="fg2">' + INCARICHI_TECNICI.map(r => { const t = tecnicoPer(p, r);
+        return '<div class="fg" style="margin:0"><label class="fl">' + esc(r) + '</label><select class="fc" data-sgincarico="' + esc(r) + '"' + (w ? '' : ' disabled') + '><option value="">— nessuno —</option>'
+          + vero.map(x => '<option value="' + esc(x.id) + '"' + (t && t.id === x.id ? ' selected' : '') + '>' + esc(nomeSogg('tecnico', x) || '—') + '</option>').join('') + '</select></div>'; }).join('')
+      + '</div></div>' : '';
   return '<div><div class="spread" style="margin-bottom:4px"><span class="sez" style="margin:0">' + titolo + ' <span style="color:var(--mut);font-weight:400">(' + l.length + ')</span></span>'
     + (w ? '<button class="btn btn-xs" type="button" data-sgnuovo="' + tipo + '" title="Scrivi i dati a mano">＋ Aggiungi a mano</button>' : '') + '</div>'
+    + sceltaPrimo + incarichi
     + (l.length ? l.map(riga).join('') : '<div class="hint">Nessuno.</div>') + '</div>';
+}
+async function cambiaPrimoSoggetto(pid, tipo, id) {
+  const p = byId(S.projects, pid); if (!p || !canW()) return;
+  const ds = datiSciaNuovi(p), l = ds[LISTE_SOGG[tipo]], i = l.findIndex(x => x.id === id); if (i <= 0) return;
+  l.unshift(l.splice(i, 1)[0]);
+  if (await salvaDatiScia(pid, ds)) { render(); ridisegnaModuloAperto(); toast((tipo === 'impresa' ? 'Impresa principale: ' : 'Intestatario: ') + nomeSogg(tipo, l[0]), 'success'); }
+}
+async function cambiaIncarico(pid, ruolo, id) {
+  const p = byId(S.projects, pid); if (!p || !canW()) return;
+  const ds = datiSciaNuovi(p); ds.incarichi = Object.assign({}, ds.incarichi || {}); ds.incarichi[ruolo] = id || '';
+  if (!(await salvaDatiScia(pid, ds))) return;
+  /* la finestra del modulo aperta segue subito */
+  if (MREG && MREG.pid === pid) {
+    if (ruolo === 'Progettista' && 'progettista' in MREG.v) MREG.v.progettista = id;
+    if (MODULI_REGIONE[MREG.id].gc) { if (ruolo === 'Progettista strutturale') MREG.v.strutturista = id; if (ruolo === 'Collaudatore') { MREG.v.collaudatore = id; MREG.v['doc.collaudatore'] = !!id; } }
+  }
+  render(); ridisegnaModuloAperto();
+  const t = soggettiDi(p, 'tecnico').find(x => x.id === id);
+  toast(ruolo + ': ' + (t ? nomeSogg('tecnico', t) : 'nessuno'), 'success');
 }
 
 /* ===========================================================================
@@ -13375,7 +13433,7 @@ const SCA_TITOLI = ['Permesso di costruire', 'SCIA', 'SCIA alternativa al permes
 let SCA = null;   /* { pid, v: {...} } */
 function scaPredefinita(p) {
   const cat = catastoDa(p.dati_catastali);
-  const tec = soggettiDi(p, 'tecnico'), dl = tec.find(t => /direttore/i.test(t.ruolo || '')) || tec[0];
+  const tec = soggettiDi(p, 'tecnico'), dl = tecnicoPer(p, 'Direttore dei lavori') || tec.find(t => /direttore/i.test(t.ruolo || '')) || tec[0];
   return { comune: p.comune || '', sportello: 'SUE', tipo: 'sca', imm_comune: p.comune || '', imm_indirizzo: p.indirizzo || '',
     ufficio: p.provincia || '', censito: 'fabbricati', cat_1_foglio: cat.foglio, cat_1_mappale: cat.particella, cat_1_sub: cat.sub,
     fine: 'questa', fine_estensione: 'completa', agib: 'totale', tecnico: dl ? dl.id : '', tecnico_ruolo: 'dl', tecnico_dati: true,
@@ -13874,7 +13932,7 @@ const SCELTE_CILA = [
 ];
 function cilaPredefinita(p) {
   const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico');
-  const prog = tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
+  const prog = tecnicoPer(p, 'Progettista') || tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
   const imp = soggettiDi(p, 'impresa');
   return { comune: p.comune || '', sportello: 'sportello.SUE', tipo: 'tipo.cila', titolo: 'proprietario', a: 'a.1', b: 'b.1', c: 'c.1',
     d: 'd.1', d1: 'd.1.1', imm_indirizzo: p.indirizzo || '', censito: 'imm.fabbricati', imm_foglio: cat.foglio, imm_mappale: cat.particella, imm_sub: cat.sub,
@@ -13916,7 +13974,7 @@ function scelteGeneriche(m) {
 }
 function generalePredefinita(p, m) {
   const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico');
-  const prog = tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
+  const prog = tecnicoPer(p, 'Progettista') || tec.find(t => /^progettista/i.test(t.ruolo || '')) || tec[0];
   const v = { comune: p.comune || '', sportello: 'sportello.SUE', titolo: 'proprietario', imm_indirizzo: p.indirizzo || '', censito: 'imm.fabbricati',
     imm_foglio: cat.foglio, imm_mappale: cat.particella, imm_sub: cat.sub, progettista: prog ? prog.id : '', luogo: STUDIO.comune || '', data: todayISO() };
   const voci = m.voci.flatMap(q => q.voci);
@@ -14000,6 +14058,9 @@ async function apriModuloRegione(id, pid) {
     if (!DEF_MREG[id]) return;
     MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), ric, datiScia(p)[id] || {}) };
   }
+  /* gli incarichi scelti per la commessa valgono per tutti i moduli */
+  { const pr = tecnicoPer(p, 'Progettista'); if (pr && 'progettista' in MREG.v) MREG.v.progettista = pr.id;
+    if (def.gc) { const st = tecnicoPer(p, 'Progettista strutturale'); if (st) MREG.v.strutturista = st.id; const co = tecnicoPer(p, 'Collaudatore'); if (co) MREG.v.collaudatore = co.id; } }
   el('mreg-t').textContent = def.titolo;
   el('mreg-portale').style.display = def.gc ? 'none' : '';
   el('mreg-pdf').innerHTML = def.gc ? '&#128196; Scarica i moduli Word compilati' : '&#128196; Scarica il PDF compilato';
@@ -14363,7 +14424,8 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
   /* il titolo della sezione sta con il suo primo riquadro: non resta da solo in fondo alla pagina */
   const sezione = (t, el) => [{ stack: [{ text: t, bold: true, margin: [0, 10, 0, 2] }, el[0]], unbreakable: true }].concat(el.slice(1));
   const ordineRuoli = ['Progettista', 'Direttore dei lavori'];
-  const tecOrd = tec.slice().sort((a, b) => { const ia = ordineRuoli.indexOf(a.ruolo), ib = ordineRuoli.indexOf(b.ruolo);
+  const ruoliDi = t => ruoliTecnico(p, t);
+  const tecOrd = tec.slice().sort((a, b) => { const ia = ordineRuoli.indexOf(ruoliDi(a)[0]), ib = ordineRuoli.indexOf(ruoliDi(b)[0]);
     return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
   const titRuolo = r => r === 'Progettista' ? 'PROGETTISTA DELLE OPERE ARCHITETTONICHE' : r === 'Direttore dei lavori' ? 'DIRETTORE DEI LAVORI'
     : r === 'Progettista strutturale' ? 'PROGETTISTA DELLE OPERE STRUTTURALI' : 'ALTRO TECNICO' + (r ? ' — incaricato come ' + r.toLowerCase() : '');
@@ -14375,7 +14437,7 @@ function soggettiCoinvoltiPdf(pid, v, nomeModulo) {
     { text: 'Pratica ' + (p.codice || '') + (v.comune ? ' — Comune di ' + v.comune : ''), alignment: 'center', fontSize: 8.5, margin: [0, 0, 0, 6] },
     ]
     .concat(sezione('1. TITOLARI', tit.map((s, i) => box('TITOLARE ' + (i + 1) + (i === 0 ? ' (indicato anche nel modulo)' : ''), titolare(s)))))
-    .concat(sezione('2. TECNICI INCARICATI', tecOrd.length ? tecOrd.map(s => box(titRuolo(s.ruolo), tecnico(s))) : [{ text: 'Nessun tecnico indicato nella commessa.', italics: true }]))
+    .concat(sezione('2. TECNICI INCARICATI', tecOrd.length ? tecOrd.map(s => box((ruoliDi(s).length ? ruoliDi(s) : ['']).map(titRuolo).join(' E '), tecnico(s))) : [{ text: 'Nessun tecnico indicato nella commessa.', italics: true }]))
     .concat(sezione('3. IMPRESE ESECUTRICI DEI LAVORI', v.h === 'h.2' ? [{ text: 'I lavori sono eseguiti in prima persona dal titolare, senza affidamento a ditte esterne (quadro h.2).', italics: true }]
       : imp.length ? imp.map((s, i) => box('IMPRESA ' + (i + 1), impresa(s))) : [{ text: 'Le imprese saranno indicate prima dell’inizio dei lavori.', italics: true }]))
     .concat([firma('Il/I Dichiarante/i'), firma('Il Progettista')]);
@@ -14817,7 +14879,7 @@ const SCELTE_GC = [
 ];
 function gcPredefinita(p) {
   const cat = catastoDa(p.dati_catastali), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
-  const ruolo = re => (tec.find(t => re.test(t.ruolo || '')) || {}).id || '';
+  const ruolo = re => (tecnicoPer(p, re) || {}).id || '';
   const col = ruolo(/^collaudatore/i);
   return { 'doc.procura_committente': true, 'doc.procura_appaltatore': imp.length > 0, 'doc.asseverazione': true, 'doc.marche_bollo': true, 'doc.collaudatore': !!col,
     comune: p.comune || '', luogo_int: p.indirizzo || '', foglio: cat.foglio || '', particelle: [cat.particella, cat.sub ? 'sub ' + cat.sub : ''].filter(Boolean).join(' '),
@@ -19214,7 +19276,9 @@ document.addEventListener('DOMContentLoaded', () => {
   el('mod-go').onclick = compilaModulo;
   el('rac-body').addEventListener('click', e => { const b = e.target.closest('[data-raccopia]'); if (b) copiaLinkRaccolta(b.dataset.raccopia); });
   el('ric-ok').onclick = confermaDatiRicevuti;
-  el('ric-body').addEventListener('change', e => { if (e.target.id === 'ric-dest' && RICEVUTI) { RICEVUTI.dest = e.target.value; disegnaRicevuti(); } });
+  el('ric-body').addEventListener('change', e => { if (!RICEVUTI) return;
+    if (e.target.id === 'ric-dest') { RICEVUTI.dest = e.target.value; disegnaRicevuti(); }
+    if (e.target.name === 'ric-testa') RICEVUTI.inTesta = e.target.value === 'testa'; });
   /* soggetti coinvolti: i pulsanti dell'anagrafica */
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli]'); if (!b) return;
@@ -19224,6 +19288,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const [t, id] = (b.dataset.sgapri || b.dataset.sgsu).split('|');
     if (b.dataset.sgsu) return spostaSoggetto(pid, t, id, -1);
     apriSoggetto(pid, t, id);
+  });
+  document.addEventListener('change', e => {
+    const b = e.target.closest('[data-sgprimo],[data-sgincarico]'); if (!b) return;
+    const pid = MREG && b.closest('#mreg-body') ? MREG.pid : S.projId; if (!pid) return;
+    if (b.dataset.sgprimo) return cambiaPrimoSoggetto(pid, b.dataset.sgprimo, b.value);
+    cambiaIncarico(pid, b.dataset.sgincarico, b.value);
   });
   el('sg-body').addEventListener('click', e => {
     const n = e.target.closest('[data-sgnoto]'); if (n && SOGG) return riempiSoggetto(SOGG.noti[Number(n.dataset.sgnoto)]);

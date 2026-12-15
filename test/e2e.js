@@ -6211,6 +6211,20 @@ function launchOpts(){
     must(await p.isVisible('#m-mreg'),'la finestra del modulo si è chiusa');
     const pec=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'impresa')[0].pec,PID_MOD);
     must(pec==='impresa.modulo@pec.it','PEC impresa: '+pec);
+    /* intestatario: si sceglie quale committente va nel modulo; gli altri negli altri soggetti */
+    const ids=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'committente').map(x=>x.id),PID_MOD);
+    must(ids.length>=2&&await p.$('#mreg-body [data-sgprimo="committente"]'),'manca la scelta dell’intestatario');
+    await p.selectOption('#mreg-body [data-sgprimo="committente"]',ids[1]); await p.waitForTimeout(600);
+    must(await p.evaluate(pid=>titolariDi(pid)[0].cognome,PID_MOD)==='VERDI','l’intestatario non è cambiato');
+    await p.selectOption('#mreg-body [data-sgprimo="committente"]',ids[0]); await p.waitForTimeout(600);
+    must(await p.evaluate(pid=>titolariDi(pid)[0].cognome,PID_MOD)==='ROSSI','l’intestatario non è tornato');
+    /* incarichi dei tecnici: la stessa persona progettista e direttore dei lavori */
+    const tid=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'tecnico').find(t=>t.cognome==='NERI').id,PID_MOD);
+    await p.selectOption('#mreg-body [data-sgincarico="Direttore dei lavori"]',tid); await p.waitForTimeout(600);
+    await p.selectOption('#mreg-body [data-sgincarico="Progettista"]',tid); await p.waitForTimeout(600);
+    const r=await p.evaluate(pid=>{ const q=byId(S.projects,pid); return {dl:(tecnicoPer(q,'Direttore dei lavori')||{}).cognome,ru:ruoliTecnico(q,soggettiDi(q,'tecnico').find(t=>t.cognome==='NERI')),prog:MREG.v.progettista}; },PID_MOD);
+    must(r.dl==='NERI'&&r.ru.indexOf('Progettista')>=0&&r.ru.indexOf('Direttore dei lavori')>=0&&r.prog===tid,'incarichi: '+JSON.stringify(r));
+    must(/Progettista · Direttore dei lavori/.test(await p.textContent('#mreg-body')),'la finestra non mostra gli incarichi');
     await p.click('#mreg-copiadati'); await p.waitForSelector('#m-copiadati.show');
     const txt=await p.textContent('#cd-body');
     for(const x of ['ROSSI','IMPIANTI BIANCHI SNC','impresa.modulo@pec.it','NERI','Manutenzione straordinaria']) must(txt.indexOf(x)>=0,'«Copia i dati»: manca '+x);

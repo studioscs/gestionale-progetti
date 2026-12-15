@@ -1291,6 +1291,17 @@ stessi dati, `dati_scia`): non serve chiudere il modulo per correggerli. La
 finestra del soggetto si apre sopra quella del modulo (`openM` mette l'ultima
 finestra aperta sopra le altre).
 
+**Chi va nel modulo**: con più committenti la scelta «Intestatario del
+modulo» (e per le imprese «Impresa principale») mette quel soggetto in testa
+all'elenco: è lui che va nel modulo, gli altri finiscono nell'allegato
+«Soggetti coinvolti». Anche caricando un file ricevuto di un soggetto in più
+si sceglie se è l'intestatario o un «altro soggetto». Per i tecnici gli
+**Incarichi** (`dati_scia.incarichi`: progettista, direttore dei lavori,
+progettista strutturale, coordinatore per la sicurezza, collaudatore) dicono chi
+fa cosa, anche più incarichi alla stessa persona; un incarico non scelto lì
+viene dal «Ruolo» scritto nella scheda del tecnico (`tecnicoPer`,
+`ruoliTecnico`). Valgono per tutti i moduli della commessa e per l'allegato.
+
 **Copia i dati** (pulsante in fondo alla finestra del modulo): tutti i dati
 della pratica in chiaro (titolari, scelte e voci del modulo, tecnici,
 imprese), sezione per sezione, ognuno con il suo pulsante 📋, più «Copia
