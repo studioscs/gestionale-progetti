@@ -6000,6 +6000,44 @@ function launchOpts(){
   });
 
   /* ---------------- SOGGETTI COINVOLTI E SCA (2026.12.14.07) ---------------- */
+  await t('soggetti: un committente ricevuto diverso dal cliente della commessa; si sceglie se tenere anche il cliente, e lo si può aggiungere dopo',async()=>{
+    const pid=await p.evaluate(()=>{ const r=__DB.projects.find(x=>x.client&&x.client.trim().split(/\s+/).length>=2&&!(x.dati_scia&&x.dati_scia.committenti&&x.dati_scia.committenti.length)&&!x.archived); return r&&r.id; });
+    must(pid,'nessuna commessa adatta nel database di prova');
+    try {
+    await p.evaluate(pid=>goProject(pid,'anagrafica'),pid); await p.waitForTimeout(300);
+    const pacco=JSON.stringify({formato:'scs-raccolta-dati',tipo:'cliente',id:pid,compilato_il:'2026-12-15T09:00:00Z',dati:{soggetto:'persona',cognome:'PICCOLI',nome:'LUCIA',cf:'PCCLCU70A41E783X',comune:'Recanati'}});
+    await p.evaluate(([pid,t])=>caricaDatiRicevuti(pid,new File([t],'ricevuto.json')),[pid,pacco]);
+    await p.waitForSelector('#m-ricevuti.show');
+    must(await p.$('input[name="ric-cliente"][value="nuovo"]:checked'),'manca la scelta «tenere anche il cliente»');
+    must(!(await p.$('[data-ricusa]')),'propone di cambiare la scheda del cliente con un’altra persona');
+    await p.check('input[name="ric-cliente"][value="sostituisci"]');
+    await p.$$eval('[data-ricusa]',l=>l.forEach(c=>{ c.checked=false; }));   /* la scheda del cliente non si tocca in questa prova */
+    await p.click('#ric-ok'); await p.waitForTimeout(600);
+    let l=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'committente').map(x=>x.cognome),pid);
+    must(l.join()==='PICCOLI','solo il nuovo: '+l);
+    /* dopo: «Aggiungi anche … (cliente della commessa) come titolare» */
+    await p.waitForSelector('[data-sgcliente]');
+    await p.click('[data-sgcliente]'); await p.waitForTimeout(600);
+    l=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'committente').map(x=>nomeSogg('committente',x)),pid);
+    must(l.length===2&&l[0]==='PICCOLI LUCIA','due titolari: '+l);
+    must(!(await p.$('[data-sgcliente]')),'il pulsante resta dopo aver aggiunto il cliente');
+    /* l'intestatario si sceglie: il cliente in testa */
+    const ids=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'committente').map(x=>x.id),pid);
+    await p.selectOption('[data-sgprimo="committente"]',ids[1]); await p.waitForTimeout(600);
+    must(await p.evaluate(pid=>titolariDi(pid)[0].id,pid)===ids[1],'l’intestatario non è il cliente');
+    /* una seconda commessa: «due titolari, intestatario il cliente» al caricamento */
+    const pid2=await p.evaluate(pid=>{ const r=__DB.projects.find(x=>x.id!==pid&&x.client&&x.client.trim().split(/\s+/).length>=2&&!(x.dati_scia&&x.dati_scia.committenti&&x.dati_scia.committenti.length)&&!x.archived); return r&&r.id; },pid);
+    if(pid2){
+      await p.evaluate(pid=>goProject(pid,'anagrafica'),pid2); await p.waitForTimeout(300);
+      await p.evaluate(([pid,t])=>caricaDatiRicevuti(pid,new File([t.replace(/"id":"[^"]*"/,'"id":"'+pid+'"')],'ricevuto.json')),[pid2,pacco]);
+      await p.waitForSelector('#m-ricevuti.show');
+      await p.check('input[name="ric-cliente"][value="cliente"]');
+      await p.click('#ric-ok'); await p.waitForTimeout(600);
+      const l2=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'committente').map(x=>x.cognome||x.ragione_sociale),pid2);
+      must(l2.length===2&&l2[1]==='PICCOLI','cliente intestatario e nuovo negli altri: '+l2);
+    }
+    } finally { await p.evaluate(()=>closeAll()); await p.evaluate(pid=>goProject(pid,'anagrafica'),PID_MOD); await p.waitForTimeout(300); }
+  });
   await t('soggetti: un secondo titolare dal link «altro committente» si aggiunge e non tocca il cliente',async()=>{
     const url=await p.evaluate(pid=>linkRaccolta(pid,'cliente','nuovo'),PID_MOD);
     const q=await b.newPage();

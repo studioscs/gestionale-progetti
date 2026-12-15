@@ -1893,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.6';
+const VERSIONE = '2026.12.15.7';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13140,13 +13140,19 @@ async function caricaDatiRicevuti(pid, file) {
   /* lo stesso soggetto (stesso codice fiscale o nome) si aggiorna, altrimenti se ne aggiunge uno */
   const uguale = cercaSoggetto(lista, pacco.dati || {}, tipo);
   RICEVUTI = { pid, pacco, tipo, dest: uguale ? uguale.id : 'nuovo', tutteMod: modificheDaRaccolta(pid, pacco).out };
+  /* nessun titolare ancora scritto, e il file e' di una persona diversa dal cliente della commessa:
+     si sceglie se tenere anche il cliente come titolare e chi dei due e' l'intestatario */
+  if (tipo === 'committente' && !lista.length) {
+    const cli = committenteDaCliente(pid);
+    if (nomeSogg('committente', cli) && !cercaSoggetto([cli], pacco.dati || {}, tipo)) { RICEVUTI.cli = cli; RICEVUTI.conCliente = 'nuovo'; }
+  }
   disegnaRicevuti();
   openM('m-ricevuti');
 }
 function disegnaRicevuti() {
   const { pid, pacco, tipo } = RICEVUTI, p = byId(S.projects, pid) || {}, lista = soggettiDi(p, tipo);
   /* scheda del cliente e commessa si aggiornano solo con il primo committente (il cliente) */
-  const primo = tipo === 'committente' && (RICEVUTI.dest === 'nuovo' ? !lista.length : lista[0] && lista[0].id === RICEVUTI.dest);
+  const primo = tipo === 'committente' && (RICEVUTI.dest === 'nuovo' ? !lista.length && (!RICEVUTI.cli || RICEVUTI.conCliente === 'sostituisci') : lista[0] && lista[0].id === RICEVUTI.dest);
   RICEVUTI.mod = primo ? RICEVUTI.tutteMod : [];
   const d = pacco.dati, gia = lista.find(x => x.id === RICEVUTI.dest) || {};
   const righe = Object.keys(d).map(k => { const prima = gia[k], diverso = prima !== undefined && String(prima) !== String(d[k]);
@@ -13160,6 +13166,14 @@ function disegnaRicevuti() {
     + '<div class="fg mb16"><label class="fl">' + (tipo === 'impresa' ? 'Impresa' : 'Committente / titolare') + '</label><select class="fc" id="ric-dest">'
       + lista.map(x => '<option value="' + esc(x.id) + '"' + (x.id === RICEVUTI.dest ? ' selected' : '') + '>Aggiorna ' + esc(nomeSogg(tipo, x) || '—') + '</option>').join('')
       + '<option value="nuovo"' + (RICEVUTI.dest === 'nuovo' ? ' selected' : '') + '>Aggiungi come ' + (lista.length ? 'nuovo soggetto' : 'primo ' + (tipo === 'impresa' ? 'impresa' : 'committente')) + '</option></select></div>'
+    /* il cliente della commessa (non ancora fra i titolari) e il nuovo committente */
+    + (RICEVUTI.cli ? (() => { const nc = esc(nomeSogg('committente', RICEVUTI.cli)), nn = esc(nomeSogg('committente', d) || 'il nuovo committente'),
+        op = (val, txt) => '<label style="display:flex;gap:6px"><input type="radio" name="ric-cliente" value="' + val + '"' + (RICEVUTI.conCliente === val ? ' checked' : '') + '> <span>' + txt + '</span></label>';
+      return '<div class="fg mb16"><label class="fl">Titolari della pratica</label><div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">'
+        + op('nuovo', 'Due titolari: <b>' + nn + '</b> intestatario del modulo, ' + nc + ' (cliente della commessa) negli altri soggetti')
+        + op('cliente', 'Due titolari: <b>' + nc + '</b> intestatario del modulo, ' + nn + ' negli altri soggetti')
+        + op('sostituisci', 'Solo <b>' + nn + '</b> (' + nc + ' resta solo il cliente che paga la fattura)')
+        + '</div><div class="hint">Puoi sempre cambiare l’intestatario o cancellare un titolare dai soggetti coinvolti.</div></div>'; })() : '')
     /* un soggetto in piu': va nel modulo (intestatario / impresa principale) o negli altri soggetti? */
     + (lista.length && (RICEVUTI.dest === 'nuovo' || lista[0].id !== RICEVUTI.dest)
       ? '<div class="fg mb16"><label class="fl">Nei moduli</label><div style="display:flex;flex-direction:column;gap:4px;font-size:12.5px">'
@@ -13189,6 +13203,12 @@ async function confermaDatiRicevuti() {
     else lista.push(Object.assign({ id: idSogg() }, nuovi));
     /* scelto come intestatario / impresa principale: va in testa all'elenco */
     if (RICEVUTI.inTesta) { const j = i >= 0 ? i : lista.length - 1; if (j > 0) lista.unshift(lista.splice(j, 1)[0]); }
+    /* il cliente della commessa resta titolare anche lui, prima o dopo */
+    if (RICEVUTI.cli && RICEVUTI.conCliente !== 'sostituisci') {
+      const cli = Object.assign({}, RICEVUTI.cli, { id: idSogg() }); delete cli.dalCliente;
+      Object.keys(cli).forEach(k => { if (cli[k] == null || cli[k] === '') delete cli[k]; });
+      if (RICEVUTI.conCliente === 'cliente') lista.unshift(cli); else lista.push(cli);
+    }
     const aggP = { dati_scia: ds };
     scelte.filter(m => m.dove === 'commessa').forEach(m => { aggP[m.k] = m.nuovo; });
     /* 2. i dati del cliente: nella scheda se c'e' (arrivano da li' a tutte le sue commesse), altrimenti nella commessa */
@@ -13379,6 +13399,8 @@ function elencoSoggettiHtml(p, tipo, titolo) {
         + (w && !s.dalCliente ? '<button class="btn btn-xs btn-d" type="button" data-sgtogli="' + tipo + '|' + s.id + '" title="Cancella: dati sbagliati, da reimportare o riscrivere">&#128465;</button>' : '')
         + '</span></div>';
   };
+  const cliMancante = (() => { if (tipo !== 'committente' || !vero.length || !w) return null;
+    const c = committenteDaCliente(p.id); return nomeSogg('committente', c) && !cercaSoggetto(vero, c, 'committente') ? c : null; })();
   /* chi va nel modulo: il primo dell'elenco (gli altri nell'allegato «Soggetti coinvolti») */
   const sceltaPrimo = tipo !== 'tecnico' && vero.length > 1
     ? '<div class="fg" style="margin:4px 0 6px"><label class="fl">' + (tipo === 'impresa' ? 'Impresa principale (nel modulo; le altre negli «altri soggetti»)' : 'Intestatario del modulo (gli altri negli «altri soggetti»)') + '</label>'
@@ -13393,7 +13415,16 @@ function elencoSoggettiHtml(p, tipo, titolo) {
   return '<div><div class="spread" style="margin-bottom:4px"><span class="sez" style="margin:0">' + titolo + ' <span style="color:var(--mut);font-weight:400">(' + l.length + ')</span></span>'
     + (w ? '<button class="btn btn-xs" type="button" data-sgnuovo="' + tipo + '" title="Scrivi i dati a mano">＋ Aggiungi a mano</button>' : '') + '</div>'
     + sceltaPrimo + incarichi
+    + (cliMancante ? '<div style="margin:2px 0 6px"><button class="btn btn-xs" type="button" data-sgcliente="1">＋ Aggiungi anche ' + esc(nomeSogg('committente', cliMancante))
+      + ' (cliente della commessa) come titolare</button></div>' : '')
     + (l.length ? l.map(riga).join('') : '<div class="hint">Nessuno.</div>') + '</div>';
+}
+async function aggiungiClienteTitolare(pid) {
+  const p = byId(S.projects, pid); if (!p || !canW()) return;
+  const ds = datiSciaNuovi(p), cli = Object.assign({}, committenteDaCliente(pid), { id: idSogg() }); delete cli.dalCliente;
+  Object.keys(cli).forEach(k => { if (cli[k] == null || cli[k] === '') delete cli[k]; });
+  ds.committenti.push(cli);
+  if (await salvaDatiScia(pid, ds)) { render(); ridisegnaModuloAperto(); toast(nomeSogg('committente', cli) + ' aggiunto ai titolari: ora puoi scegliere l’intestatario', 'success'); }
 }
 async function cambiaPrimoSoggetto(pid, tipo, id) {
   const p = byId(S.projects, pid); if (!p || !canW()) return;
@@ -19287,11 +19318,13 @@ document.addEventListener('DOMContentLoaded', () => {
   el('ric-ok').onclick = confermaDatiRicevuti;
   el('ric-body').addEventListener('change', e => { if (!RICEVUTI) return;
     if (e.target.id === 'ric-dest') { RICEVUTI.dest = e.target.value; disegnaRicevuti(); }
-    if (e.target.name === 'ric-testa') RICEVUTI.inTesta = e.target.value === 'testa'; });
+    if (e.target.name === 'ric-testa') RICEVUTI.inTesta = e.target.value === 'testa';
+    if (e.target.name === 'ric-cliente') { RICEVUTI.conCliente = e.target.value; disegnaRicevuti(); } });
   /* soggetti coinvolti: i pulsanti dell'anagrafica */
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli]'); if (!b) return;
+    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli],[data-sgcliente]'); if (!b) return;
     const pid = MREG && b.closest('#mreg-body') ? MREG.pid : S.projId; if (!pid) return;
+    if (b.dataset.sgcliente) return aggiungiClienteTitolare(pid);
     if (b.dataset.sgtogli) { const [t, id] = b.dataset.sgtogli.split('|'); SOGG = { pid, tipo: t, id }; return salvaSoggetto(true); }
     if (b.dataset.sgnuovo) return apriSoggetto(pid, b.dataset.sgnuovo, null);
     const [t, id] = (b.dataset.sgapri || b.dataset.sgsu).split('|');

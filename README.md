@@ -1291,6 +1291,15 @@ stessi dati, `dati_scia`): non serve chiudere il modulo per correggerli. La
 finestra del soggetto si apre sopra quella del modulo (`openM` mette l'ultima
 finestra aperta sopra le altre).
 
+**Il cliente e il committente ricevuto**: se la commessa non ha ancora titolari
+e arriva il file di una persona diversa dal cliente della commessa, al
+caricamento si sceglie: due titolari con intestatario il nuovo (predefinito),
+due titolari con intestatario il cliente, oppure solo il nuovo (il cliente
+resta solo chi paga la fattura; la sua scheda non si tocca). Se il cliente non
+è fra i titolari, nell'elenco c'è «＋ Aggiungi anche … (cliente della
+commessa) come titolare»; poi si sceglie l'intestatario e si cancella chi non
+serve.
+
 Anche **«Compila modulo PDF»** (per i moduli caricati a mano) prende il
 «Committente» dall'intestatario dei soggetti coinvolti, che può essere diverso
 dal cliente che paga la fattura (`contestoModulo(pid, true)`); se la commessa
