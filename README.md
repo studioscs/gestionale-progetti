@@ -1291,6 +1291,11 @@ stessi dati, `dati_scia`): non serve chiudere il modulo per correggerli. La
 finestra del soggetto si apre sopra quella del modulo (`openM` mette l'ultima
 finestra aperta sopra le altre).
 
+Anche **«Compila modulo PDF»** (per i moduli caricati a mano) prende il
+«Committente» dall'intestatario dei soggetti coinvolti, che può essere diverso
+dal cliente che paga la fattura (`contestoModulo(pid, true)`); se la commessa
+non ha soggetti, dal cliente.
+
 **Chi va nel modulo**: con più committenti la scelta «Intestatario del
 modulo» (e per le imprese «Impresa principale») mette quel soggetto in testa
 all'elenco: è lui che va nel modulo, gli altri finiscono nell'allegato
@@ -1302,7 +1307,7 @@ fa cosa, anche più incarichi alla stessa persona; un incarico non scelto lì
 viene dal «Ruolo» scritto nella scheda del tecnico (`tecnicoPer`,
 `ruoliTecnico`). Valgono per tutti i moduli della commessa e per l'allegato.
 
-**Copia i dati** (pulsante in fondo alla finestra del modulo): tutti i dati
+**Elenco dati da copiare a mano** (pulsante in fondo alla finestra del modulo): tutti i dati
 della pratica in chiaro (titolari, scelte e voci del modulo, tecnici,
 imprese), sezione per sezione, ognuno con il suo pulsante 📋, più «Copia
 tutto». Servono per i portali da compilare a mano; il PDF compilato si scarica
@@ -1390,7 +1395,7 @@ della pratica dopo la compilazione online e accettano solo quel file, firmato
 digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
 è giusto così. Lì il gestionale **scrive i dati nel portale**:
 
-1. nella finestra del modulo (CILA, SCIA, PdC…) il pulsante **«Dati per il
+1. nella finestra del modulo (CILA, SCIA, PdC…) il pulsante **«Compila il portale (estensione)», prima «Dati per il
    portale»** copia negli appunti i dati della pratica (titolare o società,
    PEC per le comunicazioni, titolo, immobile e catasto, progettista, tipo di
    intervento e descrizione, strumenti urbanistici, note) e le voci spuntate;

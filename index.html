@@ -1305,8 +1305,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mf">
       <button class="btn" data-close="m-mreg">Chiudi</button>
       <button class="btn" id="mreg-salva">Salva le scelte</button>
-      <button class="btn ro-ok" id="mreg-copiadati" title="Tutti i dati della pratica in chiaro, da copiare uno per uno o tutti insieme">&#128203; Copia i dati</button>
-      <button class="btn ro-ok" id="mreg-portale" title="Per i portali che creano loro il PDF: copia i dati e li scrive nel portale">&#128203; Dati per il portale</button>
+      <button class="btn ro-ok" id="mreg-copiadati" title="Tutti i dati della pratica in chiaro, da copiare uno per uno e incollare a mano nel portale">&#128203; Elenco dati da copiare a mano</button>
+      <button class="btn ro-ok" id="mreg-portale" title="Per i portali che creano loro il PDF: copia i dati e l'estensione «Compila portale» li scrive da sola nel portale">&#9889; Compila il portale (estensione)</button>
       <button class="btn btn-p ro-ok" id="mreg-pdf">&#128196; Scarica il PDF compilato</button>
     </div>
   </div>
@@ -1893,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.5';
+const VERSIONE = '2026.12.15.6';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14476,7 +14476,7 @@ async function riempiPortale(datiDati, opz) {
   if (!D && !datiDati && !est) { const x = prompt('Incolla qui i dati copiati dal gestionale (Cmd+V o Ctrl+V), poi OK'); if (x) D = leggi(x); }
   if (!D && muto) return { scritti: [], mancati: ['dati'], campi: 0 };
   if (!D) { riquadro('<div style="margin-top:8px;color:#a33"><b>Non ho i dati della pratica.</b></div><ol style="margin:6px 0 0 18px;padding:0">'
-      + '<li>Nel gestionale apri la commessa e il modulo (CILA, SCIA…) e premi <b>«Dati per il portale»</b>.</li>'
+      + '<li>Nel gestionale apri la commessa e il modulo (CILA, SCIA…) e premi <b>«Compila il portale (estensione)»</b>.</li>'
       + (est ? '<li>Torna qui e premi di nuovo l\'icona <b>«Compila portale»</b> dell\'estensione (se compare una finestrella, incolla i dati).</li></ol>' : '<li>Torna qui e premi di nuovo <b>«Compila portale»</b> (se il browser chiede il permesso di leggere gli appunti, consenti; se compare una finestrella, incolla).</li></ol>'));
     return { scritti: [], mancati: ['dati'], campi: 0 }; }
   const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -14708,7 +14708,7 @@ const linkPulsantePortale = () => 'javascript:' + encodeURIComponent(codicePulsa
    dagli appunti e lancia riempiPortale in ogni finestra della pagina. */
 function fileEstensionePortale() {
   const manifest = { manifest_version: 3, name: 'Compila portale – Gestionale SCS', version: VERSIONE.split('.').map(Number).reduce((v, x, i) => i === 0 ? [x - 2000] : i === 2 ? [v[0], v[1] * 100 + x] : v.concat(x), []).join('.'),
-    description: 'Scrive nel portale del Comune i dati della pratica copiati dal Gestionale SCS («Dati per il portale»). Non preme mai «Salva».',
+    description: 'Scrive nel portale del Comune i dati della pratica copiati dal Gestionale SCS («Compila il portale»). Non preme mai «Salva».',
     action: { default_title: 'Compila portale (dati copiati dal gestionale)' },
     permissions: ['activeTab', 'scripting', 'clipboardRead'], host_permissions: ['<all_urls>'],
     background: { service_worker: 'background.js' } };
@@ -14761,7 +14761,7 @@ async function scaricaEstensionePortale() {
     + '3. Accendi «Modalità sviluppatore» (in alto a destra).\r\n'
     + '4. Premi «Carica estensione non pacchettizzata» e scegli la cartella «compila-portale».\r\n'
     + '5. Compare l\'icona «Compila portale» vicino alla barra degli indirizzi (se non la vedi, cercala nel pezzo del puzzle e fissala).\r\n\r\n'
-    + 'Uso: nel gestionale premi «Dati per il portale»; poi sul portale, alla pagina del modulo, premi l\'icona. Controlla e premi tu «Salva».\r\n');
+    + 'Uso: nel gestionale premi «Compila il portale (estensione)»; poi sul portale, alla pagina del modulo, premi l\'icona. Controlla e premi tu «Salva».\r\n');
   const blob = await z.generateAsync({ type: 'blob' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'compila-portale-estensione.zip';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -15025,7 +15025,9 @@ function catastoDa(t) {
     particella: m(/\b(?:p\.?\s*lla|part(?:icella)?|mapp(?:ale)?|map)\.?\s*n?\.?\s*(\d+)/i),
     sub: m(/\bsub(?:alterno)?\.?\s*n?\.?\s*(\d+)/i) };
 }
-function contestoModulo(pid) {
+/* intestatario = true: il «Committente» dei moduli e' l'intestatario scelto nei soggetti
+   coinvolti (puo' essere diverso dal cliente che paga la fattura); senza soggetti, il cliente */
+function contestoModulo(pid, intestatario) {
   const p = byId(S.projects, pid) || {};
   const c = clienteDellaCommessa(pid) || {};
   const v = (a, b) => String((a !== undefined && a !== null && String(a).trim() !== '') ? a : (b || '')).trim();
@@ -15033,7 +15035,7 @@ function contestoModulo(pid) {
   const parti = den.split(/\s+/);
   const resp = p.owner_id ? byId(S.profs, p.owner_id) : null;
   const cat = catastoDa(p.dati_catastali);
-  return { p, c, cli: {
+  const out = { p, c, cli: {
     denominazione: den, cognome: persona ? parti[0] || '' : '', nome: persona ? parti.slice(1).join(' ') : '',
     cf: v(c.cf, p.cliente_cf), piva: v(c.piva, p.cliente_piva), indirizzo: v(c.indirizzo, p.cliente_indirizzo),
     cap: v(c.cap, p.cliente_cap), comune: v(c.comune, p.cliente_comune), provincia: v(c.provincia, p.cliente_prov),
@@ -15041,9 +15043,16 @@ function contestoModulo(pid) {
     imm: { indirizzo: v(p.indirizzo), comune: v(p.comune), provincia: v(p.provincia), catasto: v(p.dati_catastali),
       foglio: cat.foglio, particella: cat.particella, sub: cat.sub },
     resp: resp ? { nome: resp.full_name || '', email: resp.email || '' } : { nome: '', email: '' } };
+  const t = intestatario && soggettiDi(p, 'committente')[0];
+  if (t) { const soc = t.soggetto === 'societa';
+    out.cli = { denominazione: nomeSogg('committente', t), cognome: soc ? '' : t.cognome || '', nome: soc ? '' : t.nome || '',
+      cf: soc ? t.cf_societa || '' : t.cf || '', piva: t.piva || '', indirizzo: soc ? t.sede_indirizzo || '' : t.indirizzo || '',
+      cap: soc ? t.sede_cap || '' : t.cap || '', comune: soc ? t.sede_comune || '' : t.comune || '', provincia: soc ? t.sede_provincia || '' : t.provincia || '',
+      pec: t.pec || '', email: t.email || '', tel: t.tel || '' }; }
+  return out;
 }
 const DATI_MODULO = [
-  ['Committente', [
+  ['Committente (l’intestatario dei soggetti coinvolti; se non ci sono, il cliente)', [
     ['cli.denominazione', 'Nome e cognome / ragione sociale'], ['cli.cognome', 'Cognome (persona)'], ['cli.nome', 'Nome (persona)'],
     ['cli.cf', 'Codice fiscale'], ['cli.piva', 'Partita IVA'], ['cli.indirizzo', 'Indirizzo'], ['cli.cap', 'CAP'],
     ['cli.comune', 'Comune'], ['cli.provincia', 'Provincia'], ['cli.pec', 'PEC'], ['cli.email', 'Email'], ['cli.tel', 'Telefono']]],
@@ -15202,7 +15211,7 @@ function valoreCampo(c, ctx) {
 }
 function disegnaModulo() {
   if (!MOD) return;
-  const ctx = contestoModulo(MOD.pid);
+  const ctx = contestoModulo(MOD.pid, true);
   const opz = c => '<option value="">— lascia vuoto —</option>'
     + '<option value="fisso"' + (c.k === 'fisso' ? ' selected' : '') + '>Testo fisso (lo scrivo io)…</option>'
     + DATI_MODULO.map(g => '<optgroup label="' + g[0] + '">' + g[1].map(x => '<option value="' + x[0] + '"' + (c.k === x[0] ? ' selected' : '') + '>'
@@ -15278,7 +15287,7 @@ async function salvaAbbinamentiModulo() {
 async function compilaModulo() {
   if (!MOD) return;
   let L; try { L = await caricaPdfLib(); } catch (e) { return toast('Non riesco a preparare la compilazione: controlla la connessione e riprova.', 'error'); }
-  const ctx = contestoModulo(MOD.pid);
+  const ctx = contestoModulo(MOD.pid, true);
   const doc = await L.PDFDocument.load(MOD.byte.slice(), { ignoreEncryption: true });
   const form = doc.getForm();
   try { if (form.hasXFA && form.hasXFA()) form.deleteXFA(); } catch (e) {}

@@ -6216,6 +6216,8 @@ function launchOpts(){
     must(ids.length>=2&&await p.$('#mreg-body [data-sgprimo="committente"]'),'manca la scelta dell’intestatario');
     await p.selectOption('#mreg-body [data-sgprimo="committente"]',ids[1]); await p.waitForTimeout(600);
     must(await p.evaluate(pid=>titolariDi(pid)[0].cognome,PID_MOD)==='VERDI','l’intestatario non è cambiato');
+    const cc=await p.evaluate(pid=>[contestoModulo(pid,true).cli.cognome,contestoModulo(pid,true).cli.cf,contestoModulo(pid).cli.cognome],PID_MOD);
+    must(cc[0]==='VERDI'&&cc[1]==='VRDNNA82B41A271X'&&cc[2]==='ROSSI','«Compila modulo PDF» non usa l’intestatario: '+cc);
     await p.selectOption('#mreg-body [data-sgprimo="committente"]',ids[0]); await p.waitForTimeout(600);
     must(await p.evaluate(pid=>titolariDi(pid)[0].cognome,PID_MOD)==='ROSSI','l’intestatario non è tornato');
     /* incarichi dei tecnici: la stessa persona progettista e direttore dei lavori */
