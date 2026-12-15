@@ -1440,7 +1440,11 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    dopo una scelta come il sesso, ridisegnano il riquadro del titolare e lo
    svuotano; i campi spariti si riscrivono (fino a tre giri) e, se restano
    vuoti, il resoconto lo dice invece di contarli come scritti. La
-   cittadinanza si prova come «italiana», «Italia» o simili;
+   cittadinanza si prova come «italiana», «Italia» o simili. Le scelte
+   (sesso, cittadinanza, provincia…) si fanno prima dei testi; i campi
+   scritti hanno un **bordo verde** e il resoconto ha «Cosa ho scritto»; se
+   l'estensione installata è più vecchia del gestionale lo dice (va
+   scaricata e caricata di nuovo: il programma è dentro la cartella);
 4. alla fine un riquadro dice quanti dati ha scritto e **cosa resta da fare a
    mano**. «Salva» non lo preme mai: lo preme lo studio dopo aver controllato.
 
