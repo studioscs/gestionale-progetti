@@ -1284,6 +1284,19 @@ cognome e nome su due righe), procuratore, «ha titolo in quanto», immobile con
 i dati catastali, progettista, note, luogo e data vengono dalla commessa e dai
 soggetti coinvolti.
 
+**Soggetti dentro la finestra del modulo**: committenti, tecnici e imprese
+compaiono nella finestra di ogni modulo (CILA, SCIA, PdC, Genio Civile) con
+«Modifica» e «＋ Aggiungi a mano», come nell'anagrafica della commessa (sono gli
+stessi dati, `dati_scia`): non serve chiudere il modulo per correggerli. La
+finestra del soggetto si apre sopra quella del modulo (`openM` mette l'ultima
+finestra aperta sopra le altre).
+
+**Copia i dati** (pulsante in fondo alla finestra del modulo): tutti i dati
+della pratica in chiaro (titolari, scelte e voci del modulo, tecnici,
+imprese), sezione per sezione, ognuno con il suo pulsante 📋, più «Copia
+tutto». Servono per i portali da compilare a mano; il PDF compilato si scarica
+sempre con «Scarica il PDF compilato», senza caricare nessun modulo.
+
 **Dati ricevuti** (raccolta dati del committente e dell'impresa): se la
 commessa ne ha, in cima alla finestra di ogni modulo (CILA, SCIA, PdC, Genio
 Civile) c'è **«Compila con i dati ricevuti»** (`datiRicevutiModulo`): porta nel

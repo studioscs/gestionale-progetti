@@ -1305,8 +1305,20 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mf">
       <button class="btn" data-close="m-mreg">Chiudi</button>
       <button class="btn" id="mreg-salva">Salva le scelte</button>
+      <button class="btn ro-ok" id="mreg-copiadati" title="Tutti i dati della pratica in chiaro, da copiare uno per uno o tutti insieme">&#128203; Copia i dati</button>
       <button class="btn ro-ok" id="mreg-portale" title="Per i portali che creano loro il PDF: copia i dati e li scrive nel portale">&#128203; Dati per il portale</button>
       <button class="btn btn-p ro-ok" id="mreg-pdf">&#128196; Scarica il PDF compilato</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov ro-ok" id="m-copiadati">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="cd-t">Dati della pratica</h3><button class="mx" data-close="m-copiadati">&#10005;</button></div>
+    <div class="mb" id="cd-body"></div>
+    <div class="mf">
+      <button class="btn" data-close="m-copiadati">Chiudi</button>
+      <button class="btn btn-p" id="cd-tutto">&#128203; Copia tutto</button>
     </div>
   </div>
 </div>
@@ -1881,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.3';
+const VERSIONE = '2026.12.15.4';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2074,7 +2086,9 @@ function toast(msg, t) {
   /* gli avvisi da leggere restano di piu' */
   setTimeout(() => d.remove(), t === 'error' || t === 'warning' ? 6000 : 3200);
 }
-function openM(id) { el(id).classList.add('show'); }
+/* l'ultima finestra aperta sta sopra le altre (es. un soggetto aperto dalla finestra di un modulo) */
+let Z_FINESTRA = 500;
+function openM(id) { const o = el(id); if (!qsa('.ov.show').length) Z_FINESTRA = 500; if (o.dataset.z0 == null) o.dataset.z0 = o.style.zIndex || ''; o.style.zIndex = Math.max(++Z_FINESTRA, parseInt(o.dataset.z0) || 0); o.classList.add('show'); }
 /* Nelle finestre, chi e' in sola lettura vede tutto ma non scrive: i campi
    non si toccano e i pulsanti che salvano, eliminano o generano documenti
    spariscono (CSS «body.ro»). Le finestre di sola consultazione o stampa
@@ -13309,7 +13323,7 @@ async function salvaSoggetto(elimina) {
   ds[k] = lista;
   setLoading('sg-ok', true);
   try { if (!(await salvaDatiScia(pid, ds))) return; } finally { setLoading('sg-ok', false); }
-  closeM('m-sogg'); SOGG = null; render();
+  closeM('m-sogg'); SOGG = null; render(); ridisegnaModuloAperto();
   if (elimina) toast('Cancellato', 'success');
 }
 async function spostaSoggetto(pid, tipo, id, verso) {
@@ -13317,7 +13331,7 @@ async function spostaSoggetto(pid, tipo, id, verso) {
   const ds = datiSciaNuovi(p), l = ds[LISTE_SOGG[tipo]], i = l.findIndex(x => x.id === id), j = i + verso;
   if (i < 0 || j < 0 || j >= l.length) return;
   [l[i], l[j]] = [l[j], l[i]];
-  if (await salvaDatiScia(pid, ds)) render();
+  if (await salvaDatiScia(pid, ds)) { render(); ridisegnaModuloAperto(); }
 }
 function elencoSoggettiHtml(p, tipo, titolo) {
   const vero = soggettiDi(p, tipo), l = tipo === 'committente' && !vero.length ? titolariDi(p.id) : vero;
@@ -14057,6 +14071,13 @@ function quadroModuloRegione(q, v) {
 }
 function infoModuloRegione(tipo, p, tit, tec, imp) {
   const nomi = (l, t) => l.map(x => esc(nomeSogg(t, x) || '—')).join(', ') || '<i>nessuno</i>';
+  /* i soggetti si vedono e si modificano qui dentro (stessi dati dell'anagrafica della commessa) */
+  const box = h => '<div style="border:1px solid var(--bord);border-radius:6px;padding:4px 10px;margin:4px 0 10px">' + h + '</div>';
+  if (tipo === 'titolari') return box(elencoSoggettiHtml(p, 'committente', 'Committenti / titolari'))
+    + (tit.length > 1 ? '<div class="hint">Nel modulo va il primo; gli altri nell’allegato «Soggetti coinvolti».</div>' : '');
+  if (tipo === 'tecnici_imprese') return box(elencoSoggettiHtml(p, 'tecnico', 'Tecnici')) + box(elencoSoggettiHtml(p, 'impresa', 'Imprese'));
+  if (tipo === 'gc') return box(elencoSoggettiHtml(p, 'committente', 'Committenti (una procura per ognuno)')) + box(elencoSoggettiHtml(p, 'impresa', 'Imprese'))
+    + box(elencoSoggettiHtml(p, 'tecnico', 'Tecnici'));
   if (tipo === 'titolari') return '<div class="hint">Nel modulo: <b>' + nomi(tit.slice(0, 1), 'committente') + '</b>'
     + (tit.length > 1 ? '; gli altri (' + nomi(tit.slice(1), 'committente') + ') nell’allegato «Soggetti coinvolti»' : '')
     + '. Si cambiano dai soggetti coinvolti, nell’anagrafica della commessa.</div>';
@@ -14067,6 +14088,61 @@ function infoModuloRegione(tipo, p, tit, tec, imp) {
   if (tipo === 'allegati') return '<div class="hint">Procura, assenso dei terzi, oblazione, contributo, notifica preliminare e attestazioni sismiche si spuntano da soli secondo le scelte qui sopra; '
     + 'soggetti coinvolti, relazione tecnica ed elaborati grafici sono già spuntati nel modulo. Questi li decidi tu:</div>';
   return '';
+}
+/* dopo una modifica ai soggetti, la finestra del modulo (se aperta) li mostra subito */
+function ridisegnaModuloAperto() {
+  if (!MREG || !el('m-mreg').classList.contains('show')) return;
+  const y = el('mreg-body').scrollTop; disegnaModuloRegione(); el('mreg-body').scrollTop = y;
+}
+/* --- «Copia i dati»: tutti i dati della pratica in chiaro, uno per riga, da copiare nel portale o dove servono --- */
+function righeDatiModulo() {
+  const p = byId(S.projects, MREG.pid) || {}, v = MREG.v, R = [];
+  const add = (sez, l, val) => { val = dataLeggibile(val); if (val != null && String(val).trim() !== '') R.push({ sez, l, v: String(val).trim() }); };
+  const sogg = (tipo, l, tit) => l.forEach((x, i) => {
+    const sez = tit + (l.length > 1 ? ' ' + (i + 1) : '') + ' · ' + (nomeSogg(tipo, x) || '—');
+    (RACCOLTA_CAMPI[tipo] || []).forEach(([k, et]) => { if (k === 'compilato_da' || k === 'soggetto') return;
+      add(sez, et, x[k]); }); });
+  sogg('committente', titolariDi(MREG.pid), 'Titolare');
+  /* le scelte del modulo: testi, scelte e caselle con la loro etichetta */
+  const sez0 = MODULI_REGIONE[MREG.id].nome;
+  let sez = sez0;
+  const tecnici = soggettiDi(p, 'tecnico'), imprese = soggettiDi(p, 'impresa');
+  const giro = x => {
+    if (!x || (x.se && !x.se(v))) return;
+    if (x.sez) { sez = sez0 + ' · ' + x.sez; return; }
+    if (x.riga) return x.riga.forEach(giro);
+    if (x.t === 'apri') return x.voci.forEach(giro);
+    if (x.t === 'quadro') return x.q.voci.forEach(y => { if (!v[y.k] || !voceAttiva(MREG.m, v, y)) return;
+      add(sez0 + ' · ' + x.q.t, y.c || 'voce', String(y.l || '').replace(/…/g, ' … '));
+      y.campi.forEach(f => add(sez0 + ' · ' + x.q.t, (y.c ? y.c + ' · ' : '') + (f.l || 'dato'), v[f.k])); });
+    if (x.t === 'chk') { if (v[x.k]) add(sez, 'Spuntato', x.l); return; }
+    if (x.t === 'radio') { const o = x.o.find(([k]) => k && k === v[x.k]); if (o) add(sez, 'Scelta', o[1]); return; }
+    if (x.t === 'sel') { const s = tecnici.concat(imprese, titolariDi(MREG.pid)).find(y => y.id === v[x.k]);
+      if (s) add(sez, x.l, nomeSogg(imprese.indexOf(s) >= 0 ? 'impresa' : tecnici.indexOf(s) >= 0 ? 'tecnico' : 'committente', s)); return; }
+    if (x.k) add(sez, x.l, v[x.k]);
+  };
+  MREG.scelte.forEach(giro);
+  sogg('tecnico', tecnici, 'Tecnico');
+  sogg('impresa', imprese, 'Impresa');
+  return R;
+}
+function apriCopiaDati() {
+  if (!MREG) return; leggiModuloRegione();
+  const R = righeDatiModulo(); COPIA_DATI = R;
+  let sez = '';
+  el('cd-t').textContent = 'Dati della pratica · ' + MODULI_REGIONE[MREG.id].nome;
+  el('cd-body').innerHTML = '<div class="ibox mb16" style="font-size:12.5px">Tutti i dati del modulo, dei titolari, dei tecnici e delle imprese. '
+      + 'Premi <b>&#128203;</b> accanto a un dato per copiarlo e incollarlo nel portale, oppure «Copia tutto».</div>'
+    + '<div class="tw"><table class="tsm"><tbody>' + R.map((r, i) => (r.sez !== sez ? '<tr><th colspan="3" style="text-align:left;padding-top:10px">' + esc(sez = r.sez) + '</th></tr>' : '')
+      + '<tr><td style="font-size:12px;color:var(--mut);width:34%">' + esc(r.l) + '</td><td style="font-size:12.5px;overflow-wrap:anywhere">' + esc(r.v) + '</td>'
+      + '<td style="width:34px"><button class="btn btn-xs" type="button" data-cdcopia="' + i + '" title="Copia">&#128203;</button></td></tr>').join('') + '</tbody></table></div>';
+  openM('m-copiadati');
+}
+let COPIA_DATI = [];
+async function copiaTesto(t, msg) {
+  try { await navigator.clipboard.writeText(t); }
+  catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+  toast(msg, 'success');
 }
 function leggiModuloRegione() {
   if (!MREG) return;
@@ -19141,12 +19217,13 @@ document.addEventListener('DOMContentLoaded', () => {
   el('ric-body').addEventListener('change', e => { if (e.target.id === 'ric-dest' && RICEVUTI) { RICEVUTI.dest = e.target.value; disegnaRicevuti(); } });
   /* soggetti coinvolti: i pulsanti dell'anagrafica */
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli]'); if (!b || !S.projId) return;
-    if (b.dataset.sgtogli) { const [t, id] = b.dataset.sgtogli.split('|'); SOGG = { pid: S.projId, tipo: t, id }; return salvaSoggetto(true); }
-    if (b.dataset.sgnuovo) return apriSoggetto(S.projId, b.dataset.sgnuovo, null);
+    const b = e.target.closest('[data-sgapri],[data-sgnuovo],[data-sgsu],[data-sgtogli]'); if (!b) return;
+    const pid = MREG && b.closest('#mreg-body') ? MREG.pid : S.projId; if (!pid) return;
+    if (b.dataset.sgtogli) { const [t, id] = b.dataset.sgtogli.split('|'); SOGG = { pid, tipo: t, id }; return salvaSoggetto(true); }
+    if (b.dataset.sgnuovo) return apriSoggetto(pid, b.dataset.sgnuovo, null);
     const [t, id] = (b.dataset.sgapri || b.dataset.sgsu).split('|');
-    if (b.dataset.sgsu) return spostaSoggetto(S.projId, t, id, -1);
-    apriSoggetto(S.projId, t, id);
+    if (b.dataset.sgsu) return spostaSoggetto(pid, t, id, -1);
+    apriSoggetto(pid, t, id);
   });
   el('sg-body').addEventListener('click', e => {
     const n = e.target.closest('[data-sgnoto]'); if (n && SOGG) return riempiSoggetto(SOGG.noti[Number(n.dataset.sgnoto)]);
@@ -19173,6 +19250,10 @@ document.addEventListener('DOMContentLoaded', () => {
     try { if (await salvaModuloRegione()) { toast('Scelte salvate', 'success'); closeM('m-mreg'); } } finally { setLoading('mreg-salva', false); } };
   el('mreg-pdf').onclick = compilaModuloRegione;
   el('mreg-portale').onclick = apriDatiPortale;
+  el('mreg-copiadati').onclick = apriCopiaDati;
+  el('cd-body').addEventListener('click', e => { const b = e.target.closest('[data-cdcopia]'); if (!b) return;
+    const r = COPIA_DATI[Number(b.dataset.cdcopia)]; if (r) copiaTesto(r.v, 'Copiato: ' + r.l); });
+  el('cd-tutto').onclick = () => { let sez = ''; copiaTesto(COPIA_DATI.map(r => (r.sez !== sez ? (sez ? '\n' : '') + (sez = r.sez).toUpperCase() + '\n' : '') + r.l + ': ' + r.v).join('\n'), 'Tutti i dati copiati'); };
   el('portale-link').onclick = e => { e.preventDefault(); toast('Non cliccarlo qui: trascinalo nella barra dei preferiti del browser.', 'info'); };
   el('portale-estensione').onclick = async () => { setLoading('portale-estensione', true);
     try { await scaricaEstensionePortale(); toast('Estensione scaricata: segui i passi per installarla', 'success'); }

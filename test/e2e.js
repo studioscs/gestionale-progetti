@@ -6201,6 +6201,23 @@ function launchOpts(){
     must(g.foglio==='21'&&g.particelle==='456 sub 7'&&g.luogo_int==='Via Garibaldi, 12','Genio Civile: '+JSON.stringify([g.foglio,g.particelle,g.luogo_int]));
     await p.evaluate(()=>closeM('m-mreg'));
   });
+  await t('Moduli della Regione: committenti, tecnici e imprese si modificano dentro la finestra del modulo; «Copia i dati» li elenca tutti',async()=>{
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    must(await p.$('#mreg-body [data-sgapri^="committente|"]')&&await p.$('#mreg-body [data-sgapri^="impresa|"]')&&await p.$('#mreg-body [data-sgnuovo="impresa"]'),'nella finestra del modulo mancano committenti e imprese');
+    await p.click('#mreg-body [data-sgapri^="impresa|"]'); await p.waitForSelector('#m-sogg.show');
+    await p.fill('#sg-body [data-sg="pec"]','impresa.modulo@pec.it');
+    await p.click('#sg-ok'); await p.waitForTimeout(600);
+    must(!(await p.isVisible('#m-sogg')),'il soggetto non si è salvato');
+    must(await p.isVisible('#m-mreg'),'la finestra del modulo si è chiusa');
+    const pec=await p.evaluate(pid=>soggettiDi(byId(S.projects,pid),'impresa')[0].pec,PID_MOD);
+    must(pec==='impresa.modulo@pec.it','PEC impresa: '+pec);
+    await p.click('#mreg-copiadati'); await p.waitForSelector('#m-copiadati.show');
+    const txt=await p.textContent('#cd-body');
+    for(const x of ['ROSSI','IMPIANTI BIANCHI SNC','impresa.modulo@pec.it','NERI','Manutenzione straordinaria']) must(txt.indexOf(x)>=0,'«Copia i dati»: manca '+x);
+    must(await p.$$eval('[data-cdcopia]',l=>l.length)>15,'pochi dati da copiare');
+    await p.click('#cd-tutto');
+    await p.evaluate(()=>closeM('m-copiadati')); await p.evaluate(()=>closeM('m-mreg'));
+  });
   await t('Portale del Comune: «Dati per il portale» e il pulsante dei preferiti riempiono una pagina come quella dello sportello',async()=>{
     await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
     await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',b:'b.1',c:'c.1',d:'d.1',d1:'d.1.1',data_inizio:'2027-01-15',f:'f.1',h:'h.2',titolo:'proprietario',
