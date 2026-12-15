@@ -1893,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.9';
+const VERSIONE = '2026.12.15.10';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14517,10 +14517,25 @@ async function riempiPortale(datiDati, opz) {
   /* l'estensione entra da sola in ogni finestra interna: qui basta la pagina */
   if (!est) document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); else if (f.src) chiusi.push(f.src); } catch (e) { if (f.src) chiusi.push(f.src); } });
   const visibile = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  /* il modulo aperto in una finestra sopra la pagina (es. Recanati): sotto c'e' spesso un'altra copia
+     dello stesso modulo, coperta. Si scrive solo nella finestra davanti */
+  const radice = doc => {
+    const conta = x => [...x.querySelectorAll('input,select,textarea')].filter(visibile).length;
+    const buona = x => x.id !== 'scs-portale' && visibile(x) && conta(x) >= 5 && /titolare|progettista|localizzazione/i.test(x.textContent || '');
+    let l = [...doc.querySelectorAll('dialog[open],[role=dialog],[aria-modal=true],.modal.show,.modal.in,.ui-dialog')].filter(buona);
+    if (!l.length) l = [...doc.body.querySelectorAll('div,section,form,aside')].filter(x => { const st = getComputedStyle(x);
+      return st.position === 'fixed' && st.display !== 'none' && st.visibility !== 'hidden'; }).filter(buona);
+    if (!l.length) return doc.body;
+    const z = x => { let m = 0; for (let y = x; y && y.nodeType === 1; y = y.parentElement) { const v = parseInt(getComputedStyle(y).zIndex, 10); if (v > m) m = v; } return m; };
+    l.sort((a, b) => z(a) - z(b));
+    /* la piu' interna fra quelle con lo z piu' alto */
+    const top = l.filter(x => z(x) === z(l[l.length - 1]));
+    return top.find(x => !top.some(y => y !== x && x.contains(y))) || top[0];
+  };
   const SEZ = (D.sezioni || []).map(([k, r]) => [k, new RegExp(r, 'i')]);
   /* i testi brevi (possibili etichette), per cercare quello sopra un campo */
   const brevi = [];
-  docs.forEach(doc => doc.body.querySelectorAll('label,span,div,td,th,b,strong,p,legend,small,h1,h2,h3,h4,h5,h6').forEach(x => {
+  docs.forEach(doc => radice(doc).querySelectorAll('label,span,div,td,th,b,strong,p,legend,small,h1,h2,h3,h4,h5,h6').forEach(x => {
     if (x.childElementCount > 2) return; const t = norm(x.textContent); if (t && t.length < 70 && !x.querySelector('input,select,textarea')) brevi.push(x); }));
   function etichetta(e) {
     if (e.labels && e.labels.length) { const t = norm(e.labels[0].textContent); if (t) return t; }
@@ -14546,7 +14561,7 @@ async function riempiPortale(datiDati, opz) {
   const scansiona = () => { const out = [];
   docs.forEach(doc => {
     let sez = '';
-    const w = doc.createTreeWalker(doc.body, 5);
+    const w = doc.createTreeWalker(radice(doc), 5);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       if (n.nodeType === 3) {
         if (/^(SCRIPT|STYLE|OPTION)$/.test(n.parentNode.nodeName)) continue;
@@ -14629,7 +14644,7 @@ async function riempiPortale(datiDati, opz) {
     for (let i = 0; i < 6 && x; i++, x = x.parentElement) { const t = testoDi(x); if (t) return t.length < 900 ? t : t.slice(0, 900); }
     return ''; };
   const RE_COD = /^((?:[a-z]|\d+(?:-bis|-ter|-quater)?)(?:\.\d+)+|[a-z]|\d+-bis)(?![.\d\w])/;
-  const scatole = () => { const l = []; docs.forEach(d => d.querySelectorAll('input[type=radio],input[type=checkbox]').forEach(b => { if (visibile(b)) l.push(b); })); return l; };
+  const scatole = () => { const l = []; docs.forEach(d => radice(d).querySelectorAll('input[type=radio],input[type=checkbox]').forEach(b => { if (visibile(b)) l.push(b); })); return l; };
   const scegli = (voce, l) => {
     let best = null, bs = 0;
     l.forEach(b => {

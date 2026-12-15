@@ -6331,8 +6331,13 @@ function launchOpts(){
     must(!r.mancati.some(x=>/titolare/.test(x)),'titolare da completare a mano: '+JSON.stringify(r.mancati));
     must(/solid/.test(await q.$eval('#tit-cognome',e=>e.style.outline)),'i campi scritti non hanno il bordo verde');
     must(await q.isVisible('text=Cosa ho scritto'),'manca l\'elenco di cosa è stato scritto');
+    /* il modulo in una finestra sopra la pagina, con un'altra copia coperta sotto: si scrive in quella davanti */
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'?f=1#finestra');
+    const r2=await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati); },[fn,dati]);
+    must(await val('w-tit-cognome')==='ROSSI','la finestra davanti non è compilata: '+JSON.stringify(r2.scritti));
+    must(await val('tit-cognome')===''&&!(await q.isChecked('#a1')),'ha scritto nella copia coperta, sotto la finestra');
     /* un'estensione installata piu' vecchia del gestionale: lo dice */
-    await q.goto('file://'+path.join(__dirname,'portale_prova.html'));
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'?v=1');
     await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati,{estensione:true,avvisa:true,versione:'2026.1.1.1'}); },[fn,dati]);
     must(await q.isVisible('text=L\'estensione installata è vecchia'),'non avvisa dell\'estensione vecchia');
     await q.close();

@@ -1445,6 +1445,8 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    scritti hanno un **bordo verde** e il resoconto ha «Cosa ho scritto»; se
    l'estensione installata è più vecchia del gestionale lo dice (va
    scaricata e caricata di nuovo: il programma è dentro la cartella);
+   se il modulo è aperto in una **finestra sopra la pagina** (Recanati) e
+   sotto ce n'è un'altra copia coperta, si scrive solo in quella davanti;
 4. alla fine un riquadro dice quanti dati ha scritto e **cosa resta da fare a
    mano**. «Salva» non lo preme mai: lo preme lo studio dopo aver controllato.
 
