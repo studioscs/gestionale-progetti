@@ -1881,7 +1881,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.1';
+const VERSIONE = '2026.12.15.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14554,9 +14554,21 @@ chrome.action.onClicked.addListener(compila);
 `;
   return { manifest, bg };
 }
+/* l'icona dell'estensione: piena e ben visibile anche a 16 pixel (il logo dello studio, bianco, sparirebbe) */
+function iconaEstensionePortale(n) {
+  const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), k = n / 16;
+  g.fillStyle = '#1f5fa8'; g.beginPath(); g.roundRect(0, 0, n, n, 3 * k); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(3.5 * k, 2 * k, 8 * k, 12 * k);
+  g.fillStyle = '#1f5fa8'; [4.5, 7, 9.5].forEach(y => g.fillRect(5 * k, y * k, 5 * k, 1.2 * k));
+  g.strokeStyle = '#2bb24c'; g.lineWidth = 2.2 * k; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(8.5 * k, 11.5 * k); g.lineTo(10.5 * k, 13.5 * k); g.lineTo(14.5 * k, 8.5 * k); g.stroke();
+  return new Promise(r => c.toBlob(b => r(b ? b.arrayBuffer() : null), 'image/png'));
+}
 async function scaricaEstensionePortale() {
   const JSZip = await caricaJsZip(), z = new JSZip(), { manifest, bg } = fileEstensionePortale(), dir = z.folder('compila-portale');
-  if (location.protocol !== 'file:') try { const r = await fetch('icons/icona-192.png'); if (r.ok) { dir.file('icona.png', await r.arrayBuffer()); manifest.icons = { 128: 'icona.png' }; manifest.action.default_icon = 'icona.png'; } } catch (e) { }
+  const icone = {};
+  for (const n of [16, 32, 48, 128]) { const b = await iconaEstensionePortale(n); if (b) { dir.file('icona' + n + '.png', b); icone[n] = 'icona' + n + '.png'; } }
+  if (Object.keys(icone).length) { manifest.icons = icone; manifest.action.default_icon = icone; }
   dir.file('manifest.json', JSON.stringify(manifest, null, 2));
   dir.file('background.js', bg);
   dir.file('LEGGIMI.txt', 'Estensione «Compila portale» del Gestionale SCS\r\n\r\nInstallazione (una volta sola), Vivaldi / Chrome / Edge:\r\n'

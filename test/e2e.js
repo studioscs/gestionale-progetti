@@ -6235,6 +6235,8 @@ function launchOpts(){
     const man=JSON.parse(await z.file('compila-portale/manifest.json').async('string')), bg=await z.file('compila-portale/background.js').async('string');
     must(man.manifest_version===3&&man.background.service_worker==='background.js'&&/^\d+\.\d+\.\d+$/.test(man.version)&&man.version.split('.').every(x=>+x<65536),'manifest: '+JSON.stringify(man));
     must(z.file('compila-portale/LEGGIMI.txt'),'manca il LEGGIMI');
+    must(man.action.default_icon&&man.action.default_icon[16]&&z.file('compila-portale/icona16.png')&&z.file('compila-portale/icona128.png'),'manca l\'icona: '+JSON.stringify(man.action));
+    { const png=await z.file('compila-portale/icona16.png').async('nodebuffer'); must(png.slice(1,4).toString()==='PNG','icona non PNG'); }
     new Function(bg.replace(/\bchrome\./g,'({}).'));   /* JavaScript valido */
     await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
     /* la si installa davvero in un Chromium e si preme l'icona */

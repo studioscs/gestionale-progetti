@@ -1362,7 +1362,7 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
 2. una volta sola, nel browser dove si apre il portale, si installa
    l'**estensione «Compila portale»** (Vivaldi, Chrome, Edge: consigliata):
    «Scarica l'estensione» nella finestra dà uno zip con la cartella
-   `compila-portale` (manifest, `background.js`, icona, LEGGIMI); si estrae,
+   `compila-portale` (manifest, `background.js`, icona blu con foglio e spunta verde, LEGGIMI); si estrae,
    si apre `vivaldi://extensions` (o `chrome://`, `edge://`), si accende
    «Modalità sviluppatore» e con «Carica estensione non pacchettizzata» si
    sceglie la cartella. L'estensione non si ferma davanti ai portali che
