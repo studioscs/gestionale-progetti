@@ -1893,7 +1893,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.7';
+const VERSIONE = '2026.12.15.8';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14540,8 +14540,10 @@ async function riempiPortale(datiDati, opz) {
       }
     return norm(e.placeholder || e.title || e.name || '');
   }
-  /* tutti i campi nell'ordine della pagina, con la sezione in cui stanno */
-  const campi = [];
+  /* tutti i campi nell'ordine della pagina, con la sezione in cui stanno
+     (si rilegge la pagina anche dopo: alcuni portali ridisegnano un riquadro e svuotano i campi) */
+  let campi = [];
+  const scansiona = () => { const out = [];
   docs.forEach(doc => {
     let sez = '';
     const w = doc.createTreeWalker(doc.body, 5);
@@ -14552,9 +14554,11 @@ async function riempiPortale(datiDati, opz) {
         continue;
       }
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) && !/^(hidden|submit|button|file|image|reset)$/.test(n.type) && visibile(n))
-        campi.push({ e: n, sez, eti: null, usato: false });
+        out.push({ e: n, sez, eti: null, usato: false });
     }
   });
+  return out; };
+  campi = scansiona();
   const scritti = [], mancati = [];
   const metti = (e, v) => {
     const W = e.ownerDocument.defaultView;
@@ -14574,20 +14578,44 @@ async function riempiPortale(datiDati, opz) {
     e.dispatchEvent(new W.Event('blur'));
     return true;
   };
-  for (const c of D.campi || []) {
-    if (c.v == null || c.v === '' || (Array.isArray(c.v) && !c.v.length)) continue;
-    const re = new RegExp(c.l, 'i');
+  const trova = c => { const re = new RegExp(c.l, 'i');
     const tutti = campi.filter(x => !x.usato && (!c.s || x.sez === c.s) && (!c.tipo || (c.tipo === 'select') === (x.e.tagName === 'SELECT')) && !/^(radio|checkbox)$/.test(x.e.type));
-    let x = null;
-    for (const y of tutti) { if (y.eti === null) y.eti = etichetta(y.e); if (re.test(y.eti)) { x = y; break; } }
+    for (const y of tutti) { if (y.eti === null) y.eti = etichetta(y.e); if (re.test(y.eti)) return y; }
+    return null; };
+  const scritto = {};
+  const daScrivere = (D.campi || []).filter(c => !(c.v == null || c.v === '' || (Array.isArray(c.v) && !c.v.length)));
+  for (const c of daScrivere) {
+    const x = trova(c);
     if (!x) { mancati.push(c.n); continue; }
     if (x.e.value && x.e.tagName !== 'SELECT' && !c.sovrascrivi) { x.usato = true; continue; }
     let ok = metti(x.e, c.v);
     for (let i = 0; !ok && x.e.tagName === 'SELECT' && i < 20; i++) { await pausa(200); ok = metti(x.e, c.v); }   /* es. i comuni arrivano dopo la provincia */
     x.usato = true;
-    if (ok) scritti.push(c.n); else mancati.push(c.n + ' (scelta «' + (Array.isArray(c.v) ? c.v[0] : c.v) + '» non trovata)');
+    if (ok) scritto[c.n] = 1; else mancati.push(c.n + ' (scelta «' + (Array.isArray(c.v) ? c.v[0] : c.v) + '» non trovata)');
     if (x.e.tagName === 'SELECT') await pausa(300);
   }
+  /* il controllo: alcuni portali, dopo una scelta (sesso, cittadinanza, provincia…), ridisegnano il
+     riquadro del titolare e lo svuotano. Si rilegge la pagina e si riscrive quello che e' sparito (due giri) */
+  for (let giro = 0; giro < 3 && Object.keys(scritto).length; giro++) {
+    await pausa(700);
+    campi = scansiona();
+    const vuoti = [];
+    for (const c of daScrivere) {
+      if (!scritto[c.n]) continue;
+      const x = trova(c); if (!x) { vuoti.push(c); continue; }
+      x.usato = true;
+      if (!x.e.value) vuoti.push(Object.assign({ x }, c));
+    }
+    if (!vuoti.length) break;
+    if (giro === 2) { vuoti.forEach(c => { delete scritto[c.n]; mancati.push(c.n + ' (il portale l\'ha svuotato: scrivilo a mano)'); }); break; }
+    for (const c of vuoti) {
+      if (!c.x) continue;
+      let ok = metti(c.x.e, c.v);
+      for (let i = 0; !ok && c.x.e.tagName === 'SELECT' && i < 10; i++) { await pausa(200); ok = metti(c.x.e, c.v); }
+      if (c.x.e.tagName === 'SELECT') await pausa(300);
+    }
+  }
+  daScrivere.forEach(c => { if (scritto[c.n]) scritti.push(c.n); });
   /* le caselle e i pallini: per codice, controllando le parole della voce */
   /* il testo vicino a una casella, con gli spazi tra un pezzo e l'altro («c.1» e «per la cui…» stanno in celle diverse) */
   const testoDi = x => { const l = [], w = x.ownerDocument.createTreeWalker(x, 4);
@@ -14668,7 +14696,9 @@ function datiPortale() {
   c('tit', '^cognome', chi.cognome, 'titolare: cognome'); c('tit', '^nome', chi.nome, 'titolare: nome'); c('tit', '^codice fiscale', cf, 'titolare: codice fiscale');
   c('tit', '^data di nascita', dataLeggibile(chi.nascita_data), 'titolare: data di nascita'); c('tit', '^sesso', sesso, 'titolare: sesso', 'select');
   c('tit', '^luogo di nascita', chi.nascita_luogo, 'titolare: luogo di nascita');
-  c('tit', '^cittadinanza', chi.cittadinanza || t0.cittadinanza || (chi.nascita_luogo ? ['italiana', 'italia'] : ''), 'titolare: cittadinanza', 'select');
+  /* la cittadinanza: il portale puo' scrivere «Italiana», «Italia», «ITALIANA (Italia)»: si provano tutte */
+  const citt = chi.cittadinanza || t0.cittadinanza || (chi.nascita_luogo ? 'italiana' : '');
+  c('tit', '^cittadinanza', !citt ? '' : /^ital/i.test(String(citt).trim()) ? [citt, 'italiana', 'italia', 'ital'] : [citt], 'titolare: cittadinanza', 'select');
   c('tit', '^provincia', t0.provincia, 'titolare: provincia di residenza', 'select'); c('tit', '^comune', t0.comune, 'titolare: comune di residenza', 'select');
   c('tit', '^indirizzo', t0.indirizzo, 'titolare: indirizzo'); c('tit', '^civico', t0.civico, 'titolare: civico'); c('tit', '^cap', t0.cap, 'titolare: CAP');
   c('tit', 'cellulare', t0.cell || t0.tel, 'titolare: cellulare'); c('tit', 'posta elettronica ordinaria', t0.email, 'titolare: email');

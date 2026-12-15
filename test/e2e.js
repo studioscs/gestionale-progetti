@@ -6315,6 +6315,22 @@ function launchOpts(){
     must(await q.isVisible('text=Non ho i dati della pratica'),'senza dati il pulsante non dice niente');
     await q.close();
   });
+  await t('Portale del Comune: titolare dai dati ricevuti (cittadinanza «italiana») scritto anche se il portale svuota il riquadro',async()=>{
+    await p.evaluate(pid=>{ const c=titolariDi(pid)[0]; Object.assign(c,{cittadinanza:'italiana',nascita_luogo:'Recanati',nascita_data:'1980-03-04'}); },PID_MOD);
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    await p.click('#mreg-portale'); await p.waitForSelector('#m-portale.show');
+    const dati=await p.inputValue('#portale-json');
+    const fn=decodeURIComponent((await p.evaluate(()=>linkPulsantePortale())).slice(11)).slice(1,-3);
+    await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'#ridisegna-italia');
+    const r=await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati); },[fn,dati]);
+    const val=id=>q.inputValue('#'+id);
+    must(await val('tit-cognome')==='ROSSI'&&await val('tit-nascita')==='04/03/1980'&&await val('tit-luogo')==='Recanati','titolare svuotato dal portale e non riscritto: '+await val('tit-cognome')+'\n'+JSON.stringify(r.mancati));
+    must(await val('tit-citt')==='Italia','cittadinanza: «'+await val('tit-citt')+'» '+JSON.stringify(r.mancati));
+    must(!r.mancati.some(x=>/titolare/.test(x)),'titolare da completare a mano: '+JSON.stringify(r.mancati));
+    await q.close();
+  });
   await t('Portale del Comune: l\'estensione per Vivaldi/Chrome/Edge si scarica e compila anche un modulo dentro una finestra di un altro sito',async()=>{
     await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
     await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',titolo:'proprietario',opere:'Opere della prova estensione'}); disegnaModuloRegione(); });

@@ -95,6 +95,11 @@
    const c = document.getElementById(p.id.replace('prov', 'com'));
    setTimeout(() => { c.innerHTML = '<option></option>' + (p.value === 'MC' ? '<option>Macerata</option><option>Recanati</option><option>Tolentino</option>' : '<option>Ancona</option><option>Osimo</option>'); }, 400);
  }));
+ /* #ridisegna: come certi portali, dopo la scelta del sesso il riquadro del titolare si ridisegna e si svuota (una volta) */
+ if (/ridisegna/.test(location.hash)) { let fatto = false; document.getElementById('tit-sesso').addEventListener('change', () => { if (fatto) return; fatto = true;
+   setTimeout(() => document.querySelectorAll('[id^=tit-]').forEach(e => { if (e.tagName === 'INPUT') e.value = ''; }), 50); }); }
+ /* #italia: la cittadinanza si chiama «Italia», non «Italiana» */
+ if (/italia/.test(location.hash)) document.getElementById('tit-citt').innerHTML = '<option></option><option>Francia</option><option>Italia</option>';
  /* d.1.1 e d.1.2 si sbloccano con d.1 */
  document.getElementById('d1').addEventListener('change', () => { d11.disabled = false; d12.disabled = false; });
 </script>
