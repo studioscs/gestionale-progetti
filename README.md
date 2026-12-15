@@ -1284,6 +1284,17 @@ cognome e nome su due righe), procuratore, «ha titolo in quanto», immobile con
 i dati catastali, progettista, note, luogo e data vengono dalla commessa e dai
 soggetti coinvolti.
 
+**Dati ricevuti** (raccolta dati del committente e dell'impresa): se la
+commessa ne ha, in cima alla finestra di ogni modulo (CILA, SCIA, PdC, Genio
+Civile) c'è **«Compila con i dati ricevuti»** (`datiRicevutiModulo`): porta nel
+modulo il titolo sull'immobile (con la quota, se non è intera), comune,
+indirizzo e numero civico, foglio, mappale, sub, la destinazione d'uso dalla
+categoria catastale (A → residenziale, A/10 → direzionale, C/1 → commerciale…)
+e, nella CILA, h) e i) secondo che ci sia un'impresa; nel Genio Civile comune,
+indirizzo, foglio, particelle e l'appaltatore. Sovrascrive solo questi dati;
+le altre scelte restano. La prima volta che si apre un modulo (nessuna scelta
+salvata) i dati ricevuti entrano da soli.
+
 - **CILA**: la finestra delle scelte è scritta a mano (quadri a–i, tipologia
   e descrizione delle opere, tolleranze 1BIS, strumenti urbanistici, 2BIS,
   note, allegati); le caselle del quadro riepilogativo si spuntano da sole

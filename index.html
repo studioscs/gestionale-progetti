@@ -1881,7 +1881,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.2';
+const VERSIONE = '2026.12.15.3';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -13933,18 +13933,58 @@ function voceAttiva(m, v, x) {
   return true;
 }
 
+/* --- i dati ricevuti (raccolta dati di committente e impresa) dentro il modulo ---
+   Titolo sull'immobile, indirizzo, comune, foglio/particella/sub, categoria del
+   committente; l'impresa decide h) e i) della CILA e l'appaltatore del Genio
+   Civile. Restituisce solo i dati che ci sono: { v: chiave -> valore, nomi } */
+const DESTINAZIONE_CATEGORIA = c => { const x = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!x) return ''; if (x === 'A10') return 'direzionale (uffici)'; if (/^A/.test(x)) return 'residenziale'; if (x === 'C1') return 'commerciale';
+  if (/^C[67]$/.test(x)) return 'autorimessa'; if (/^C2$/.test(x)) return 'magazzino / deposito'; if (/^C3$/.test(x)) return 'laboratorio artigianale';
+  if (/^D10$/.test(x)) return 'agricola'; if (/^D/.test(x)) return 'produttiva'; return ''; };
+function datiRicevutiModulo(p, id) {
+  const com = soggettiDi(p, 'committente'), imp = soggettiDi(p, 'impresa');
+  const c = com.find(x => x.foglio || x.particella || x.imm_indirizzo || x.titolo) || {};
+  const v = {}, nomi = [], put = (k, val, nome) => { if (val != null && String(val).trim() !== '') { v[k] = String(val).trim(); nomi.push(nome); } };
+  let via = String(c.imm_indirizzo || '').trim(), civ = '';
+  const m = via.match(/^(.*?)[,\s]+(?:n\.?\s*)?(\d+[a-z]?(?:\/\w+)?)$/i); if (m) { via = m[1].trim(); civ = m[2]; }
+  if (MODULI_REGIONE[id] && MODULI_REGIONE[id].gc) {
+    put('comune', c.imm_comune, 'comune'); put('luogo_int', c.imm_indirizzo, 'indirizzo'); put('foglio', c.foglio, 'foglio');
+    put('particelle', [c.particella, c.sub ? 'sub ' + c.sub : ''].filter(Boolean).join(' '), 'particelle');
+    if (imp[0]) { v.appaltatore = imp[0].id; v['doc.procura_appaltatore'] = true; nomi.push('appaltatore'); }
+    return { v, nomi };
+  }
+  const quota = String(c.quota || '').trim(), intera = !quota || /^(100\s*%?|1\s*\/\s*1|intera|tutto|totale)$/i.test(quota);
+  put('titolo', c.titolo ? c.titolo + (intera ? '' : ' per la quota di ' + quota) : '', 'titolo sull’immobile');
+  put('comune', c.imm_comune, 'comune'); put('imm_indirizzo', via, 'indirizzo'); put('imm_civico', civ, 'numero civico');
+  put('imm_foglio', c.foglio, 'foglio'); put('imm_mappale', c.particella, 'mappale'); put('imm_sub', c.sub, 'sub');
+  if (c.sub || c.categoria) v.censito = 'imm.fabbricati';
+  put('imm_destinazione', DESTINAZIONE_CATEGORIA(c.categoria), 'destinazione d’uso');
+  if (id === 'cila' && (imp.length || com.some(x => x.ricevuto_il))) { v.h = imp.length ? 'h.1' : 'h.2'; v.i = imp.length ? 'i.2' : 'i.1'; nomi.push('imprese (h, i)'); }
+  return { v, nomi };
+}
+function compilaConRicevuti() {
+  if (!MREG) return; leggiModuloRegione();
+  const p = byId(S.projects, MREG.pid) || {}, r = datiRicevutiModulo(p, MREG.id);
+  if (!r.nomi.length) return toast('Nella commessa non ci sono dati ricevuti da usare: carica prima il file del committente o dell’impresa.', 'info');
+  Object.assign(MREG.v, r.v);
+  const y = el('mreg-body').scrollTop; disegnaModuloRegione(); el('mreg-body').scrollTop = y;
+  toast('Compilati con i dati ricevuti: ' + r.nomi.join(', ') + '. Controlla e salva.', 'success');
+}
+
 /* --- la finestra --- */
 async function apriModuloRegione(id, pid) {
   const p = byId(S.projects, pid), def = MODULI_REGIONE[id]; if (!p || !def) return;
-  if (def.gc) MREG = { id, pid, scelte: SCELTE_GC, v: Object.assign(gcPredefinita(p), datiScia(p)[id] || {}) };
+  /* la prima volta (niente scelte salvate) i dati ricevuti entrano da soli */
+  const ric = datiRicevutiModulo(p, id).v;
+  if (def.gc) MREG = { id, pid, scelte: SCELTE_GC, v: Object.assign(gcPredefinita(p), ric, datiScia(p)[id] || {}) };
   else if (def.auto) {
     let m;
     try { m = prepMappa(await mappaModuloRegione(id)); }
     catch (e) { return toast('Non trovo il modulo ' + def.nome + ' sul sito: controlla la connessione e riprova.', 'error'); }
-    MREG = { id, pid, m, scelte: scelteGeneriche(m), v: Object.assign(generalePredefinita(p, m), datiScia(p)[id] || {}) };
+    MREG = { id, pid, m, scelte: scelteGeneriche(m), v: Object.assign(generalePredefinita(p, m), ric, datiScia(p)[id] || {}) };
   } else {
     if (!DEF_MREG[id]) return;
-    MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), datiScia(p)[id] || {}) };
+    MREG = { id, pid, scelte: DEF_MREG[id].scelte, v: Object.assign(DEF_MREG[id].predefinita(p), ric, datiScia(p)[id] || {}) };
   }
   el('mreg-t').textContent = def.titolo;
   el('mreg-portale').style.display = def.gc ? 'none' : '';
@@ -13955,6 +13995,7 @@ function disegnaModuloRegione() {
   const p = byId(S.projects, MREG.pid) || {}, v = MREG.v;
   const tit = titolariDi(MREG.pid), tec = soggettiDi(p, 'tecnico'), imp = soggettiDi(p, 'impresa');
   const val = k => esc(v[k] == null ? '' : v[k]);
+  const ricevuti = soggettiDi(p, 'committente').concat(imp).filter(x => x.ricevuto_il).map(x => nomeSogg(imp.indexOf(x) >= 0 ? 'impresa' : 'committente', x) || '—');
   const voce = x => {
     if (x.se && !x.se(v)) return '';
     if (x.riga) return '<div class="fg3" style="grid-template-columns:repeat(' + x.riga.length + ',minmax(0,1fr));align-items:end">' + x.riga.map(voce).join('') + '</div>';
@@ -13982,7 +14023,12 @@ function disegnaModuloRegione() {
       : '<div class="ibox mb16" style="font-size:12.5px">Modulo ufficiale della Regione Marche: il gestionale scrive i dati <b>sopra il modulo originale</b>, '
       + 'che resta identico. Titolari, tecnici e imprese vengono dai <b>soggetti coinvolti</b> della commessa e vanno anche nell’allegato «Soggetti coinvolti», '
       + 'aggiunto in fondo al PDF. Le scelte si salvano nella commessa.</div>')
+    + (ricevuti.length ? '<div class="ibox mb16" style="font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-color:var(--grn,#2a7)">'
+      + '<span style="flex:1;min-width:200px">Ci sono <b>dati ricevuti</b> da ' + ricevuti.map(esc).join(', ') + '. Puoi compilare da solo il modulo con questi dati '
+      + '(titolo, immobile, catasto' + (MREG.id === 'cila' ? ', imprese' : '') + ') e poi correggere a mano.</span>'
+      + (canW() ? '<button class="btn btn-sm btn-p" type="button" id="mreg-ricevuti">&#9889; Compila con i dati ricevuti</button>' : '') + '</div>' : '')
     + MREG.scelte.map(voce).join('');
+  const b = el('mreg-ricevuti'); if (b) b.onclick = compilaConRicevuti;
 }
 /* un quadro del modulo: le sue voci da spuntare, con gli spazi da riempire dentro il testo */
 function quadroModuloRegione(q, v) {

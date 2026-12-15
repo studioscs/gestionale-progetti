@@ -6180,6 +6180,27 @@ function launchOpts(){
   }
 
   /* ---------------- COMPILA IL PORTALE (pulsante nei preferiti) ---------------- */
+  await t('Moduli della Regione: «Compila con i dati ricevuti» porta nel modulo titolo, immobile e catasto del committente',async()=>{
+    await p.evaluate(pid=>{ const r=byId(S.projects,pid), c=soggettiDi(r,'committente')[0];
+      Object.assign(c,{titolo:'comproprietario',quota:'1/2',imm_indirizzo:'Via Garibaldi, 12',imm_comune:'Recanati',foglio:'21',particella:'456',sub:'7',categoria:'A/2'}); },PID_MOD);
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    must(await p.isVisible('#mreg-ricevuti'),'manca «Compila con i dati ricevuti»');
+    await p.fill('[data-mreg="imm_foglio"]','99');
+    await p.click('#mreg-ricevuti');
+    const v=await p.evaluate(()=>MREG.v);
+    must(v.titolo==='comproprietario per la quota di 1/2'&&v.imm_indirizzo==='Via Garibaldi'&&v.imm_civico==='12'&&v.comune==='Recanati','titolo/indirizzo: '+JSON.stringify([v.titolo,v.imm_indirizzo,v.imm_civico,v.comune]));
+    must(v.imm_foglio==='21'&&v.imm_mappale==='456'&&v.imm_sub==='7'&&v.censito==='imm.fabbricati'&&v.imm_destinazione==='residenziale','catasto: '+JSON.stringify([v.imm_foglio,v.imm_mappale,v.imm_sub,v.imm_destinazione]));
+    must(v.h==='h.1'&&v.i==='i.2','imprese: '+v.h+' '+v.i);
+    must(v.f==='f.2','le altre scelte sono cambiate');
+    must(await p.inputValue('[data-mreg="imm_foglio"]')==='21','la finestra non mostra i dati ricevuti');
+    await p.evaluate(()=>closeM('m-mreg'));
+    /* il Genio Civile: comune, indirizzo, foglio e particelle */
+    await p.click('[data-act="mreg"][data-mod="gc"]'); await p.waitForSelector('#m-mreg.show');
+    await p.click('#mreg-ricevuti');
+    const g=await p.evaluate(()=>MREG.v);
+    must(g.foglio==='21'&&g.particelle==='456 sub 7'&&g.luogo_int==='Via Garibaldi, 12','Genio Civile: '+JSON.stringify([g.foglio,g.particelle,g.luogo_int]));
+    await p.evaluate(()=>closeM('m-mreg'));
+  });
   await t('Portale del Comune: «Dati per il portale» e il pulsante dei preferiti riempiono una pagina come quella dello sportello',async()=>{
     await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
     await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',b:'b.1',c:'c.1',d:'d.1',d1:'d.1.1',data_inizio:'2027-01-15',f:'f.1',h:'h.2',titolo:'proprietario',
