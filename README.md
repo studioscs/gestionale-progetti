@@ -76,6 +76,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 55. [`sql/056_moduli_pdf.sql`](sql/056_moduli_pdf.sql) — moduli PDF dei Comuni: gli abbinamenti fra campi e dati si ricordano (`moduli_pdf`); i dati ricevuti da cliente e impresa nella commessa (`projects.dati_scia`)
 56. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
 57. [`sql/058_password_senza_email.sql`](sql/058_password_senza_email.sql) — utenti e password senza email: l'amministratore crea un utente o gli dà una password provvisoria dal gestionale (al primo accesso se ne sceglie una propria)
+58. [`sql/059_commenti_visibilita.sql`](sql/059_commenti_visibilita.sql) — i vecchi commenti delle attività (`task_comments`) li legge solo chi vede la commessa, non più chiunque abbia fatto l'accesso
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
