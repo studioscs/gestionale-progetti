@@ -1447,7 +1447,17 @@ digitalmente e senza modifiche: un modulo riempito fuori verrebbe rifiutato, ed
    1-bis.2…) controllato con le **parole** della voce, perché la numerazione
    del portale può essere diversa (nella CILA «in prima persona» è h.2 nel
    modulo e h.3 nel portale); la data accanto a d.1.1 e zona/articolo nella
-   riga del PRG;
+   riga del PRG. Poi **ricontrolla** la pagina: alcuni portali (es. Recanati),
+   dopo una scelta come il sesso, ridisegnano il riquadro del titolare e lo
+   svuotano; i campi spariti si riscrivono (fino a tre giri) e, se restano
+   vuoti, il resoconto lo dice invece di contarli come scritti. La
+   cittadinanza si prova come «italiana», «Italia» o simili. Le scelte
+   (sesso, cittadinanza, provincia…) si fanno prima dei testi; i campi
+   scritti hanno un **bordo verde** e il resoconto ha «Cosa ho scritto»; se
+   l'estensione installata è più vecchia del gestionale lo dice (va
+   scaricata e caricata di nuovo: il programma è dentro la cartella);
+   se il modulo è aperto in una **finestra sopra la pagina** (Recanati) e
+   sotto ce n'è un'altra copia coperta, si scrive solo in quella davanti;
 4. alla fine un riquadro dice quanti dati ha scritto e **cosa resta da fare a
    mano**. «Salva» non lo preme mai: lo preme lo studio dopo aver controllato.
 

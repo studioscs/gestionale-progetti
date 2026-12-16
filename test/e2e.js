@@ -6336,6 +6336,33 @@ function launchOpts(){
     must(await q.isVisible('text=Non ho i dati della pratica'),'senza dati il pulsante non dice niente');
     await q.close();
   });
+  await t('Portale del Comune: titolare dai dati ricevuti (cittadinanza «italiana») scritto anche se il portale svuota il riquadro',async()=>{
+    await p.evaluate(pid=>{ const c=titolariDi(pid)[0]; Object.assign(c,{cittadinanza:'italiana',nascita_luogo:'Recanati',nascita_data:'1980-03-04'}); },PID_MOD);
+    await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
+    await p.click('#mreg-portale'); await p.waitForSelector('#m-portale.show');
+    const dati=await p.inputValue('#portale-json');
+    const fn=decodeURIComponent((await p.evaluate(()=>linkPulsantePortale())).slice(11)).slice(1,-3);
+    await p.evaluate(()=>closeM('m-portale')); await p.evaluate(()=>closeM('m-mreg'));
+    const q=await b.newPage();
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'#ridisegna-italia');
+    const r=await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati); },[fn,dati]);
+    const val=id=>q.inputValue('#'+id);
+    must(await val('tit-cognome')==='ROSSI'&&await val('tit-nascita')==='04/03/1980'&&await val('tit-luogo')==='Recanati','titolare svuotato dal portale e non riscritto: '+await val('tit-cognome')+'\n'+JSON.stringify(r.mancati));
+    must(await val('tit-citt')==='Italia','cittadinanza: «'+await val('tit-citt')+'» '+JSON.stringify(r.mancati));
+    must(!r.mancati.some(x=>/titolare/.test(x)),'titolare da completare a mano: '+JSON.stringify(r.mancati));
+    must(/solid/.test(await q.$eval('#tit-cognome',e=>e.style.outline)),'i campi scritti non hanno il bordo verde');
+    must(await q.isVisible('text=Cosa ho scritto'),'manca l\'elenco di cosa è stato scritto');
+    /* il modulo in una finestra sopra la pagina, con un'altra copia coperta sotto: si scrive in quella davanti */
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'?f=1#finestra');
+    const r2=await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati); },[fn,dati]);
+    must(await val('w-tit-cognome')==='ROSSI','la finestra davanti non è compilata: '+JSON.stringify(r2.scritti));
+    must(await val('tit-cognome')===''&&!(await q.isChecked('#a1')),'ha scritto nella copia coperta, sotto la finestra');
+    /* un'estensione installata piu' vecchia del gestionale: lo dice */
+    await q.goto('file://'+path.join(__dirname,'portale_prova.html')+'?v=1');
+    await q.evaluate(async([fn,dati])=>{ const f=eval('('+fn+')'); return await f(dati,{estensione:true,avvisa:true,versione:'2026.1.1.1'}); },[fn,dati]);
+    must(await q.isVisible('text=L\'estensione installata è vecchia'),'non avvisa dell\'estensione vecchia');
+    await q.close();
+  });
   await t('Portale del Comune: l\'estensione per Vivaldi/Chrome/Edge si scarica e compila anche un modulo dentro una finestra di un altro sito',async()=>{
     await p.click('[data-act="mreg"][data-mod="cila"]'); await p.waitForSelector('#m-mreg.show');
     await p.evaluate(()=>{ Object.assign(MREG.v,{tipo:'tipo.cila',a:'a.1',titolo:'proprietario',opere:'Opere della prova estensione'}); disegnaModuloRegione(); });

@@ -1916,7 +1916,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.16.1';
+const VERSIONE = '2026.12.16.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14546,10 +14546,25 @@ async function riempiPortale(datiDati, opz) {
   /* l'estensione entra da sola in ogni finestra interna: qui basta la pagina */
   if (!est) document.querySelectorAll('iframe,frame').forEach(f => { try { if (f.contentDocument && f.contentDocument.body) docs.push(f.contentDocument); else if (f.src) chiusi.push(f.src); } catch (e) { if (f.src) chiusi.push(f.src); } });
   const visibile = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  /* il modulo aperto in una finestra sopra la pagina (es. Recanati): sotto c'e' spesso un'altra copia
+     dello stesso modulo, coperta. Si scrive solo nella finestra davanti */
+  const radice = doc => {
+    const conta = x => [...x.querySelectorAll('input,select,textarea')].filter(visibile).length;
+    const buona = x => x.id !== 'scs-portale' && visibile(x) && conta(x) >= 5 && /titolare|progettista|localizzazione/i.test(x.textContent || '');
+    let l = [...doc.querySelectorAll('dialog[open],[role=dialog],[aria-modal=true],.modal.show,.modal.in,.ui-dialog')].filter(buona);
+    if (!l.length) l = [...doc.body.querySelectorAll('div,section,form,aside')].filter(x => { const st = getComputedStyle(x);
+      return st.position === 'fixed' && st.display !== 'none' && st.visibility !== 'hidden'; }).filter(buona);
+    if (!l.length) return doc.body;
+    const z = x => { let m = 0; for (let y = x; y && y.nodeType === 1; y = y.parentElement) { const v = parseInt(getComputedStyle(y).zIndex, 10); if (v > m) m = v; } return m; };
+    l.sort((a, b) => z(a) - z(b));
+    /* la piu' interna fra quelle con lo z piu' alto */
+    const top = l.filter(x => z(x) === z(l[l.length - 1]));
+    return top.find(x => !top.some(y => y !== x && x.contains(y))) || top[0];
+  };
   const SEZ = (D.sezioni || []).map(([k, r]) => [k, new RegExp(r, 'i')]);
   /* i testi brevi (possibili etichette), per cercare quello sopra un campo */
   const brevi = [];
-  docs.forEach(doc => doc.body.querySelectorAll('label,span,div,td,th,b,strong,p,legend,small,h1,h2,h3,h4,h5,h6').forEach(x => {
+  docs.forEach(doc => radice(doc).querySelectorAll('label,span,div,td,th,b,strong,p,legend,small,h1,h2,h3,h4,h5,h6').forEach(x => {
     if (x.childElementCount > 2) return; const t = norm(x.textContent); if (t && t.length < 70 && !x.querySelector('input,select,textarea')) brevi.push(x); }));
   function etichetta(e) {
     if (e.labels && e.labels.length) { const t = norm(e.labels[0].textContent); if (t) return t; }
@@ -14569,11 +14584,13 @@ async function riempiPortale(datiDati, opz) {
       }
     return norm(e.placeholder || e.title || e.name || '');
   }
-  /* tutti i campi nell'ordine della pagina, con la sezione in cui stanno */
-  const campi = [];
+  /* tutti i campi nell'ordine della pagina, con la sezione in cui stanno
+     (si rilegge la pagina anche dopo: alcuni portali ridisegnano un riquadro e svuotano i campi) */
+  let campi = [];
+  const scansiona = () => { const out = [];
   docs.forEach(doc => {
     let sez = '';
-    const w = doc.createTreeWalker(doc.body, 5);
+    const w = doc.createTreeWalker(radice(doc), 5);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       if (n.nodeType === 3) {
         if (/^(SCRIPT|STYLE|OPTION)$/.test(n.parentNode.nodeName)) continue;
@@ -14581,9 +14598,11 @@ async function riempiPortale(datiDati, opz) {
         continue;
       }
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) && !/^(hidden|submit|button|file|image|reset)$/.test(n.type) && visibile(n))
-        campi.push({ e: n, sez, eti: null, usato: false });
+        out.push({ e: n, sez, eti: null, usato: false });
     }
   });
+  return out; };
+  campi = scansiona();
   const scritti = [], mancati = [];
   const metti = (e, v) => {
     const W = e.ownerDocument.defaultView;
@@ -14603,20 +14622,49 @@ async function riempiPortale(datiDati, opz) {
     e.dispatchEvent(new W.Event('blur'));
     return true;
   };
-  for (const c of D.campi || []) {
-    if (c.v == null || c.v === '' || (Array.isArray(c.v) && !c.v.length)) continue;
-    const re = new RegExp(c.l, 'i');
+  const trova = c => { const re = new RegExp(c.l, 'i');
     const tutti = campi.filter(x => !x.usato && (!c.s || x.sez === c.s) && (!c.tipo || (c.tipo === 'select') === (x.e.tagName === 'SELECT')) && !/^(radio|checkbox)$/.test(x.e.type));
-    let x = null;
-    for (const y of tutti) { if (y.eti === null) y.eti = etichetta(y.e); if (re.test(y.eti)) { x = y; break; } }
+    for (const y of tutti) { if (y.eti === null) y.eti = etichetta(y.e); if (re.test(y.eti)) return y; }
+    return null; };
+  const scritto = {};
+  /* prima le scelte (sesso, cittadinanza, provincia…), poi i testi: certi portali, a ogni scelta, ridisegnano il riquadro */
+  const pieni = (D.campi || []).filter(c => !(c.v == null || c.v === '' || (Array.isArray(c.v) && !c.v.length)));
+  const daScrivere = pieni.filter(c => c.tipo === 'select').concat(pieni.filter(c => c.tipo !== 'select'));
+  const segnati = [];
+  for (const c of daScrivere) {
+    const x = trova(c);
     if (!x) { mancati.push(c.n); continue; }
     if (x.e.value && x.e.tagName !== 'SELECT' && !c.sovrascrivi) { x.usato = true; continue; }
     let ok = metti(x.e, c.v);
     for (let i = 0; !ok && x.e.tagName === 'SELECT' && i < 20; i++) { await pausa(200); ok = metti(x.e, c.v); }   /* es. i comuni arrivano dopo la provincia */
     x.usato = true;
-    if (ok) scritti.push(c.n); else mancati.push(c.n + ' (scelta «' + (Array.isArray(c.v) ? c.v[0] : c.v) + '» non trovata)');
+    if (ok) { scritto[c.n] = 1; segnati.push(x.e); } else mancati.push(c.n + ' (scelta «' + (Array.isArray(c.v) ? c.v[0] : c.v) + '» non trovata)');
     if (x.e.tagName === 'SELECT') await pausa(300);
   }
+  /* il controllo: alcuni portali, dopo una scelta (sesso, cittadinanza, provincia…), ridisegnano il
+     riquadro del titolare e lo svuotano. Si rilegge la pagina e si riscrive quello che e' sparito (due giri) */
+  for (let giro = 0; giro < 3 && Object.keys(scritto).length; giro++) {
+    await pausa([800, 1200, 1800][giro]);
+    campi = scansiona();
+    const vuoti = [];
+    for (const c of daScrivere) {
+      if (!scritto[c.n]) continue;
+      const x = trova(c); if (!x) { vuoti.push(c); continue; }
+      x.usato = true;
+      if (!x.e.value) vuoti.push(Object.assign({ x }, c));
+    }
+    if (!vuoti.length) break;
+    if (giro === 2) { vuoti.forEach(c => { delete scritto[c.n]; mancati.push(c.n + ' (il portale l\'ha svuotato: scrivilo a mano)'); }); break; }
+    for (const c of vuoti) {
+      if (!c.x) continue;
+      let ok = metti(c.x.e, c.v); segnati.push(c.x.e);
+      for (let i = 0; !ok && c.x.e.tagName === 'SELECT' && i < 10; i++) { await pausa(200); ok = metti(c.x.e, c.v); }
+      if (c.x.e.tagName === 'SELECT') await pausa(300);
+    }
+  }
+  daScrivere.forEach(c => { if (scritto[c.n]) scritti.push(c.n); });
+  /* i campi scritti si vedono: bordo verde (cosi' si capisce subito dove sono finiti i dati) */
+  segnati.forEach(e => { if (e.isConnected && e.value) { e.style.outline = '2px solid #2a9d4b'; e.style.outlineOffset = '1px'; } });
   /* le caselle e i pallini: per codice, controllando le parole della voce */
   /* il testo vicino a una casella, con gli spazi tra un pezzo e l'altro («c.1» e «per la cui…» stanno in celle diverse) */
   const testoDi = x => { const l = [], w = x.ownerDocument.createTreeWalker(x, 4);
@@ -14625,7 +14673,7 @@ async function riempiPortale(datiDati, opz) {
     for (let i = 0; i < 6 && x; i++, x = x.parentElement) { const t = testoDi(x); if (t) return t.length < 900 ? t : t.slice(0, 900); }
     return ''; };
   const RE_COD = /^((?:[a-z]|\d+(?:-bis|-ter|-quater)?)(?:\.\d+)+|[a-z]|\d+-bis)(?![.\d\w])/;
-  const scatole = () => { const l = []; docs.forEach(d => d.querySelectorAll('input[type=radio],input[type=checkbox]').forEach(b => { if (visibile(b)) l.push(b); })); return l; };
+  const scatole = () => { const l = []; docs.forEach(d => radice(d).querySelectorAll('input[type=radio],input[type=checkbox]').forEach(b => { if (visibile(b)) l.push(b); })); return l; };
   const scegli = (voce, l) => {
     let best = null, bs = 0;
     l.forEach(b => {
@@ -14668,10 +14716,16 @@ async function riempiPortale(datiDati, opz) {
     ? '<div style="margin-top:8px;color:#a33"><b>Il modulo sta dentro una finestra che il pulsante non può leggere.</b> Aprilo a pagina intera e premi di nuovo «Compila portale»: '
       + chiusi.map((u, i) => '<a href="' + u.replace(/"/g, '&quot;') + '" target="_blank" style="color:#1f5fa8">apri il modulo' + (chiusi.length > 1 ? ' ' + (i + 1) : '') + '</a>').join(' · ') + '</div>'
     : !campi.length ? '<div style="margin-top:8px;color:#a33">In questa pagina non trovo campi da compilare: apri la pagina del modulo (dove ci sono i dati del titolare) e riprova.</div>' : '';
-  riquadro('<div style="margin-top:6px"><b>' + scritti.length + '</b> dati scritti (' + (D.modulo || '') + (D.commessa ? ' · ' + D.commessa : '') + ').</div>' + fuori
+  const numV = x => String(x || '').split('.').map(Number);
+  const vecchia = est && opz.versione && D.versione && (() => { const a = numV(opz.versione), b = numV(D.versione);
+    for (let i = 0; i < 4; i++) if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) < (b[i] || 0); return false; })();
+  const avvisoV = vecchia ? '<div style="margin-top:8px;padding:6px 8px;background:#fff3cd;border-radius:6px;color:#7a5a00"><b>L\'estensione installata è vecchia</b> (' + opz.versione + ', il gestionale è alla ' + D.versione
+    + '). Nel gestionale premi «Scarica l\'estensione», poi nella pagina delle estensioni del browser togli la vecchia e carica la cartella nuova.</div>' : '';
+  riquadro('<div style="margin-top:6px"><b>' + scritti.length + '</b> dati scritti (' + (D.modulo || '') + (D.commessa ? ' · ' + D.commessa : '') + ') — con il bordo verde nella pagina.</div>' + avvisoV + fuori
     + (mancati.length ? '<div style="margin-top:8px;color:#a33"><b>Da completare a mano (' + mancati.length + ')</b><ul style="margin:4px 0 0 18px;padding:0">' + li(mancati) + '</ul></div>'
       : scritti.length ? '<div style="margin-top:6px;color:#2a7">Tutti i dati della pratica sono stati scritti.</div>' : '')
-    + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».</div>');
+    + (scritti.length ? '<details style="margin-top:6px"><summary style="cursor:pointer;color:#555">Cosa ho scritto</summary><ul style="margin:4px 0 0 18px;padding:0">' + li(scritti) + '</ul></details>' : '')
+    + '<div style="margin-top:8px;color:#555">Controlla la pagina prima di premere «Salva».' + (est && opz.versione ? ' <span style="color:#999">(estensione ' + opz.versione + ')</span>' : '') + '</div>');
   return { scritti, mancati, campi: campi.length };
 }
 /* le sezioni della pagina del portale (modulistica unificata): da dove a dove vale un nome di campo */
@@ -14697,7 +14751,9 @@ function datiPortale() {
   c('tit', '^cognome', chi.cognome, 'titolare: cognome'); c('tit', '^nome', chi.nome, 'titolare: nome'); c('tit', '^codice fiscale', cf, 'titolare: codice fiscale');
   c('tit', '^data di nascita', dataLeggibile(chi.nascita_data), 'titolare: data di nascita'); c('tit', '^sesso', sesso, 'titolare: sesso', 'select');
   c('tit', '^luogo di nascita', chi.nascita_luogo, 'titolare: luogo di nascita');
-  c('tit', '^cittadinanza', chi.cittadinanza || t0.cittadinanza || (chi.nascita_luogo ? ['italiana', 'italia'] : ''), 'titolare: cittadinanza', 'select');
+  /* la cittadinanza: il portale puo' scrivere «Italiana», «Italia», «ITALIANA (Italia)»: si provano tutte */
+  const citt = chi.cittadinanza || t0.cittadinanza || (chi.nascita_luogo ? 'italiana' : '');
+  c('tit', '^cittadinanza', !citt ? '' : /^ital/i.test(String(citt).trim()) ? [citt, 'italiana', 'italia', 'ital'] : [citt], 'titolare: cittadinanza', 'select');
   c('tit', '^provincia', t0.provincia, 'titolare: provincia di residenza', 'select'); c('tit', '^comune', t0.comune, 'titolare: comune di residenza', 'select');
   c('tit', '^indirizzo', t0.indirizzo, 'titolare: indirizzo'); c('tit', '^civico', t0.civico, 'titolare: civico'); c('tit', '^cap', t0.cap, 'titolare: CAP');
   c('tit', 'cellulare', t0.cell || t0.tel, 'titolare: cellulare'); c('tit', 'posta elettronica ordinaria', t0.email, 'titolare: email');
@@ -14754,7 +14810,7 @@ function datiPortale() {
       caselle.push({ c: codicePortale(x.c.replace(/\.$/, '')), k: parolePortale(x.l), n: codicePortale(x.c) + ' ' + String(x.l || '').slice(0, 50), dopo: d ? fdate(v[d.k]) : undefined });
     });
   }
-  return { gestionale: 1, modulo: def.nome, commessa: p.codice || '', sezioni: SEZIONI_PORTALE, campi: campi.filter(x => x.v !== '' && x.v != null), caselle };
+  return { gestionale: 1, versione: VERSIONE, modulo: def.nome, commessa: p.codice || '', sezioni: SEZIONI_PORTALE, campi: campi.filter(x => x.v !== '' && x.v != null), caselle };
 }
 /* il testo del pulsante: la funzione senza commenti e rientri (piu' corto da incollare) */
 /* il codice del pulsante (senza commenti e rientri) e l'indirizzo da incollare nel segnalibro:
@@ -14789,10 +14845,10 @@ async function compila(tab) {
   catch (e) { return; }
   let campi = 0;
   try {
-    const ris = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: RIEMPI, args: [testo, { estensione: true }] });
+    const ris = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: RIEMPI, args: [testo, { estensione: true, versione: '${VERSIONE}' }] });
     ris.forEach(x => { campi += (x && x.result && x.result.campi) || 0; });
   } catch (e) { }
-  if (!campi) await chrome.scripting.executeScript({ target: scheda, func: RIEMPI, args: [testo, { estensione: true, avvisa: true }] }).catch(() => { });
+  if (!campi) await chrome.scripting.executeScript({ target: scheda, func: RIEMPI, args: [testo, { estensione: true, avvisa: true, versione: '${VERSIONE}' }] }).catch(() => { });
 }
 chrome.action.onClicked.addListener(compila);
 `;

@@ -95,7 +95,23 @@
    const c = document.getElementById(p.id.replace('prov', 'com'));
    setTimeout(() => { c.innerHTML = '<option></option>' + (p.value === 'MC' ? '<option>Macerata</option><option>Recanati</option><option>Tolentino</option>' : '<option>Ancona</option><option>Osimo</option>'); }, 400);
  }));
+ /* #ridisegna: come certi portali, dopo la scelta del sesso il riquadro del titolare si ridisegna e si svuota (una volta) */
+ if (/ridisegna/.test(location.hash)) { let fatto = false; document.getElementById('tit-sesso').addEventListener('change', () => { if (fatto) return; fatto = true;
+   setTimeout(() => document.querySelectorAll('[id^=tit-]').forEach(e => { if (e.tagName === 'INPUT') e.value = ''; }), 50); }); }
+ /* #italia: la cittadinanza si chiama «Italia», non «Italiana» */
+ if (/italia/.test(location.hash)) document.getElementById('tit-citt').innerHTML = '<option></option><option>Francia</option><option>Italia</option>';
  /* d.1.1 e d.1.2 si sbloccano con d.1 */
  document.getElementById('d1').addEventListener('change', () => { d11.disabled = false; d12.disabled = false; });
+</script>
+<script>
+ /* #finestra: come a Recanati, il modulo si apre in una finestra sopra la pagina e sotto resta un'altra copia, coperta */
+ if (/finestra/.test(location.hash)) {
+   const sotto = document.createElement('div'); sotto.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999'; document.body.appendChild(sotto);
+   const w = document.createElement('div'); w.setAttribute('role', 'dialog'); w.style.cssText = 'position:fixed;top:0;left:40px;width:1000px;bottom:0;overflow:auto;background:#fff;z-index:1000;padding:10px';
+   document.querySelectorAll('.sez').forEach(x => { const c = x.cloneNode(true); c.querySelectorAll('[id]').forEach(e => { e.id = 'w-' + e.id; }); w.appendChild(c); });
+   document.body.appendChild(w);
+   const pv = document.getElementById('w-tit-prov'), cm = document.getElementById('w-tit-com');
+   pv.addEventListener('change', () => setTimeout(() => { cm.innerHTML = '<option></option><option>Recanati</option><option>Porto Recanati</option>'; }, 300));
+ }
 </script>
 </body></html>
