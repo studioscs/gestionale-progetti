@@ -75,6 +75,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 54. [`sql/055_testatine_elaborati.sql`](sql/055_testatine_elaborati.sql) — le testatine (frontespizi) degli elaborati di una commessa
 55. [`sql/056_moduli_pdf.sql`](sql/056_moduli_pdf.sql) — moduli PDF dei Comuni: gli abbinamenti fra campi e dati si ricordano (`moduli_pdf`); i dati ricevuti da cliente e impresa nella commessa (`projects.dati_scia`)
 56. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
+57. [`sql/058_password_senza_email.sql`](sql/058_password_senza_email.sql) — utenti e password senza email: l'amministratore crea un utente o gli dà una password provvisoria dal gestionale (al primo accesso se ne sceglie una propria)
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -181,7 +182,17 @@ recupero password ricevuto per email rimanda a una pagina che Supabase rifiuta.
 
 ### 5. Utenti
 
-Due strade, e portano allo stesso punto:
+**Senza email (consigliato col piano gratuito di Supabase, che manda pochissime
+email all'ora e poi le blocca)**: in *Amministrazione → Utenti* il pulsante
+**«＋ Crea utente»** crea l'account con una **password provvisoria** (proposta
+dal gestionale, «Genera»), che l'amministratore comunica a voce o di persona;
+nella scheda di un utente **«Password provvisoria»** serve a chi l'ha
+dimenticata. Al primo accesso con la provvisoria il gestionale chiede subito
+di sceglierne una propria e non fa entrare prima. Nessuna email parte
+(migrazione 058: `admin_crea_utente`, `admin_imposta_password`, solo admin).
+L'utente nasce Viewer senza accesso: il ruolo glielo dai dalla sua scheda.
+
+Le altre strade, che hanno bisogno delle email:
 
 - **«Registrati»** dalla schermata di accesso: la persona sceglie da sé la
   password, conferma la mail e aspetta che tu la abiliti. È la strada semplice.

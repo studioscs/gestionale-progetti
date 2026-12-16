@@ -2906,6 +2906,27 @@ function launchOpts(){
     await p.click('#su-btn'); await p.waitForTimeout(700);
     must(await p.evaluate(()=>byId(S.profs,'u-due').vede_tutto)===false,'non si può revocare');
   });
+  await t('utenti senza email (058): l amministratore crea un utente e dà una password provvisoria',async()=>{
+    await p.evaluate(()=>{ S.prof.role='admin'; go('users'); });
+    await p.waitForSelector('#nu-apri'); await p.click('#nu-apri'); await p.waitForSelector('#m-nuovoutente.show');
+    must((await p.inputValue('#nu-p')).length>=8,'la password provvisoria non è proposta');
+    await p.fill('#nu-n','Marta Prova'); await p.fill('#nu-e','marta.prova@scs.it'); await p.fill('#nu-p','Provvisoria1');
+    await p.click('#nu-ok'); await p.waitForTimeout(900);
+    const nuovo=await p.evaluate(()=>S.profs.find(u=>u.email==='marta.prova@scs.it'));
+    must(nuovo&&nuovo.role==='viewer','utente non creato o non viewer: '+JSON.stringify(nuovo));
+    must(await p.isVisible('#m-user'),'dopo la creazione non si apre la scheda per dargli il ruolo');
+    /* password dimenticata: dalla scheda */
+    must(await p.isVisible('#mu-pwd'),'manca «Password provvisoria» nella scheda');
+    await p.click('#mu-pwgen'); must((await p.inputValue('#mu-pw')).length>=8,'«Genera» non genera');
+    await p.click('#mu-pwok'); await p.waitForTimeout(600);
+    const chiamate=await p.evaluate(()=>window.__PWDPROVV.map(x=>x.nome));
+    must(chiamate.join()==='admin_crea_utente,admin_imposta_password','chiamate: '+chiamate);
+    await p.evaluate(()=>closeM('m-user'));
+    /* sulla propria scheda no */
+    await p.evaluate(()=>openUser(S.me.id)); await p.waitForTimeout(200);
+    must(!(await p.isVisible('#mu-pwd')),'password provvisoria sulla propria scheda');
+    await p.evaluate(()=>closeM('m-user'));
+  });
   await t('sulla propria scheda la visibilità non si allarga da soli',async()=>{
     await p.evaluate(()=>openUser(S.me.id));
     await p.waitForSelector('#m-user.show'); await p.waitForTimeout(300);

@@ -382,6 +382,19 @@
         if(args.tabella==='commessa_contratti') (args.righe||[]).forEach(c=>c&&ricalcolaImporto(c.project_id));
         return Promise.resolve({data:n,error:null});
       }
+      /* Migrazione 058: utenti e password senza email, solo l'admin */
+      if(nome==='admin_crea_utente'||nome==='admin_imposta_password'){
+        const me=(DB.profiles||[]).find(p=>p.id===UID);
+        if(!me||me.role!=='admin') return Promise.resolve({data:null,error:{message:'Solo un amministratore può creare utenti'}});
+        if(String(args.p_password||'').length<8) return Promise.resolve({data:null,error:{message:'La password provvisoria deve avere almeno 8 caratteri'}});
+        window.__PWDPROVV=(window.__PWDPROVV||[]).concat([{nome,args:clone(args)}]);
+        if(nome==='admin_imposta_password') return Promise.resolve({data:'x@scs.it',error:null});
+        const em=String(args.p_email).trim().toLowerCase(), gia=(DB.profiles||[]).find(p=>(p.email||'').toLowerCase()===em);
+        if(gia) return Promise.resolve({data:gia.id,error:null});
+        const id='u-'+Math.random().toString(36).slice(2,8);
+        DB.profiles.push({id,full_name:args.p_nome,email:em,role:'viewer',attivo:true,vede_tutto:false});
+        return Promise.resolve({data:id,error:null});
+      }
       return Promise.resolve({data:null,error:{message:'rpc sconosciuta: '+nome}});
     },
     auth:{
@@ -411,6 +424,12 @@
          non apre la sessione; senza, l'account e' gia' attivo e la apre. */
       signUp:(o)=>{ window.__SIGNUP=o;
         return Promise.resolve({data:{user:{id:'u-nuovo'},session:window.__CONFERMA?null:{user:{id:'u-nuovo'}}},error:null}); },
+      /* accesso con email e password: __LOGINPROVV = password provvisoria data dall'admin (058) */
+      signInWithPassword:(o)=>{ window.__LOGIN=o; window.__NOSESSION=false;
+        if(window.__LOGINPROVV) window.__PWDDASCEGLIERE=true;
+        const user={id:UID,email:o.email,user_metadata:{pwd_da_scegliere:!!window.__PWDDASCEGLIERE}};
+        if(window.__AUTHCB) setTimeout(()=>window.__AUTHCB('SIGNED_IN',{user}),0);
+        return Promise.resolve({data:{user,session:{user}},error:null}); },
       signOut:()=>{ window.__SIGNEDOUT=(window.__SIGNEDOUT||0)+1; return Promise.resolve({error:null}); }
     },
     /* La funzione «ipa» (Indice PA) con un solo ufficio inventato: TSTU01.

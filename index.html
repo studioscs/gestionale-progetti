@@ -1768,12 +1768,29 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
   </div>
 </div>
 
+<!-- Nuovo utente (senza email) -->
+<div class="ov" id="m-nuovoutente">
+  <div class="modal modal-sm">
+    <div class="mh"><h3>Crea utente</h3><button class="mx" data-close="m-nuovoutente">&#10005;</button></div>
+    <div class="mb">
+      <div class="ibox mb16" style="font-size:12.5px">Non parte nessuna email. Dai tu all’utente la <b>password provvisoria</b> (a voce o di persona):
+        al primo accesso il gestionale gli chiede di sceglierne una sua. Nasce <b>Viewer</b> senza accesso: poi gli dai il ruolo.
+        Se l’email esiste già, riceve solo la nuova password provvisoria.</div>
+      <div class="fg"><label class="fl">Nome e cognome</label><input class="fc" id="nu-n"></div>
+      <div class="fg"><label class="fl">Email</label><input class="fc" id="nu-e" type="email" autocomplete="off"></div>
+      <div class="fg"><label class="fl">Password provvisoria</label>
+        <div class="row" style="gap:6px"><input class="fc" id="nu-p" autocomplete="off" style="flex:1"><button class="btn btn-sm" type="button" id="nu-gen">Genera</button></div></div>
+    </div>
+    <div class="mf"><button class="btn" data-close="m-nuovoutente">Annulla</button><button class="btn btn-p" id="nu-ok">Crea</button></div>
+  </div>
+</div>
+
 <!-- Utente -->
 <div class="ov" id="m-user">
   <div class="modal modal-sm">
     <div class="mh"><h3>Modifica Utente</h3><button class="mx" data-close="m-user">&#10005;</button></div>
     <div class="mb">
-      <div class="ibox mb16">Per invitare nuovi utenti: Supabase Dashboard &rarr; Authentication &rarr; Users &rarr; Invite user. Oppure fagli usare "Registrati" e poi assegna qui il ruolo.</div>
+
       <div class="fg"><label class="fl">Nome</label><input class="fc" id="mu-n"></div>
       <div class="fg"><label class="fl">Email</label><input class="fc" id="mu-e" disabled></div>
       <div class="fg"><label class="fl">Ruolo</label>
@@ -1804,6 +1821,12 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         la verifica di un&rsquo;attivit&agrave;, la responsabilit&agrave; di una fase o di una pratica, ore registrate. Basta un aggancio e
         la commessa si vede <b>per intero</b>. Gli amministratori vedono sempre tutto. Concedi <b>tutte le commesse</b>
         solo a chi ne ha davvero bisogno &mdash; tipicamente chi tiene l&rsquo;amministrazione e deve fatturare.</div>
+      </div>
+      <div id="mu-pwd" class="ibox" style="font-size:12.5px">
+        <b>Password provvisoria</b> (per chi l’ha dimenticata: nessuna email)
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input class="fc" id="mu-pw" style="flex:1;min-width:160px" autocomplete="off" placeholder="almeno 8 caratteri">
+          <button class="btn btn-sm" type="button" id="mu-pwgen">Genera</button><button class="btn btn-sm btn-p" type="button" id="mu-pwok">Imposta</button></div>
+        <div class="hint">Comunica la password provvisoria a voce o di persona: al primo accesso il gestionale gli chiede subito di sceglierne una sua.</div>
       </div>
       <div id="mu-self"></div>
       <div id="mu-costi"></div>
@@ -1893,7 +1916,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.15.7';
+const VERSIONE = '2026.12.16.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -4089,6 +4112,7 @@ function popItems(list) {
    BOOT / AUTH
    =========================================================================== */
 async function boot() {
+  if (RECOVERY) return;   /* si sta scegliendo la password: dentro si entra dopo */
   const { data:{ user } } = await SB.auth.getUser();
   if (!user) return;
   S.me = user;
@@ -4159,9 +4183,11 @@ async function doLogin() {
   const email = el('aemail').value.trim(), pass = el('apass').value;
   if (!email || !pass) return showErr('Inserire email e password.');
   setLoading('abtn', true);
-  const { error } = await SB.auth.signInWithPassword({ email, password: pass });
+  const { data, error } = await SB.auth.signInWithPassword({ email, password: pass });
   setLoading('abtn', false);
   if (error) return showErr(error.message === 'Invalid login credentials' ? 'Email o password non corretti.' : error.message);
+  /* password provvisoria data dall'amministratore: prima di entrare se ne sceglie una propria */
+  if (data && deveSceglierePassword(data.user)) return mostraReset(data.user.email, 'provvisoria');
   boot();
 }
 function showErr(m) { const e = el('aerr'); e.textContent = m; e.style.display = 'block'; }
@@ -4260,7 +4286,10 @@ function mostraReset(email, motivo) {
   el('aerr').style.display = 'none';
   el('resetpanel').style.display = 'block';
   el('restit').textContent = primaVolta ? 'Scegli la tua password' : 'Imposta una nuova password';
-  el('reswho').textContent = primaVolta
+  el('reswho').textContent = RECMOTIVO === 'provvisoria'
+    ? 'Sei entrato con la password provvisoria che ti ha dato l’amministratore: scegli adesso la tua password personale, '
+      + 'con cui entrerai da qui in avanti.'
+    : primaVolta
     ? 'Benvenuto' + (email ? ', ' + email : '') + '. Questo è il tuo primo accesso: '
       + 'scegli la password con cui entrerai da qui in avanti. Senza, il link della mail '
       + 'sarebbe l’unico modo di entrare — e varrebbe per chiunque ce l’abbia.'
@@ -17648,8 +17677,11 @@ async function eseguiRipristino(sovrascrivi) {
 function rUsers() {
   if (!isAd()) return el('page').innerHTML = '<div class="card"><div class="empty"><p>Accesso riservato agli amministratori.</p></div></div>';
   el('top-act').innerHTML = '<div class="ibox" style="font-size:11.5px;max-width:520px">'
-    + 'Invita gli utenti da Supabase &rarr; Authentication &rarr; Users, oppure falli registrare: nascono <b>Viewer</b> senza accesso '
-    + 'alle commesse e li abiliti qui (ruolo, oppure «vede tutte le commesse» per il commercialista). Disattivato = non entra più.</div>';
+    + 'Crea gli utenti da qui con <b>«＋ Crea utente»</b> (nessuna email: gli dai tu la password provvisoria, e al primo accesso ne sceglie una sua). '
+    + 'Nascono <b>Viewer</b> senza accesso alle commesse e li abiliti qui (ruolo, oppure «vede tutte le commesse» per il commercialista). '
+    + 'Chi ha dimenticato la password: apri l’utente › <b>Password provvisoria</b>. Disattivato = non entra più.</div>'
+    + '<button class="btn btn-p btn-sm" type="button" id="nu-apri">＋ Crea utente</button>';
+  el('nu-apri').onclick = apriNuovoUtente;
   el('page').innerHTML = '<div class="card"><div class="tw"><table><thead><tr>'
     + '<th>Utente</th><th>Email</th><th>Ruolo</th><th>Stato</th><th>Attività aperte</th>'
     + '<th style="text-align:right">Costo orario</th><th></th></tr></thead><tbody>'
@@ -19223,12 +19255,50 @@ function openUser(id) {
      vedono tutto comunque. */
   el('mu-vt').disabled = io || u.role === 'admin';
   el('mu-rip').disabled = io;
+  el('mu-pwd').style.display = io ? 'none' : '';
+  el('mu-pw').value = '';
   el('mu-self').innerHTML = io
     ? '<div class="ibox" style="font-size:12px">Questa è la tua scheda. Puoi cambiare il tuo nome e '
       + 'impostare il <b>tuo costo orario</b>. Ruolo e stato sono bloccati: declassarti o disattivarti '
       + 'da solo ti chiuderebbe fuori, e da qui non potresti più rimediare.</div>'
     : '';
   openM('m-user');
+}
+/* --- utenti e password senza email (migrazione 058) --- */
+function passwordProvvisoria() {
+  const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789', b = new Uint32Array(10);
+  crypto.getRandomValues(b); return Array.from(b, x => a[x % a.length]).join('');
+}
+const erroreRpc058 = e => /admin_(crea_utente|imposta_password)|could not find the function|PGRST202/i.test((e && e.message) || '')
+  ? 'Manca la migrazione 058 (sql/058_password_senza_email.sql): va eseguita su Supabase.' : (e && e.message) || String(e);
+function apriNuovoUtente() {
+  ['nu-n', 'nu-e'].forEach(i => { el(i).value = ''; }); el('nu-p').value = passwordProvvisoria();
+  openM('m-nuovoutente'); setTimeout(() => el('nu-n').focus(), 50);
+}
+async function creaNuovoUtente() {
+  const nome = el('nu-n').value.trim(), email = el('nu-e').value.trim(), pwd = el('nu-p').value;
+  if (!nome) return toast('Scrivi nome e cognome.', 'error');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Email non valida.', 'error');
+  if (pwd.length < 8) return toast('La password provvisoria deve avere almeno 8 caratteri.', 'error');
+  setLoading('nu-ok', true);
+  const { data, error } = await SB.rpc('admin_crea_utente', { p_email: email, p_nome: nome, p_password: pwd });
+  setLoading('nu-ok', false);
+  if (error) return toast(erroreRpc058(error), 'error');
+  closeM('m-nuovoutente'); await loadAll(true); render();
+  alert('Utente pronto: ' + email + '\nPassword provvisoria: ' + pwd
+    + '\n\nComunicala all’utente (a voce o di persona). Al primo accesso sceglierà la sua password.\nOra apri l’utente e dagli il ruolo.');
+  if (data && byId(S.profs, data)) openUser(data);
+}
+async function impostaPasswordProvvisoria() {
+  if (!EUID || EUID === S.me.id) return;
+  const pwd = el('mu-pw').value.trim(), u = byId(S.profs, EUID) || {};
+  if (pwd.length < 8) return toast('La password provvisoria deve avere almeno 8 caratteri (o premi «Genera»).', 'error');
+  setLoading('mu-pwok', true);
+  const { error } = await SB.rpc('admin_imposta_password', { p_utente: EUID, p_password: pwd });
+  setLoading('mu-pwok', false);
+  if (error) return toast(erroreRpc058(error), 'error');
+  alert('Password provvisoria di ' + (u.full_name || u.email || '') + ': ' + pwd
+    + '\n\nComunicala all’utente. Al primo accesso sceglierà la sua password.');
 }
 async function saveUser() {
   setLoading('su-btn', true);
@@ -19745,6 +19815,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   el('ste-btn').onclick = saveOre;
   el('te-p').onchange   = loadTeTasks;
+  el('nu-ok').onclick = creaNuovoUtente;
+  el('nu-gen').onclick = () => { el('nu-p').value = passwordProvvisoria(); };
+  el('mu-pwgen').onclick = () => { el('mu-pw').value = passwordProvvisoria(); };
+  el('mu-pwok').onclick = impostaPasswordProvvisoria;
   el('su-btn').onclick  = saveUser;
 
   /* Un solo handler per tutti i click di contenuto: vale sia per l'area
@@ -19924,7 +19998,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (ev === 'PASSWORD_RECOVERY') return mostraReset(chi, RECMOTIVO === 'invito' ? 'invito' : 'recovery');
     if (ev === 'SIGNED_IN' && RECOVERY) return mostraReset(chi, RECMOTIVO);
     if (ev === 'SIGNED_IN' && sess && deveSceglierePassword(sess.user))
-      return mostraReset(chi, 'invito');
+      return mostraReset(chi, RECMOTIVO === 'provvisoria' || !RECOVERY ? 'provvisoria' : 'invito');
     if (ev === 'SIGNED_OUT') {
       if (S.pollTimer) clearInterval(S.pollTimer);
       S.me = null; S.prof = null;

@@ -41,6 +41,24 @@ function launchOpts(){
     must(/scegli|prima password|benvenut/i.test(txt),'parla di reimpostare invece che di scegliere: '+txt);
     await p.close();
   });
+  await t('password provvisoria data dall amministratore: al primo accesso se ne sceglie una propria, non si entra prima',async()=>{
+    const q=await b.newPage({viewport:{width:900,height:900}});
+    q.on('pageerror',e=>ko.push('PAGEERROR '+e.message));
+    await q.addInitScript(()=>{ window.__NOSESSION=true; window.__LOGINPROVV=true; });
+    await q.goto(URL0); await q.waitForTimeout(900);
+    must(await q.isVisible('#loginpanel'),'manca il login');
+    await q.fill('#aemail','nuova@scs.it'); await q.fill('#apass','Provvisoria1');
+    await q.click('#abtn'); await q.waitForTimeout(800);
+    must(await q.isVisible('#resetpanel'),'non chiede di scegliere la password');
+    must(!(await q.isVisible('#app')),'è entrato con la password provvisoria');
+    must(/provvisoria/i.test(await q.textContent('#reswho')),'testo: '+await q.textContent('#reswho'));
+    must(!(await q.isVisible('#nskip')),'si può saltare la scelta');
+    await q.fill('#np1','LaMiaPassword9'); await q.fill('#np2','LaMiaPassword9'); await q.click('#nbtn'); await q.waitForTimeout(900);
+    const u=await q.evaluate(()=>window.__UPDATED);
+    must(u&&u.password==='LaMiaPassword9'&&u.data&&u.data.pwd_da_scegliere===false,'password non salvata: '+JSON.stringify(u));
+    must(await q.isVisible('#app'),'dopo la scelta non entra');
+    await q.close();
+  });
   await t('link magico: stessa cosa, la password va scelta',async()=>{
     const p=await nuova('#access_token=abc&refresh_token=r&type=magiclink');
     must(await p.isVisible('#resetpanel'),'non chiede la password');
