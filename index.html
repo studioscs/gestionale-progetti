@@ -1916,7 +1916,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.16.2';
+const VERSIONE = '2026.12.17.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9435,7 +9435,11 @@ function quandoScaglione(f) {
   if (f.data_prevista) return 'prevista ' + fdate(f.data_prevista);
   return 'data prevista da inserire';
 }
-function reportIncassi(saldo) {
+/* DUE STAMPE (2026.12.17): la LISTA DEBITORI breve - solo il dare e
+   l'avere: fatture e proforme non incassate, quello che lo studio deve
+   pagare, il saldo - e il REPORT COMPLETO, con anche fatturato, incassato e
+   competenza dell'anno. breve = true per la lista. */
+function reportIncassi(saldo, breve) {
   const d = datiReportIncassi();
   const s = saldo === '' || saldo === null || saldo === undefined || isNaN(Number(saldo)) ? null : r2(Number(saldo));
   const nome = (STUDIO.denominazione || 'Studio').replace(/\s+(S\.?R\.?L\.?|STP|S\.?P\.?A\.?)\b.*$/i, '').trim();
@@ -9490,8 +9494,32 @@ function reportIncassi(saldo) {
   const ordina = arr => arr.slice().sort((a, b) => gruppo(a) - gruppo(b)
     || String(a.data_fattura || a.proforma_data || a.data_prevista || '9999')
       .localeCompare(String(b.data_fattura || b.proforma_data || b.data_prevista || '9999')));
-  return {
+  const sezDebiti = [
+      { titolo: 'Lista debitori — fatture emesse non ancora incassate', tabella: { col, dx: dxIncassi, largo: 3, totCol: 5,
+          righe: d.emesse.map(riga), tot: d.emesse.length ? [totRiga('Totale fatture da incassare', d.emesse, d.totEmesse)] : null,
+          vuoto: 'Nessuna fattura emessa in attesa di pagamento.' } },
+      { titolo: 'Proforme in attesa di pagamento', tabella: { col, dx: dxIncassi, largo: 3, totCol: 5,
+          righe: d.proforme.map(riga), tot: d.proforme.length ? [totRiga('Totale proforme', d.proforme, d.totProforme)] : null,
+          vuoto: 'Nessuna proforma in attesa.' } },
+      { titolo: 'Da saldare — ' + nome + ' (costi generali del ' + today().getFullYear() + ' non ancora pagati, parcelle degli esterni)', tabella: { col: ['Anno rif.', 'Documento / scadenza', 'Intestatario', 'Importo'], dx: [3], largo: 2,
+          righe: d.daSaldare.map(x => [x.anno, x.num, x.chi + (x.det ? '\n' + x.det : ''), feuro(x.importo)]),
+          tot: d.daSaldare.length ? [['Totale da saldare', feuro(d.totSaldare)]] : null,
+          vuoto: 'Niente da pagare: costi generali ed esterni sono saldati.' } }];
+  const campiMora = inMora.length ? [['In mora con l’avvocato', inMora.length + (inMora.length === 1 ? ' posizione, ' : ' posizioni, ')
+          + feuro(r2(inMora.reduce((a, x) => a + x.importo, 0)))]] : [];
+  const campoSaldo = s === null ? [] : [['Saldo + da incassare − da saldare', feuro(r2(s + d.totIncassare - d.totSaldare))]];
+  if (breve) return {
     titolo: 'Lista debitori — ' + nome, orizzontale: true,
+    sottotitolo: 'Situazione al ' + fdate(todayISO()) + ': chi ci deve pagare e chi dobbiamo pagare',
+    sezioni: [
+      { titolo: 'Dare e avere', campi: [
+        ['Saldo conto', s === null ? 'non indicato' : feuro(s)],
+        ['Totale da incassare', feuro(d.totIncassare) + '  (fatture ' + feuro(d.totEmesse) + ' + proforme ' + feuro(d.totProforme) + ')'],
+        ['Totale da saldare', feuro(d.totSaldare)]].concat(campiMora, campoSaldo) }
+    ].concat(sezDebiti)
+  };
+  return {
+    titolo: 'Report incassi completo — ' + nome, orizzontale: true,
     sottotitolo: 'Situazione al ' + fdate(todayISO()) + ': chi ci deve pagare e chi dobbiamo pagare',
     sezioni: [
       { titolo: 'Riepilogo', campi: [
@@ -9508,19 +9536,8 @@ function reportIncassi(saldo) {
         ['Competenza ' + y + ' fatturata dal ' + (y + 1), feuro(na.totDopo.imponibile) + ' imponibile · ' + feuro(na.totDopo.lordo) + ' lordo'],
         ['Competenza ' + y + ' senza data prevista (da inserire)', feuro(na.totSenza.imponibile) + ' imponibile · ' + feuro(na.totSenza.lordo)
           + ' lordo  (' + na.compSenza.length + (na.compSenza.length === 1 ? ' scaglione)' : ' scaglioni)')]]
-        .concat(inMora.length ? [['In mora con l’avvocato', inMora.length + (inMora.length === 1 ? ' posizione, ' : ' posizioni, ')
-          + feuro(r2(inMora.reduce((a, x) => a + x.importo, 0)))]] : [])
-        .concat(s === null ? [] : [['Saldo + da incassare − da saldare', feuro(r2(s + d.totIncassare - d.totSaldare))]]) },
-      { titolo: 'Lista debitori — fatture emesse non ancora incassate', tabella: { col, dx: dxIncassi, largo: 3, totCol: 5,
-          righe: d.emesse.map(riga), tot: d.emesse.length ? [totRiga('Totale fatture da incassare', d.emesse, d.totEmesse)] : null,
-          vuoto: 'Nessuna fattura emessa in attesa di pagamento.' } },
-      { titolo: 'Proforme in attesa di pagamento', tabella: { col, dx: dxIncassi, largo: 3, totCol: 5,
-          righe: d.proforme.map(riga), tot: d.proforme.length ? [totRiga('Totale proforme', d.proforme, d.totProforme)] : null,
-          vuoto: 'Nessuna proforma in attesa.' } },
-      { titolo: 'Da saldare — ' + nome + ' (costi generali del ' + today().getFullYear() + ' non ancora pagati, parcelle degli esterni)', tabella: { col: ['Anno rif.', 'Documento / scadenza', 'Intestatario', 'Importo'], dx: [3], largo: 2,
-          righe: d.daSaldare.map(x => [x.anno, x.num, x.chi + (x.det ? '\n' + x.det : ''), feuro(x.importo)]),
-          tot: d.daSaldare.length ? [['Totale da saldare', feuro(d.totSaldare)]] : null,
-          vuoto: 'Niente da pagare: costi generali ed esterni sono saldati.' } },
+        .concat(campiMora, campoSaldo) },
+      ...sezDebiti,
       ...(() => { const r = datiRaccordo(y); return r.vuoto || !r.voci.length ? [] : [{
         titolo: 'Attenzione: fatturato ' + y + ' per data della fattura (' + feuro(r.qui) + ') e competenza ' + y + ' (' + feuro(r.comp)
           + ') sono due conti diversi — differenza ' + feuro(r.diff),
@@ -9546,11 +9563,13 @@ function reportIncassi(saldo) {
   };
 }
 const SALDO_KEY = 'scs.saldoConto';
-function apriReportIncassi() {
+function apriReportIncassi(completo) {
   let v = '';
   try { v = localStorage.getItem(SALDO_KEY) || ''; } catch (e) {}
-  SCHEDA = { s: null, crea: reportIncassi, nomeFile: nomeFilePdf('Lista-debitori', todayISO()) };
-  el('mst-t').textContent = 'Lista debitori: incassi e pagamenti in sospeso';
+  SCHEDA = { s: null, crea: saldo => reportIncassi(saldo, !completo),
+             nomeFile: nomeFilePdf(completo ? 'Report-incassi-completo' : 'Lista-debitori', todayISO()) };
+  el('mst-t').textContent = completo ? 'Report incassi completo: debitori, fatturato, incassato e competenza'
+                                     : 'Lista debitori: chi ci deve pagare e chi dobbiamo pagare';
   el('mst-extra').innerHTML = '<div class="fg"><label class="fl">Saldo del conto oggi €</label>'
     + '<input class="fc" type="number" step="0.01" id="mst-saldo" value="' + esc(v) + '" placeholder="es. 6295,24">'
     + '<div class="hint">Il gestionale non vede la banca: lo scrivi tu, e resta su questo dispositivo per la prossima volta. Si può lasciare vuoto.</div></div>';
@@ -9752,14 +9771,18 @@ function rFatturareTutto() {
      qui, dove si guardano le fatture, e non in una pagina sua che nessuno
      ricorderebbe di avere. */
   el('top-act').innerHTML = (vedeTutto() ? '<button class="btn btn-sm" id="bl-btn" '
-      + 'title="Fatture emesse non pagate, proforme in attesa e quello che lo studio deve pagare: su carta o in PDF">'
-      + '&#128424;&#65039; Report incassi</button> ' : '')
+      + 'title="Solo dare e avere: fatture e proforme non incassate, quello che lo studio deve pagare, il saldo">'
+      + '&#128424;&#65039; Lista debitori</button> '
+      + '<button class="btn btn-sm" id="blc-btn" '
+      + 'title="Il report intero: debitori e da saldare, più fatturato, incassato e competenza dell’anno">'
+      + '&#128424;&#65039; Report completo</button> ' : '')
     + '<button class="btn btn-sm" id="isa-btn" '
     + 'title="Tipologia dell’attività per il modello ISA">&#128202; ISA</button> '
     + sceltaResponsabile();
   collegaSceltaResp();
   el('isa-btn').onclick = () => openIsa();
-  if (el('bl-btn')) el('bl-btn').onclick = apriReportIncassi;
+  if (el('bl-btn')) el('bl-btn').onclick = () => apriReportIncassi(false);
+  if (el('blc-btn')) el('blc-btn').onclick = () => apriReportIncassi(true);
   const list = S.fatture.filter(f => {
     const p = byId(S.projects, f.project_id);
     return p && !p.archiviato && fattAperta(f);

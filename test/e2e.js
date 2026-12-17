@@ -4993,9 +4993,9 @@ function launchOpts(){
       const n=(i,sp,split)=>feuro(calcolaFattura(i,sp,split).netto);
       return {pa:n(1000,0,true),pf1:n(1000,50,false),pf2:n(500,0,false)}; });
     await p.evaluate(()=>{ try{localStorage.setItem('scs.saldoConto','1234.5');}catch(e){} go('fatturare'); }); await p.waitForTimeout(300);
-    must(await p.isVisible('#bl-btn'),'manca il pulsante Report incassi');
+    must(await p.isVisible('#bl-btn')&&await p.isVisible('#blc-btn'),'mancano i pulsanti Lista debitori e Report completo');
     await catturaStampa();
-    await p.click('#bl-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
+    await p.click('#blc-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
     must(await p.inputValue('#mst-saldo')==='1234.5','il saldo non è ricordato');
     await p.fill('#mst-saldo','6295.24');
     await p.click('#mst-carta'); await p.waitForTimeout(700);
@@ -5021,6 +5021,16 @@ function launchOpts(){
       ci:r2(d.emesse.concat(d.proforme).reduce((a,x)=>a+x.importo,0)),cs:r2(d.daSaldare.reduce((a,x)=>a+x.importo,0))}; });
     must(tot.i===tot.ci&&tot.s===tot.cs,'totali incoerenti: '+JSON.stringify(tot));
     must(h.indexOf(await p.evaluate(v=>feuro(v),tot.i))>=0,'totale da incassare non stampato');
+  });
+  await t('la lista debitori breve: solo dare e avere',async()=>{
+    await catturaStampa();
+    await p.click('#bl-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
+    must(/Lista debitori/.test(await p.textContent('#mst-t')),'titolo della finestra');
+    await p.click('#mst-carta'); await p.waitForTimeout(700);
+    const h=await p.evaluate(()=>window.__STAMPA||'');
+    must(/Dare e avere/.test(h)&&/BL-1\/PA/.test(h)&&/PROFORMA BL7/.test(h)&&/Fornitore BL/.test(h)&&/6\.295,24/.test(h),'nella lista breve manca il dare e avere');
+    must(/Saldo \+ da incassare/.test(h),'manca il saldo finale');
+    must(!/Fatturato per anno|PER COMPETENZA|Fatturato totale|Incassato 20/.test(h),'la lista breve contiene il report completo');
   });
   await t('il report incassi si scarica in PDF',async()=>{
     await p.click('#bl-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
@@ -5646,7 +5656,7 @@ function launchOpts(){
     must(g.compDopo&&!g.compEntro,'nella competenza '+y+' non risulta rimandato al '+(y+1));
     must(g.fatt.imponibile===g.fattAtteso,'fatturato dell anno '+g.fatt.imponibile+' invece di '+g.fattAtteso);
     await catturaStampaPrima();
-    await p.click('#bl-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
+    await p.click('#blc-btn'); await p.waitForSelector('#m-stampa.show',{timeout:3000});
     await p.click('#mst-carta'); await p.waitForTimeout(700);
     const h=await p.evaluate(()=>window.__STAMPA||'');
     must(new RegExp('Fatturato '+y+' fino a oggi').test(h)&&new RegExp('Incassato '+y).test(h),'nel report mancano fatturato e incassato dell anno');

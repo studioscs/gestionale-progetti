@@ -1066,9 +1066,16 @@ Le commesse archiviate non si controllano.
 
 ## Report incassi e pagamenti («lista debitori»)
 
-In *Fatturazione* il pulsante **🖨️ Report incassi** (solo per chi tiene
-l'amministrazione) stampa su carta o scarica in PDF lo stesso foglio che lo
-studio teneva a mano:
+In *Fatturazione* (solo per chi tiene l'amministrazione) due pulsanti, su
+carta o in PDF:
+
+- **🖨️ Lista debitori**: breve, solo il **dare e avere** — riepilogo (saldo
+  del conto, totale da incassare, totale da saldare, posizioni in mora, saldo
+  finale), fatture emesse non incassate, proforme in attesa e «Da saldare».
+- **🖨️ Report completo**: tutto quello descritto qui sotto, con anche
+  fatturato, incassato e competenza dell'anno.
+
+Il report completo è lo stesso foglio che lo studio teneva a mano:
 
 - **Riepilogo**: saldo del conto, totale da incassare (fatture + proforme),
   totale da saldare e, se il saldo è indicato, *saldo + da incassare − da
