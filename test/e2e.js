@@ -3928,7 +3928,7 @@ function launchOpts(){
     const id=await p.evaluate(async pid=>{ const {data}=await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Acconto esecutivo',imponibile:10000.01,percentuale:10,stato:'da_emettere',ordine:50,data_prevista:'2026-09-30',anno_competenza:2026,isa_tipo:'B01'}).select().single();
       await loadAll(true); goProject(pid,'fatture'); return data.id; },DPID);
     await p.waitForTimeout(200); await p.click('[data-dividi="'+id+'"]'); await p.waitForTimeout(200);
-    must(await p.evaluate(()=>el('m-dividi').classList.contains('on')&&!el('m-fatt').classList.contains('on')&&el('mdv-separa').disabled),'finestra della divisione');
+    must(await p.evaluate(()=>el('m-dividi').classList.contains('show')&&!el('m-fatt').classList.contains('show')&&el('mdv-separa').disabled),'finestra della divisione');
     await p.selectOption('[data-dvq="0"][data-k="k"]','strutture'); await p.fill('[data-dvq="0"][data-k="perc"]','70');
     must(await p.evaluate(()=>el('mdv-separa').disabled&&/Mancano/.test(el('mdv-tot').textContent)),'manca il resto: non si salva');
     await p.click('[data-dvresto]'); await p.selectOption('[data-dvq="1"][data-k="k"]','antincendio'); await p.waitForTimeout(100);
