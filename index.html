@@ -806,6 +806,16 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <button class="btn btn-p" id="mdi-ok">Salva</button></div>
   </div>
 </div>
+<!-- Scaglione diviso fra le discipline -->
+<div class="ov" id="m-dividi">
+  <div class="modal modal-lg">
+    <div class="mh"><h3>Dividi lo scaglione per disciplina</h3><button class="mx" data-close="m-dividi">&#10005;</button></div>
+    <div class="mb" id="mdv-body"></div>
+    <div class="mf"><button class="btn" data-close="m-dividi">Annulla</button>
+      <button class="btn" id="mdv-conti">Uno scaglione solo, diviso nei conti</button>
+      <button class="btn btn-p" id="mdv-separa">Separa in pi&ugrave; scaglioni</button></div>
+  </div>
+</div>
 <!-- Fase nuova, scritta a mano -->
 <div class="ov" id="m-nfase">
   <div class="modal modal-sm">
@@ -1504,7 +1514,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
             serve a prevedere cosa si fatturer&agrave; entro l&rsquo;anno.</div></div>
       </div>
       <div class="fg"><label class="fl">Disciplina</label><select class="fc" id="fa-disc"></select>
-        <div class="hint">Serve a sapere quanto rende ogni disciplina. Se la fattura copre pi&ugrave; discipline, indicala sulle singole voci.</div></div>
+        <div class="hint">Serve a sapere quanto rende ogni disciplina. Se lo scaglione ne copre pi&ugrave; d&rsquo;una, dividilo.</div>
+        <button class="btn btn-sm" type="button" id="fa-dividi" style="margin-top:6px">&#129513; Dividi fra pi&ugrave; discipline</button></div>
       <div id="fa-anni-date"></div>
       <div class="fg"><label class="fl">Stato</label>
         <select class="fc" id="fa-stato2">
@@ -1960,7 +1971,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.22.4';
+const VERSIONE = '2026.12.22.5';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2237,6 +2248,7 @@ const MIGRAZIONI = {
   '054_quantita_servizi':    ['quantita'],
   '055_testatine_elaborati': ['commessa_testatine'],
   '056_moduli_pdf':          ['moduli_pdf','dati_scia'],
+  '061_riparto_discipline':  ['riparto_discipline'],
   '060_discipline':          ['commessa_discipline','commessa_discipline_costi','disciplina','stipendio_mensile']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
@@ -8534,7 +8546,7 @@ function fatturePanel(pid) {
             + '📣 fatturazione chiesta da ' + esc(un(f.richiesta_da)) + ' il '
             + fdate(String(f.richiesta_at).split('T')[0]) + '</div>'
             + (f.richiesta_note ? '<div style="font-size:11px;color:var(--mut)">' + esc(f.richiesta_note) + '</div>' : '')
-          : '') + '</td>'
+          : '') + discScaglioneHtml(f) + '</td>'
       + '<td>' + bdgFatt(f) + rifProformaHtml(f) + chipSolleciti(f) + '</td>'
       + '<td style="text-align:right"><b>' + feuro(c.imponibile) + '</b>'
         + (f.percentuale ? '<div style="font-size:11px;color:var(--mut)">' + f.percentuale + '%</div>' : '') + '</td>'
@@ -8977,8 +8989,27 @@ function costoAssegnato(a) {
   const m = a.profile_id ? costoMensile(a.profile_id, dataDisciplina(a.project_id, a.disciplina)) : null;
   return { costo: m ? r2(mesi * m.importo) : 0, mesi, manca: !m };
 }
-/* Quanto rende una disciplina: le voci degli scaglioni. La voce senza una sua
-   disciplina prende quella dello scaglione. */
+/* Di quali discipline e' uno scaglione, e per quanto (imponibile):
+   - se e' stato diviso nei conti (riparto_discipline) valgono quelle quote, in
+     proporzione: se l'importo cambia, la divisione lo segue;
+   - altrimenti la disciplina di ogni voce, e per la voce che non ce l'ha
+     quella dello scaglione. */
+function quoteDiscipline(f) {
+  const rp = f.riparto_discipline, q = {};
+  if (rp && Object.keys(rp).length) {
+    const kk = Object.keys(rp), somma = kk.reduce((a, k) => a + (Number(rp[k]) || 0), 0), tot = impFattura(f);
+    if (somma > 0) {
+      let resto = tot;
+      kk.forEach((k, i) => { q[k] = i === kk.length - 1 ? r2(resto) : r2(tot * Number(rp[k]) / somma); resto = r2(resto - q[k]); });
+      return q;
+    }
+  }
+  const rr = righeFattura(f.id).filter(r => !r.art15);
+  if (rr.length) rr.forEach(r => { const k = r.disciplina || f.disciplina || ''; q[k] = r2((q[k] || 0) + (Number(r.importo) || 0)); });
+  else if (impFattura(f)) q[f.disciplina || ''] = impFattura(f);
+  return q;
+}
+/* Quanto rende ogni disciplina della commessa */
 function ricaviDiscipline(pid) {
   const out = {};
   const piu = (k, f, imp) => { const x = out[k] = out[k] || { ricavo:0, fatturato:0, incassato:0, scaglioni:[] };
@@ -8987,9 +9018,7 @@ function ricaviDiscipline(pid) {
     if (f.stato === 'incassata') x.incassato = r2(x.incassato + imp);
     if (x.scaglioni.indexOf(f) < 0) x.scaglioni.push(f); };
   fattureOf(pid).filter(f => f.stato !== 'annullata').forEach(f => {
-    const rr = righeFattura(f.id).filter(r => !r.art15);
-    if (rr.length) rr.forEach(r => piu(r.disciplina || f.disciplina || '', f, Number(r.importo) || 0));
-    else if (impFattura(f)) piu(f.disciplina || '', f, impFattura(f));
+    const q = quoteDiscipline(f); Object.keys(q).forEach(k => piu(k, f, q[k]));
   });
   return out;
 }
@@ -9031,15 +9060,159 @@ function disciplinePanel(pid) {
     + (senza && isAd() ? '<div class="ibox" style="margin-top:10px;font-size:12.5px"><b>Scaglioni senza disciplina</b>: indicala qui e il conto si completa.'
         + senza.scaglioni.map(f => '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1;min-width:180px">' + esc(f.descrizione)
             + ' · <b>' + feuro(impFattura(f)) + '</b></span><select class="fc" style="width:auto;max-width:260px" data-discfatt="' + f.id + '">'
-            + discOpzioni('') + '</select></div>').join('') + '</div>' : '')
+            + discOpzioni('') + '</select><button class="btn btn-xs" data-dividi="' + f.id + '">🧩 Dividi</button></div>').join('') + '</div>' : '')
     + '</div>';
 }
 async function disciplinaScaglione(fid, k) {
   if (!k) return;
-  const { error } = await SB.from('commessa_fatture').update({ disciplina: k }).eq('id', fid);
+  const { error } = await SB.from('commessa_fatture').update({ disciplina: k, riparto_discipline: null }).eq('id', fid);
   if (error) return sbErr(error, 'disciplina dello scaglione');
-  const f = byId(S.fatture, fid); if (f) f.disciplina = k;
+  const f = byId(S.fatture, fid); if (f) { f.disciplina = k; f.riparto_discipline = null; }
   render(); toast('Scaglione in «' + discNome(k) + '»', 'success');
+}
+
+/* Nella tabella degli scaglioni: di che disciplina e', o la tendina per dirlo */
+function discScaglioneHtml(f) {
+  if (!vedeEco() || f.stato === 'annullata') return '';
+  const q = quoteDiscipline(f), kk = Object.keys(q).sort((a, b) => discOrd(a) - discOrd(b));
+  if (!kk.length) return '';
+  const senza = kk.indexOf('') >= 0;
+  const chip = kk.filter(k => k).map(k => '<span class="chip chip-n" style="font-size:10.5px">' + discInfo(k)?.ic + ' ' + esc(discNome(k))
+    + (kk.length > 1 ? ' ' + feuro(q[k]) : '') + '</span>').join(' ');
+  return '<div class="row ac" style="gap:6px;margin-top:4px;flex-wrap:wrap">' + chip
+    + (senza && isAd() ? (kk.length === 1 ? '<select class="fc" style="width:auto;max-width:230px;padding:3px 6px;font-size:11.5px" data-discfatt="' + f.id + '">' + discOpzioni('') + '</select>'
+        : '<span class="chip" style="font-size:10.5px;color:var(--ora)">senza disciplina ' + feuro(q['']) + '</span>') : '')
+    + (isAd() ? '<button class="btn btn-xs" data-dividi="' + f.id + '" title="Lo scaglione copre più discipline: dividilo">🧩 Dividi</button>' : '') + '</div>';
+}
+
+/* --- DIVIDERE UNO SCAGLIONE FRA LE DISCIPLINE (061) -----------------------
+   Due modi di dire quanto e' di ciascuna:
+     voci    = ogni voce ha la sua disciplina (scaglione con piu' voci)
+     importi = una quota per disciplina, in euro o in percentuale
+   e due modi di salvare:
+     separa  = nascono scaglioni distinti: solo se non c'e' ancora ne' fattura
+               ne' proforma, e lo scaglione non viene da un SAL
+     conti   = lo scaglione resta uno, si divide solo nei conti dello studio.
+   Il totale non cambia mai. */
+let DV = null;
+const vociVere = fid => righeFattura(fid).filter(r => !r.art15);
+const separabile = f => fattAperta(f) && !f.proforma_numero && !f.sal_id;
+function apriDividi(fid) {
+  const f = byId(S.fatture, fid); if (!f || !isAd()) return;
+  if (!(impFattura(f) > 0)) return toast('Lo scaglione non ha un importo: scrivilo prima di dividerlo.', 'error');
+  const voci = vociVere(fid), rp = f.riparto_discipline && Object.keys(f.riparto_discipline).length;
+  DV = { fid, tot: impFattura(f), modo: voci.length > 1 && !rp ? 'voci' : 'importi',
+    voci: voci.map(r => ({ id: r.id, k: r.disciplina || f.disciplina || indovinaDisciplina(r.descrizione) })) };
+  const q = quoteDiscipline(f), kk = Object.keys(q).sort((a, b) => discOrd(a) - discOrd(b));
+  DV.quote = kk.map(k => ({ k: k || (kk.length === 1 ? indovinaDisciplina(f.descrizione) : ''), imp: q[k] }));
+  if (DV.quote.length < 2) DV.quote.push({ k: '', imp: 0 });
+  disegnaDividi(); openM('m-dividi');
+}
+/* Le proporzioni del preventivo della commessa, se ha piu' discipline */
+function quoteDalPreventivo(f) {
+  const pv = preventivoDellaCommessa(f.project_id); if (!pv) return null;
+  const q = {}; vociDelPreventivo(pv).forEach(v => { if (v.disciplina && v.importo > 0) q[v.disciplina] = r2((q[v.disciplina] || 0) + v.importo); });
+  const kk = Object.keys(q).sort((a, b) => discOrd(a) - discOrd(b)); if (kk.length < 2) return null;
+  const tot = kk.reduce((a, k) => a + q[k], 0); let resto = impFattura(f);
+  return kk.map((k, i) => { const imp = i === kk.length - 1 ? r2(resto) : r2(impFattura(f) * q[k] / tot); resto = r2(resto - imp); return { k, imp }; });
+}
+function disegnaDividi() {
+  const f = byId(S.fatture, DV.fid), voci = vociVere(DV.fid);
+  el('mdv-body').innerHTML = '<div style="margin-bottom:10px"><b>' + esc(f.descrizione) + '</b> · imponibile <b>' + feuro(DV.tot) + '</b></div>'
+    + (voci.length > 1 ? '<div class="seg" style="margin-bottom:12px"><button type="button" class="' + (DV.modo === 'voci' ? 'on' : '') + '" data-dvmodo="voci">Voce per voce</button>'
+        + '<button type="button" class="' + (DV.modo === 'importi' ? 'on' : '') + '" data-dvmodo="importi">Per importi</button></div>' : '')
+    + (DV.modo === 'voci'
+      ? voci.map((r, i) => '<div class="row" style="gap:10px;padding:8px 0;border-bottom:1px solid var(--bord);flex-wrap:wrap"><span style="flex:1;min-width:200px;font-size:13px">'
+          + esc(r.descrizione) + '</span><b style="font-size:13px;white-space:nowrap">' + feuro(r.importo) + '</b><select class="fc" style="width:auto;max-width:260px" data-dvv="' + i + '">'
+          + discOpzioni(DV.voci[i].k) + '</select></div>').join('')
+      : DV.quote.map((x, i) => '<div class="row" style="gap:8px;padding:6px 0;flex-wrap:wrap"><select class="fc" style="flex:1;min-width:190px" data-dvq="' + i + '" data-k="k">' + discOpzioni(x.k) + '</select>'
+          + '<input class="fc" type="number" min="0" step="0.01" style="width:120px" data-dvq="' + i + '" data-k="imp" title="Importo in euro" value="' + (x.imp || '') + '" placeholder="€">'
+          + '<input class="fc" type="number" min="0" max="100" step="0.01" style="width:85px" data-dvq="' + i + '" data-k="perc" title="Percentuale dello scaglione" value="' + (x.imp ? r2(x.imp / DV.tot * 100) : '') + '" placeholder="%">'
+          + '<button class="btn btn-xs" type="button" data-dvdel="' + i + '" title="Togli">&#10005;</button></div>').join('')
+        + '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-sm" type="button" data-dvadd="1">＋ Disciplina</button>'
+        + '<button class="btn btn-sm" type="button" data-dvresto="1" title="Mette quello che manca nell’ultima riga">Il resto nell’ultima</button>'
+        + (quoteDalPreventivo(f) ? '<button class="btn btn-sm" type="button" data-dvprev="1" title="Le stesse proporzioni delle prestazioni del preventivo">Proporzioni del preventivo</button>' : '') + '</div>')
+    + '<div id="mdv-tot" style="margin-top:12px"></div>';
+  totaliDividi();
+}
+/* Le quote come sono nella finestra: { disciplina: importo } */
+function quoteDividi() {
+  const q = {}, piu = (k, n) => { q[k] = r2((q[k] || 0) + n); };
+  if (DV.modo === 'voci') vociVere(DV.fid).forEach((r, i) => piu(DV.voci[i].k, Number(r.importo) || 0));
+  else DV.quote.forEach(x => { if (Number(x.imp) > 0) piu(x.k, Number(x.imp)); });
+  return q;
+}
+function totaliDividi() {
+  const f = byId(S.fatture, DV.fid), q = quoteDividi(), kk = Object.keys(q).filter(k => k);
+  const manca = r2(DV.tot - Object.keys(q).reduce((a, k) => a + q[k], 0));
+  const giusto = Math.abs(manca) < 0.01 && !('' in q) && kk.length;
+  /* una voce sola che copre piu' discipline si separa anche per importi; piu' voci solo voce per voce */
+  const separa = separabile(f) && (DV.modo === 'voci' || vociVere(DV.fid).length < 2);
+  el('mdv-separa').style.display = separa ? '' : 'none';
+  el('mdv-separa').disabled = !giusto || kk.length < 2;
+  el('mdv-conti').disabled = !giusto;
+  el('mdv-conti').className = 'btn' + (separa ? '' : ' btn-p');
+  el('mdv-conti').textContent = separa ? 'Uno scaglione solo, diviso nei conti' : 'Salva la divisione';
+  el('mdv-tot').innerHTML = (Math.abs(manca) >= 0.01 ? '<div class="wbox" style="font-size:12.5px">' + (manca > 0 ? 'Mancano <b>' + feuro(manca) + '</b>' : 'Ci sono <b>' + feuro(-manca) + '</b> di troppo') + ' per arrivare a ' + feuro(DV.tot) + '.</div>'
+      : '' in q ? '<div class="wbox" style="font-size:12.5px">Scegli la disciplina di ogni riga.</div>' : '')
+    + '<div class="hint">' + (separa ? '<b>Separa</b>: nascono scaglioni distinti, che si fatturano uno per uno. <b>Uno solo</b>: la fattura resta unica e si dividono solo i conti dello studio.'
+      : !separabile(f) ? (fattAperta(f) ? (f.sal_id ? 'Lo scaglione viene da un SAL' : 'La proforma è già partita') : 'La fattura è già emessa')
+          + ': il documento non cambia, si dividono solo i conti dello studio.'
+      : 'Per separarlo in più scaglioni usa «Voce per voce»; così si dividono solo i conti dello studio.') + '</div>';
+}
+async function salvaDivisioneConti() {
+  const q = quoteDividi(), kk = Object.keys(q), f = byId(S.fatture, DV.fid);
+  setLoading('mdv-conti', true);
+  try {
+    if (DV.modo === 'voci') for (const v of DV.voci) {
+      const { error } = await SB.from('commessa_fattura_righe').update({ disciplina: v.k }).eq('id', v.id);
+      if (error) return sbErr(error, 'disciplina della voce');
+    }
+    const { error } = await SB.from('commessa_fatture').update({ disciplina: kk.length === 1 ? kk[0] : null,
+      riparto_discipline: DV.modo === 'importi' && kk.length > 1 ? q : null }).eq('id', f.id);
+    if (error) return sbErr(error, 'divisione dello scaglione');
+    /* una disciplina sola: vale anche per le sue voci */
+    if (DV.modo === 'importi' && kk.length === 1) { const { error: e } = await SB.from('commessa_fattura_righe').update({ disciplina: null }).eq('fattura_id', f.id);
+      if (e) return sbErr(e, 'disciplina delle voci'); }
+    closeM('m-dividi'); toast('Divisione salvata', 'success');
+  } finally { setLoading('mdv-conti', false); await loadAll(true); render(); }
+}
+async function separaScaglione() {
+  const f = byId(S.fatture, DV.fid), q = quoteDividi(), kk = Object.keys(q).sort((a, b) => discOrd(a) - discOrd(b)), voci = vociVere(DV.fid);
+  if (!separabile(f) || kk.length < 2) return;
+  if (!confirm('Al posto di questo scaglione ce ne saranno ' + kk.length + ':\n\n' + kk.map(k => '• ' + discNome(k) + ': ' + feuro(q[k])).join('\n')
+      + '\n\nIl totale resta ' + feuro(DV.tot) + '. Procedo?')) return;
+  setLoading('mdv-separa', true);
+  const nuovi = [], nome = k => f.descrizione + ' — ' + discNome(k);
+  try {
+    let ordine = Math.max(0, ...fattureOf(f.project_id).map(x => Number(x.ordine) || 0)) + 1;
+    /* prima si creano tutti i nuovi (se uno non riesce si torna indietro), poi
+       si spostano le voci, per ultimo si riduce quello di partenza */
+    for (const k of kk.slice(1)) {
+      const { data, error } = await SB.from('commessa_fatture').insert({ project_id: f.project_id, descrizione: nome(k), percentuale: null, imponibile: q[k],
+        fase_id: f.fase_id || null, data_prevista: f.data_prevista || null, stato: 'da_emettere', isa_tipo: f.isa_tipo || null, anno_competenza: f.anno_competenza || null,
+        contratto_id: f.contratto_id || null, note: f.note || null, note_fattura: f.note_fattura || null, intestatario: f.intestatario || null,
+        richiesta_at: f.richiesta_at || null, richiesta_da: f.richiesta_da || null, richiesta_note: f.richiesta_note || null,
+        disciplina: k, ordine: ordine++, created_by: S.me.id }).select().single();
+      if (error) { if (nuovi.length) await SB.from('commessa_fatture').delete().in('id', nuovi.map(x => x.id)); return sbErr(error, 'scaglione di disciplina'); }
+      nuovi.push(data);
+    }
+    const dest = k => k === kk[0] ? f.id : nuovi[kk.indexOf(k) - 1].id;
+    if (DV.modo === 'voci') {
+      for (const v of DV.voci) { const { error } = await SB.from('commessa_fattura_righe').update({ fattura_id: dest(v.k), disciplina: v.k }).eq('id', v.id);
+        if (error) return sbErr(error, 'voce dello scaglione'); }
+    } else if (voci.length) {
+      const v = voci[0];
+      for (const k of kk.slice(1)) { const { error } = await SB.from('commessa_fattura_righe').insert({ fattura_id: dest(k), descrizione: v.descrizione, importo: q[k], quantita: 1,
+          ordine: 0, isa_tipo: v.isa_tipo || null, anno_competenza: v.anno_competenza || null, disciplina: k, art15: false, created_by: S.me.id });
+        if (error) return sbErr(error, 'voce dello scaglione'); }
+      const { error } = await SB.from('commessa_fattura_righe').update({ importo: q[kk[0]], quantita: 1, disciplina: kk[0] }).eq('id', v.id);
+      if (error) return sbErr(error, 'voce dello scaglione');
+    }
+    const { error } = await SB.from('commessa_fatture').update({ descrizione: nome(kk[0]), percentuale: null, imponibile: q[kk[0]], disciplina: kk[0], riparto_discipline: null }).eq('id', f.id);
+    if (error) return sbErr(error, 'scaglione di partenza');
+    closeM('m-dividi'); toast('Scaglione separato in ' + kk.length, 'success');
+  } finally { setLoading('mdv-separa', false); await loadAll(true); render(); }
 }
 
 /* --- LE FASI RAGGRUPPATE ------------------------------------------------- */
@@ -11316,6 +11489,8 @@ function openFatt(id, presetPid) {
       || (f.data_fattura || f.data_prevista || '').slice(0, 4) || '') : today().getFullYear());
   fillSel('fa-fase', fasiOf(pid).map(x => ({v:x.id, l:x.nome})), f ? f.fase_id : '', '- Nessuna: maturazione manuale -');
   el('fa-disc').innerHTML = discOpzioni(f ? f.disciplina || '' : '');
+  el('fa-dividi').style.display = f && isAd() && f.stato !== 'annullata' ? '' : 'none';
+  el('fa-dividi').onclick = () => { closeM('m-fatt'); apriDividi(f.id); };
   el('fa-del2').style.display = (id && isAd()) ? 'inline-flex' : 'none';
   el('fa-dup').style.display  = (id && canW()) ? 'inline-flex' : 'none';
   el('fa-copiadesc').style.display = canW() && fontiDescrizione(pid).length ? 'inline-flex' : 'none';
@@ -11362,6 +11537,7 @@ function duplicaFatt(id) {
                                               isa_tipo:r.isa_tipo || '', anno_competenza:r.anno_competenza || '', disciplina:r.disciplina || '',
                                               art15: !!r.art15, art15Mano: true }));
   el('fa-disc').innerHTML = discOpzioni(f.disciplina || '');
+  el('fa-dividi').style.display = 'none';
   FATT_ISA_PREV = { isa: el('fa-isa').value, anno: el('fa-anno').value };
   FATT_DUP = { intestatario: f.intestatario || null };
   disegnaRigheFatt();
@@ -11624,6 +11800,11 @@ function disciplinaScelta() {
   if (kk.length === 1 && kk[0]) return kk[0];
   return kk.length > 1 ? null : discFase(byId(S.fasi, el('fa-fase').value)) || null;
 }
+/* Scelta un'altra disciplina per tutto lo scaglione: la divisione di prima non vale piu' */
+function cambiaDisciplina() {
+  const f = el('fa-id2').value ? byId(S.fatture, el('fa-id2').value) : null;
+  return !!(f && f.riparto_discipline && el('fa-disc').value && el('fa-disc').value !== f.disciplina);
+}
 async function saveFatt() {
   const desc = el('fa-desc').value.trim();
   if (!desc) return toast('La descrizione è obbligatoria.', 'error');
@@ -11701,6 +11882,7 @@ async function saveFatt() {
     note: el('fa-note2').value.trim() || null,
     note_fattura: el('fa-notefatt').value.trim() || null,
     disciplina: disciplinaScelta(),
+    ...(cambiaDisciplina() ? { riparto_discipline: null } : {}),
     isa_tipo: el('fa-isa').value || null,
     anno_competenza: Number(el('fa-anno').value) || null
   };
@@ -11741,6 +11923,7 @@ async function dividiScaglione(fid, pay, gruppi) {
       percentuale: null, imponibile: r2(g.righe.reduce((a, r) => a + (Number(r.importo) || 0), 0)),
       fase_id: null, data_prevista: g.data, stato: 'da_emettere',
       isa_tipo: isa, anno_competenza: g.anno, note_fattura: pay.note_fattura, disciplina: pay.disciplina || null,
+      ...(base.riparto_discipline && !cambiaDisciplina() ? { riparto_discipline: base.riparto_discipline } : {}),
       intestatario: base.intestatario || null, ordine: ordine++, created_by: S.me.id };
     const { data, error } = await SB.from('commessa_fatture').insert(nuovo).select().single();
     if (error) return error;
@@ -20368,6 +20551,24 @@ document.addEventListener('DOMContentLoaded', () => {
   el('page').addEventListener('change', e => { const d = e.target.dataset;
     if (d.discresp) return setResponsabileDisc(S.projId, d.discresp, e.target.value);
     if (d.discfatt) return disciplinaScaglione(d.discfatt, e.target.value); });
+  el('mdv-separa').onclick = separaScaglione;
+  el('mdv-conti').onclick = salvaDivisioneConti;
+  ['input', 'change'].forEach(ev => el('mdv-body').addEventListener(ev, e => { const d = e.target.dataset; if (!DV) return;
+    if (d.dvv !== undefined) DV.voci[Number(d.dvv)].k = e.target.value;
+    if (d.dvq !== undefined) { const x = DV.quote[Number(d.dvq)], n = Number(e.target.value) || 0;
+      const altro = k => el('mdv-body').querySelector('[data-dvq="' + d.dvq + '"][data-k="' + k + '"]');
+      if (d.k === 'k') x.k = e.target.value;
+      if (ev === 'input' && d.k === 'imp') { x.imp = r2(n); altro('perc').value = n ? r2(n / DV.tot * 100) : ''; }
+      if (ev === 'input' && d.k === 'perc') { x.imp = r2(DV.tot * n / 100); altro('imp').value = x.imp || ''; } }
+    totaliDividi(); }));
+  el('mdv-body').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !DV) return; const d = b.dataset;
+    if (d.dvmodo) DV.modo = d.dvmodo;
+    else if (d.dvadd) DV.quote.push({ k: '', imp: 0 });
+    else if (d.dvdel !== undefined) DV.quote.splice(Number(d.dvdel), 1);
+    else if (d.dvprev) DV.quote = quoteDalPreventivo(byId(S.fatture, DV.fid));
+    else if (d.dvresto) { const u = DV.quote[DV.quote.length - 1]; if (u) u.imp = Math.max(0, r2(DV.tot - DV.quote.slice(0, -1).reduce((a, x) => a + (Number(x.imp) || 0), 0))); }
+    else return;
+    disegnaDividi(); });
   el('nf-ok').onclick = creaFaseLibera;
   el('mdi-ok').onclick = salvaDisciplina;
   ['input', 'change'].forEach(ev => el('mdi-body').addEventListener(ev, e => {
@@ -20719,6 +20920,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((n = f('data-ordinefasi'))) { e.stopPropagation(); S.ordineFasi = n.dataset.ordinefasi;
       try { localStorage.setItem('scs.ordineFasi', S.ordineFasi); } catch (x) {} return render(); }
     if (f('data-discresp') || f('data-discfatt')) return;            /* menu a tendina: rispondono al cambio */
+    if ((n = f('data-dividi'))) { e.stopPropagation(); return apriDividi(n.dataset.dividi); }
     if ((n = f('data-disc'))) { e.stopPropagation(); return apriDisciplina(S.projId, n.dataset.disc); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }

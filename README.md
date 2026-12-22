@@ -78,6 +78,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 57. [`sql/058_password_senza_email.sql`](sql/058_password_senza_email.sql) — utenti e password senza email: l'amministratore crea un utente o gli dà una password provvisoria dal gestionale (al primo accesso se ne sceglie una propria)
 58. [`sql/059_commenti_visibilita.sql`](sql/059_commenti_visibilita.sql) — i vecchi commenti delle attività (`task_comments`) li legge solo chi vede la commessa, non più chiunque abbia fatto l'accesso
 59. [`sql/060_discipline.sql`](sql/060_discipline.sql) — discipline delle commesse: disciplina su fasi, scaglioni e voci, responsabile e collaboratori interni ed esterni, percentuali, mesi e costi (solo amministrazione), stipendio mensile delle persone
+60. [`sql/061_riparto_discipline.sql`](sql/061_riparto_discipline.sql) — `commessa_fatture.riparto_discipline`: quanto di uno scaglione è di ogni disciplina, quando la fattura resta una sola
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -744,6 +745,14 @@ PFTE ed esecutivo divisi per disciplina e tutte le condizioni accese) oppure
 «Commessa libera (basica)», che nasce vuota: poi si usa «＋ Importa fasi» o
 «＋ Fase». I vecchi percorsi restano per le commesse che li hanno e per
 l'importazione.
+
+**Dividere uno scaglione che c'è già** (061): commessa → Fatturazione → «🧩
+Dividi» sullo scaglione (c'è anche nella finestra dello scaglione e in «Ore /
+costi esterni»). Si divide voce per voce, oppure per importi o percentuali, a
+mano o con le proporzioni del preventivo; il totale non cambia mai. Se non è
+partita né la fattura né la proforma (e non viene da un SAL) nascono scaglioni
+distinti, con stessa data prevista, competenza e fase. Se il documento è già
+uscito resta com'è e si dividono solo i conti dello studio.
 
 **Le discipline**: prestazioni preliminari (accesso atti, indagini, rilievi),
 architettonica, strutture, impianti elettrici, antincendio, meccanici (termici e

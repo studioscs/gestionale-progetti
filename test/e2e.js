@@ -3924,6 +3924,40 @@ function launchOpts(){
     must(g.testate.length===14&&/Prestazioni preliminari/.test(g.testate[0])&&/Architettonica/.test(g.testate[1])&&/Accatastamento/.test(g.testate[12])&&/Fasi generali/.test(g.testate[13])&&!g.testate.some(x=>/Gestione/.test(x)),'gruppi: '+g.testate.join(' | '));
     must(g.fs===g.n,'non tutte le fasi sono in elenco: '+g.fs+' su '+g.n);
   });
+  await t('scaglione già esistente: si divide per importi in scaglioni distinti, stesso totale e stessa scadenza',async()=>{
+    const id=await p.evaluate(async pid=>{ const {data}=await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Acconto esecutivo',imponibile:10000.01,percentuale:10,stato:'da_emettere',ordine:50,data_prevista:'2026-09-30',anno_competenza:2026,isa_tipo:'B01'}).select().single();
+      await loadAll(true); goProject(pid,'fatture'); return data.id; },DPID);
+    await p.waitForTimeout(200); await p.click('[data-dividi="'+id+'"]'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>el('m-dividi').classList.contains('on')&&!el('m-fatt').classList.contains('on')&&el('mdv-separa').disabled),'finestra della divisione');
+    await p.selectOption('[data-dvq="0"][data-k="k"]','strutture'); await p.fill('[data-dvq="0"][data-k="perc"]','70');
+    must(await p.evaluate(()=>el('mdv-separa').disabled&&/Mancano/.test(el('mdv-tot').textContent)),'manca il resto: non si salva');
+    await p.click('[data-dvresto]'); await p.selectOption('[data-dvq="1"][data-k="k"]','antincendio'); await p.waitForTimeout(100);
+    await p.click('#mdv-separa'); await p.waitForTimeout(700);
+    const r=await p.evaluate(pid=>fattureOf(pid).filter(f=>/^Acconto esecutivo/.test(f.descrizione)).map(f=>[f.disciplina,impFattura(f),f.data_prevista,f.anno_competenza,f.isa_tipo,f.percentuale,f.stato]),DPID);
+    must(r.length===2&&r.some(x=>x[0]==='strutture'&&x[1]===7000.01)&&r.some(x=>x[0]==='antincendio'&&x[1]===3000)&&r.every(x=>x[2]==='2026-09-30'&&x[3]===2026&&x[4]==='B01'&&x[5]===null&&x[6]==='da_emettere'),'scaglioni: '+JSON.stringify(r));
+  });
+  await t('scaglione con più voci: ogni voce va nello scaglione della sua disciplina',async()=>{
+    const id=await p.evaluate(async pid=>{ const {data}=await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Saldo voci',stato:'da_emettere',ordine:60}).select().single();
+      await SB.from('commessa_fattura_righe').insert([{fattura_id:data.id,descrizione:'Calcolo strutture',importo:4000,ordine:0},{fattura_id:data.id,descrizione:'Pratica Vigili del Fuoco antincendio',importo:1500,ordine:1},{fattura_id:data.id,descrizione:'Bolli',importo:32,ordine:2,art15:true}]);
+      await loadAll(true); render(); apriDividi(data.id); return data.id; },DPID);
+    await p.waitForTimeout(200);
+    must(await p.evaluate(()=>DV.modo==='voci'&&DV.voci.map(v=>v.k).join()==='strutture,antincendio'&&!el('mdv-separa').disabled),'discipline proposte dalle voci');
+    await p.click('#mdv-separa'); await p.waitForTimeout(700);
+    const r=await p.evaluate(([pid,id])=>({f:fattureOf(pid).filter(f=>/^Saldo voci/.test(f.descrizione)).map(f=>[f.disciplina,impFattura(f),righeFattura(f.id).length]),bolli:righeFattura(id).some(x=>x.art15)}),[DPID,id]);
+    must(r.f.length===2&&r.f.some(x=>x[0]==='strutture'&&x[1]===4000&&x[2]===2)&&r.f.some(x=>x[0]==='antincendio'&&x[1]===1500&&x[2]===1)&&r.bolli,'voci: '+JSON.stringify(r));
+  });
+  await t('fattura già emessa o con proforma: non si separa, si dividono solo i conti',async()=>{
+    const id=await p.evaluate(async pid=>{ const {data}=await SB.from('commessa_fatture').insert([{project_id:pid,descrizione:'Emessa unica',imponibile:1000,stato:'emessa',numero_fattura:'FE 77/2026',data_fattura:'2026-05-01',ordine:70},{project_id:pid,descrizione:'Con proforma',imponibile:500,stato:'da_emettere',proforma_numero:'9/2026',ordine:71}]).select();
+      await loadAll(true); render(); window._prima=ricaviDiscipline(pid); window._n=fattureOf(pid).length; apriDividi(data[1].id); window._pf=el('mdv-separa').style.display; closeM('m-dividi'); apriDividi(data[0].id); return data[0].id; },DPID);
+    must(await p.evaluate(()=>_pf==='none'&&el('mdv-separa').style.display==='none'),'si può separare un documento già uscito');
+    await p.selectOption('[data-dvq="0"][data-k="k"]','strutture'); await p.fill('[data-dvq="0"][data-k="imp"]','600');
+    await p.selectOption('[data-dvq="1"][data-k="k"]','acustica'); await p.fill('[data-dvq="1"][data-k="imp"]','400');
+    await p.click('#mdv-conti'); await p.waitForTimeout(600);
+    const r=await p.evaluate(([pid,id])=>{ const a=_prima,b=ricaviDiscipline(pid),v=(x,k)=>(x[k]||{fatturato:0}).fatturato,f=byId(S.fatture,id);
+      return {n:fattureOf(pid).length===_n,num:f.numero_fattura,imp:impFattura(f),s:v(b,'strutture')-v(a,'strutture'),ac:v(b,'acustica')-v(a,'acustica'),chip:document.querySelector('[data-fatt="'+id+'"]').textContent}; },[DPID,id]);
+    must(r.n&&r.num==='FE 77/2026'&&r.imp===1000&&r.s===600&&r.ac===400&&/Acustica/.test(r.chip),'conti: '+JSON.stringify(r));
+    await p.evaluate(async pid=>{ await SB.from('commessa_fatture').delete().eq('project_id',pid); await loadAll(true); goProject(pid,'avanzamento'); },DPID); await p.waitForTimeout(200);
+  });
   await t('le fasi si vedono per disciplina o in ordine di tempo, nella vista semplice e in quella dettagliata',async()=>{
     await p.click('[data-ordinefasi="cronologico"]'); await p.waitForTimeout(200);
     const c=await p.evaluate(()=>({ds:document.querySelectorAll('#page .ds').length, date:sezioniFasi(S.projId)[0].fasi.map(f=>f.data_inizio)}));
