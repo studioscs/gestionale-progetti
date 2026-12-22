@@ -257,6 +257,9 @@ const SCHERMI=[
         must(alto<70,'la fila delle sezioni occupa troppe righe: alta '+Math.round(alto)); }
       await b.tap(); await p.waitForTimeout(300);
       must(await p.evaluate(()=>S.psez)==='perizie','il tocco non sceglie la sezione');
+      await p.evaluate(()=>{ S.psez='progetti'; drawProjects(); }); await p.waitForTimeout(200);
+      const s2=await p.evaluate(SBORDANO);
+      must(!s2.length&&await p.locator('[data-ptipo]').count()===3,'pubblici e privati oltre il bordo: '+s2.slice(0,3).join(', '));
       await p.evaluate(()=>{ S.psez=''; drawProjects(); });
     });
     await t(nome+': Clienti si leggono, sul telefono una scheda per cliente',async()=>{

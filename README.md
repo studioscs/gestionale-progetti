@@ -1624,6 +1624,12 @@ Ogni commessa ha la sua **Sezione** nel modulo (passo 1, sezione «Commessa»):
 
 Le commesse che c'erano partono tutte da «Progetti».
 
+**Lavori pubblici e lavori privati.** Dentro «Progetti · DL · consulenze» le
+commesse sono divise in due blocchi, prima i lavori pubblici e poi i privati; una
+seconda fila di pulsanti ne mostra uno solo. È pubblica la commessa con la spunta
+**«ente pubblico»** (Modifica, passo 1), la stessa che decide serie della fattura
+e CIG. Funziona con le schede, con l'elenco e con «Raggruppa per responsabile».
+
 ## Clienti stranieri (migrazione 052)
 
 Nella scheda **Clienti** e nel modulo della commessa c'è la **Nazione** del

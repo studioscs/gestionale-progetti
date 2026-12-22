@@ -69,11 +69,11 @@ textarea.fc { resize:vertical; min-height:64px; }
 .cli-schede { display:none; }
 /* Le sezioni di Progetti: pulsanti da toccare con un dito; sul telefono una
    riga sola che scorre, invece di sei righe che spingono giu' le commesse. */
-#p-sez { display:flex; gap:6px; flex-wrap:wrap; }
-#p-sez .btn { min-height:36px; }
+#p-sez, #p-tipo { display:flex; gap:6px; flex-wrap:wrap; }
+#p-sez .btn, #p-tipo .btn { min-height:36px; }
 @media (max-width: 700px) {
-  #p-sez { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; scrollbar-width:thin; }
-  #p-sez .btn { flex:0 0 auto; min-height:40px; white-space:nowrap; }
+  #p-sez, #p-tipo { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; scrollbar-width:thin; }
+  #p-sez .btn, #p-tipo .btn { flex:0 0 auto; min-height:40px; white-space:nowrap; }
 }
 .btn-xs { padding:2px 7px; font-size:11px; }
 .btn-d { background:var(--redlt); color:var(--red); border-color:transparent; }
@@ -363,6 +363,9 @@ tbody tr:hover td { background:#f0f4f9; }
 .grp-ck { width:15px; height:15px; flex-shrink:0; cursor:pointer; accent-color:var(--navy); }
 .grp-mini { width:70px; height:5px; background:var(--bord); border-radius:3px; overflow:hidden; flex-shrink:0; }
 
+/* ---------- PROGETTI: LAVORI PUBBLICI E PRIVATI ---------- */
+.tipo-lav { margin-bottom:26px; }
+.tipo-lav > h3 { font-size:16px; color:var(--navy); margin:0 0 12px; padding-bottom:6px; border-bottom:2px solid var(--navy); }
 /* ---------- DISCIPLINE ---------- */
 .ds { margin-bottom:14px; }
 .ds-h { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; background:var(--bg); border:1px solid var(--bord);
@@ -1957,7 +1960,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.22.2';
+const VERSIONE = '2026.12.22.3';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2019,6 +2022,7 @@ const S = {
   pq:'',  pst:'', par:'',        // commesse: ricerca, stato, archiviate
   /* Vista dell'elenco commesse: schede o righe. Resta come l'hai lasciata,
      perche' e' una preferenza di chi guarda e non un filtro da rifare ogni volta. */
+  ptipo: (() => { try { return localStorage.getItem('scs-tipo-progetti') || ''; } catch (e) { return ''; } })(),
   psez: (() => { try { return localStorage.getItem('scs-sezione-progetti') || ''; } catch (e) { return ''; } })(),
   pvista: (() => { try { return localStorage.getItem('scs-vista-progetti') || 'griglia'; }
                    catch (e) { return 'griglia'; } })(),
@@ -12607,7 +12611,25 @@ function filaSezioni(base) {
     + b('', 'Tutte', base.length)
     + SEZIONI.map(x => b(x[0], x[2] + ' ' + x[1], n(x[0]))).join('') + '</div>';
 }
+/* LAVORI PUBBLICI E PRIVATI (dentro «Progetti · DL · consulenze»)
+   Pubblico = la commessa ha la spunta «ente pubblico», la stessa che decide
+   serie della fattura e CIG: niente da compilare in piu'. */
+const TIPI_LAVORO = [['pubblici', 'Lavori pubblici', '&#127963;&#65039;'], ['privati', 'Lavori privati', '&#127968;']];
+const tipoLavoro = p => p.ente_pubblico ? 'pubblici' : 'privati';
+const tipoScelto = () => S.psez === 'progetti' && TIPI_LAVORO.some(x => x[0] === S.ptipo) ? S.ptipo : '';
+function filaTipi(lista) {
+  if (S.psez !== 'progetti') return '';
+  const b = (k, testo, n) => '<button class="btn btn-sm' + (tipoScelto() === k ? ' btn-p' : '') + '" data-ptipo="' + k + '">'
+    + testo + ' <span class="chip" style="margin-left:4px">' + n + '</span></button>';
+  return '<div class="mb16" id="p-tipo">' + b('', 'Pubblici e privati', lista.length)
+    + TIPI_LAVORO.map(x => b(x[0], x[2] + ' ' + x[1], lista.filter(p => tipoLavoro(p) === x[0]).length)).join('') + '</div>';
+}
 function legaFilaSezioni() {
+  qsa('[data-ptipo]').forEach(b => b.onclick = () => {
+    S.ptipo = b.dataset.ptipo || '';
+    try { localStorage.setItem('scs-tipo-progetti', S.ptipo); } catch (e) {}
+    drawProjects();
+  });
   qsa('[data-psez]').forEach(b => b.onclick = () => {
     S.psez = b.dataset.psez || '';
     try { localStorage.setItem('scs-sezione-progetti', S.psez); } catch (e) {}
@@ -12623,8 +12645,9 @@ function drawProjects() {
     .filter(p => !q || (p.name + ' ' + (p.client || '') + ' ' + (p.comune || '') + ' ' + (p.codice || '')).toLowerCase().includes(q))
     .filter(p => { const r = S.presp || ''; return !r || r === '_gruppi' ? true
       : r === '_nessuno' ? !p.owner_id : p.owner_id === r; });
-  const fila = filaSezioni(base);
-  const list = base.filter(p => !S.psez || sezioneDi(p) === S.psez);
+  const inSezione = base.filter(p => !S.psez || sezioneDi(p) === S.psez);
+  const fila = filaSezioni(base) + filaTipi(inSezione), tipo = tipoScelto();
+  const list = inSezione.filter(p => !tipo || tipoLavoro(p) === tipo);
 
   /* Perche' l'elenco e' corto: non e' un filtro dimenticato, e' la visibilita'. */
   const nota = vedeTutto() ? '' :
@@ -12635,7 +12658,7 @@ function drawProjects() {
 
   if (!list.length) return el('page').innerHTML = nota + fila
     + '<div class="card"><div class="empty"><i>◫</i><p>'
-    + (S.psez && base.length ? 'Nessuna commessa in «' + nomeSezione(S.psez) + '».' : ar === 'arch' ? 'Nessuna commessa archiviata.'
+    + (S.psez && base.length ? 'Nessuna commessa in «' + (tipo ? TIPI_LAVORO.find(x => x[0] === tipo)[1] : nomeSezione(S.psez)) + '».' : ar === 'arch' ? 'Nessuna commessa archiviata.'
        : vedeTutto() ? 'Nessuna commessa trovata.' : 'Nessuna commessa assegnata a te.') + '</p>'
     + (canW() && ar !== 'arch' ? '<button class="btn btn-p" data-act="newproj" style="margin-top:10px">Crea la prima commessa</button>' : '') + '</div></div>';
 
@@ -12646,13 +12669,18 @@ function drawProjects() {
     : '<div class="g3">' + arr.slice().sort((a, b) => cmpCodice(a.codice, b.codice)).map(projCard).join('') + '</div>';
   /* raggruppate per responsabile: un titolo per persona, sotto le sue
      commesse; in fondo quelle senza responsabile */
-  el('page').innerHTML = nota + fila + (S.presp === '_gruppi'
-    ? perResponsabile(list, p => p.id).map(r => '<div class="spread" style="margin:4px 0 10px;padding:8px 12px;'
+  const gruppi = lista => S.presp === '_gruppi'
+    ? perResponsabile(lista, p => p.id).map(r => '<div class="spread" style="margin:4px 0 10px;padding:8px 12px;'
         + 'background:#DCE8F6;border-left:4px solid var(--navy);border-radius:6px;color:var(--navy)">'
         + '<span>&#128100; <b>' + esc(r.nome) + '</b> <span class="chip">' + r.voci.length + '</span></span>'
         + '<span style="font-size:12px">' + (r.voci.length === 1 ? '1 commessa' : r.voci.length + ' commesse') + '</span></div>'
         + '<div class="mb16">' + vista(r.voci) + '</div>').join('')
-    : vista(list));
+    : vista(lista);
+  /* nella sezione Progetti: prima i lavori pubblici, poi i privati */
+  el('page').innerHTML = nota + fila + (S.psez === 'progetti' && !tipo
+    ? TIPI_LAVORO.map(x => { const l = list.filter(p => tipoLavoro(p) === x[0]);
+        return l.length ? '<div class="tipo-lav"><h3>' + x[2] + ' ' + x[1] + ' <span class="chip">' + l.length + '</span></h3>' + gruppi(l) + '</div>' : ''; }).join('')
+    : gruppi(list));
 }
 /* La tendina dei responsabili in Progetti: chi segue almeno una commessa */
 function selRespProgetti() {

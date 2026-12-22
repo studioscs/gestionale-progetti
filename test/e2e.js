@@ -4721,6 +4721,26 @@ function launchOpts(){
     must(n==='perizie','la nuova commessa non parte dalla sezione aperta: '+n);
     await p.click('[data-psez=""]'); await p.waitForTimeout(200);
   });
+  await t('sezione Progetti: lavori pubblici e privati separati, con il filtro',async()=>{
+    const ids=await p.evaluate(async()=>{ const r=[];
+      for(const [c,e] of [['TIP_1',true],['TIP_2',false]]) r.push((await SB.from('projects').insert({codice:c,name:c,status:'attivo',client:c,ente_pubblico:e}).select().single()).data.id);
+      await loadAll(true); S.psez=''; S.ptipo=''; go('projects'); return r; });
+    must(await p.locator('[data-ptipo]').count()===0,'la divisione compare fuori dalla sezione Progetti');
+    await p.click('[data-psez="progetti"]'); await p.waitForTimeout(250);
+    const leggi=()=>p.evaluate(()=>[...document.querySelectorAll('.tipo-lav')].map(b=>({t:b.querySelector('h3').textContent,
+      pa:[...b.querySelectorAll('[data-proj]')].map(x=>!!byId(S.projects,x.dataset.proj).ente_pubblico)})));
+    const controlla=(g,v)=>must(g.length===2&&/Lavori pubblici/.test(g[0].t)&&/Lavori privati/.test(g[1].t)&&g[0].pa.length&&g[0].pa.every(x=>x)&&g[1].pa.length&&g[1].pa.every(x=>!x),v+': '+JSON.stringify(g));
+    controlla(await leggi(),'schede');
+    await p.click('[data-vista="lista"]'); await p.waitForTimeout(200); controlla(await leggi(),'elenco');
+    await p.selectOption('#p-resp','_gruppi'); await p.waitForTimeout(200); controlla(await leggi(),'per responsabile');
+    await p.selectOption('#p-resp',''); await p.click('[data-vista="griglia"]');
+    await p.click('[data-ptipo="pubblici"]'); await p.waitForTimeout(200);
+    const s=await p.evaluate(()=>[...document.querySelectorAll('#page [data-proj]')].map(x=>!!byId(S.projects,x.dataset.proj).ente_pubblico));
+    must(s.length&&s.every(x=>x),'il filtro pubblici mostra altro');
+    await p.click('[data-psez="perizie"]'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>[...document.querySelectorAll('#page [data-proj]')].every(x=>byId(S.projects,x.dataset.proj).sezione==='perizie')&&!document.querySelector('[data-ptipo]')),'il filtro resta attivo nelle altre sezioni');
+    await p.evaluate(async ids=>{ for(const id of ids) await SB.from('projects').delete().eq('id',id); S.psez=''; S.ptipo=''; await loadAll(true); drawProjects(); },ids);
+  });
   await t('il preventivo collegato porta alla sua commessa',async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); go('preventivi'); });
     await p.waitForTimeout(300);
