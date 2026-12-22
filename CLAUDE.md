@@ -147,6 +147,11 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   commessa (dati comuni + elenco elaborati + misure dei riquadri in `dati`,
   immagine ridotta in `immagine`); committente e codice dalla commessa; la
   stessa geometria (`geomTestatina`) per anteprima e PDF.
+- **Discipline** (060): elenco `DISCIPLINE`; ogni fase, voce di preventivo e
+  scaglione ha la sua, uno scaglione dal preventivo è sempre di una sola.
+  Nomi in `commessa_discipline` (li vede chi vede la commessa), percentuali,
+  mesi e costi in `commessa_discipline_costi` (solo amministrazione). Le
+  commesse nuove si scelgono solo fra `lavori_pubblici` e `vuoto`.
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.

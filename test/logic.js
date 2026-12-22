@@ -10,7 +10,7 @@ const ctx={console,setTimeout,clearInterval,setInterval:()=>0,Date,Math,Number,S
   document:{getElementById:elStub,querySelector:elStub,querySelectorAll:()=>[],addEventListener:noop,createElement:elStub,body:elStub(),hidden:false}};
 ctx.globalThis=ctx;
 vm.createContext(ctx);
-try{vm.runInContext(blocks.slice(0,4).join('\n;\n')+'\n;Object.assign(globalThis,{pd,iso,today,todayISO,addD,diffD,fdate,isLate,isSoon,dueLabel,esc,ini,pianifica,statoDerivato,scadenze,praticaLate,praticaOpen,progressOf,costoDi,costoAttuale,costoCommessa,eEsterna,nomiEsterni,r2,ISA_TIPI,isaBreve,isaCompleto,isaVoci,isaRiepilogo,percentualiA100,isaAnniConDati,CATEGORIE_COSTO,nomeCategoria,annoCosto,costiAnno,totCosti,riepilogoCosti,anniCosti,esterniDi,esterniTutti,daPagare,giaPagate,totEsterni,daFare,inCarico,titolare,allineaFineCommessa,scadenzaViva,scadenzaSospesa,riguarda,migrazioneDi,feriale,ferialiTra,sociTecnici,contributiTask,cmpCodice,prossimoCodice,codiceOccupato,periodoFase,partecipantiFase,impegnoStimato,impegnoPerFase,oreFase,scordaImpegno,STUDIO,S,TEMPLATES,CONDIZIONI,PRATICHE_CAT,catalogoPratiche,voceCatalogo,praticaCoperta});',ctx)}catch(e){console.log('LOAD ERR',e.message)}
+try{vm.runInContext(blocks.slice(0,4).join('\n;\n')+'\n;Object.assign(globalThis,{pd,iso,today,todayISO,addD,diffD,fdate,isLate,isSoon,dueLabel,esc,ini,pianifica,statoDerivato,scadenze,praticaLate,praticaOpen,progressOf,costoDi,costoAttuale,costoCommessa,eEsterna,nomiEsterni,r2,ISA_TIPI,isaBreve,isaCompleto,isaVoci,isaRiepilogo,percentualiA100,isaAnniConDati,CATEGORIE_COSTO,nomeCategoria,annoCosto,costiAnno,totCosti,riepilogoCosti,anniCosti,esterniDi,esterniTutti,daPagare,giaPagate,totEsterni,daFare,inCarico,titolare,allineaFineCommessa,scadenzaViva,scadenzaSospesa,riguarda,migrazioneDi,feriale,ferialiTra,sociTecnici,contributiTask,cmpCodice,prossimoCodice,codiceOccupato,periodoFase,partecipantiFase,impegnoStimato,impegnoPerFase,oreFase,scordaImpegno,STUDIO,S,TEMPLATES,CONDIZIONI,PRATICHE_CAT,catalogoPratiche,voceCatalogo,praticaCoperta,COND_LAVORI_PUBBLICI,IMPIANTI_GENERICHE,DISCIPLINE,discDaChiave,indovinaDisciplina,titoloVoce,dividiRata});',ctx)}catch(e){console.log('LOAD ERR',e.message)}
 
 let fail=0;
 const r2b=n=>Math.round(n*100)/100;
@@ -31,7 +31,7 @@ t('ini due iniziali',ctx.ini('Mario Rossi Bianchi')==='MR',ctx.ini('Mario Rossi 
 
 console.log('\n— TEMPLATE —');
 const tk=Object.keys(ctx.TEMPLATES);
-t('8 template',tk.length===8,tk);
+t('9 template',tk.length===9,tk);
 let tot=0,fasiTot=0;
 tk.forEach(k=>{const T=ctx.TEMPLATES[k];fasiTot+=T.fasi.length;T.fasi.forEach(f=>tot+=f.att.length);});
 console.log('   fasi totali:',fasiTot,'| attività totali:',tot);
@@ -41,6 +41,25 @@ t('cond usate esistono',(()=>{const ok=ctx.CONDIZIONI.map(c=>c.k);
 t('pratiche: cond valide',ctx.PRATICHE_CAT.every(p=>!p.cond||ctx.CONDIZIONI.map(c=>c.k).includes(p.cond)),
   ctx.PRATICHE_CAT.filter(p=>p.cond&&!ctx.CONDIZIONI.map(c=>c.k).includes(p.cond)).map(p=>p.cond));
 
+console.log('\n— DISCIPLINE —');
+{ const V=ctx.TEMPLATES.pubblico, N=ctx.TEMPLATES.lavori_pubblici, tit=T=>T.fasi.flatMap(f=>f.att.map(a=>a.t));
+  const nuovi=tit(N), persi=tit(V).filter(x=>!nuovi.includes(x)&&!ctx.IMPIANTI_GENERICHE.includes(x));
+  t('il percorso per discipline contiene tutte le attività dell opera pubblica',!persi.length,persi);
+  const kk=ctx.DISCIPLINE.map(d=>d.k);
+  t('ogni fase ha una disciplina esistente',N.fasi.every(f=>kk.includes(f.disc)),N.fasi.filter(f=>!kk.includes(f.disc)).map(f=>f.k));
+  t('ogni disciplina ha almeno una fase',kk.every(k=>N.fasi.some(f=>f.disc===k)),kk.filter(k=>!N.fasi.some(f=>f.disc===k)));
+  t('chiavi delle fasi senza doppioni',new Set(N.fasi.map(f=>f.k)).size===N.fasi.length,null);
+  const senza=Object.keys(ctx.TEMPLATES).filter(k=>k!=='vuoto'&&k!=='lavori_pubblici').flatMap(k=>ctx.TEMPLATES[k].fasi.filter(f=>!ctx.discDaChiave(f.k)).map(f=>k+':'+f.k));
+  t('le fasi di tutti i percorsi hanno la loro disciplina',!senza.length,senza);
+  t('anche la fase importata',ctx.discDaChiave('avvio_interno')==='gestione'&&ctx.discDaChiave('avvio_lavori_pubblici')==='gestione'&&ctx.discDaChiave('generale')==='',ctx.discDaChiave('avvio_interno'));
+  const p=ctx.pianifica('lavori_pubblici',ctx.COND_LAVORI_PUBBLICI,'2026-01-07'), ini=k=>p.fasi.find(f=>f.fase_key===k).data_inizio;
+  t('le discipline dell esecutivo partono insieme',ini('esecutivo')===ini('es_strutture')&&ini('esecutivo')===ini('es_coerenza'),null);
+  t('la verifica comincia dopo l esecutivo',ini('verifica')>ini('esecutivo'),null);
+  [['Progetto degli impianti elettrici','elettrici'],['Pratica antincendio VVF','antincendio'],['Calcolo strutturale','strutture'],['Rilievo','preliminari'],
+   ['Relazione legge 10','meccanici'],['Progetto architettonico','architettonica'],['Qualcosa','']].forEach(x=>t('disciplina di «'+x[0]+'»',ctx.indovinaDisciplina(x[0])===x[1],ctx.indovinaDisciplina(x[0])));
+  const rr=ctx.dividiRata({descrizione:'Acconto — 50% dei punti 1A, 1B',righe:[{voce:'A',importo:1,disciplina:'strutture'},{voce:'B',importo:2,disciplina:'preliminari'}]});
+  t('la rata si divide, una disciplina per scaglione',rr.length===2&&rr[0].disciplina==='preliminari'&&rr[0].righe.length===1,rr);
+}
 console.log('\n— PIANIFICAZIONE —');
 const full=ctx.CONDIZIONI.map(c=>c.k);
 const p1=ctx.pianifica('privato',full,'2026-01-07');

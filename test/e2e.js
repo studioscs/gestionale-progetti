@@ -111,9 +111,15 @@ function launchOpts(){
     await p.click('#mp-next'); must((await p.textContent('#mp-step')).includes('2 di 3'));
   });
   await t('step 2 sceglie template',async()=>{
-    must(await p.isVisible('[data-tpl="privato"]'));
-    await p.click('[data-tpl="pubblico"]'); await p.click('[data-tpl="privato"]');
-    must((await p.getAttribute('[data-tpl="privato"]','class')).includes('on'));
+    const kk=await p.evaluate(()=>[...document.querySelectorAll('[data-tpl]')].map(x=>x.dataset.tpl));
+    must(kk.join()==='lavori_pubblici,vuoto','scelte proposte: '+kk.join());
+    await p.click('[data-tpl="lavori_pubblici"]');
+    must((await p.getAttribute('[data-tpl="lavori_pubblici"]','class')).includes('on'));
+    must(await p.evaluate(()=>COND_LAVORI_PUBBLICI.every(k=>WZ.conds.includes(k))),'i lavori pubblici non partono completi');
+    await p.click('[data-tpl="vuoto"]');
+    must(await p.evaluate(()=>WZ.conds.length)===0,'la basica non parte vuota');
+    /* il percorso privato non si sceglie piu' da qui, ma le commesse che ce l'hanno restano: i test sotto lo usano */
+    await p.evaluate(()=>scegliPercorso('privato'));
     await p.click('#mp-next');
   });
   await t('step 3 riepilogo si aggiorna al click condizione',async()=>{
@@ -3214,17 +3220,17 @@ function launchOpts(){
   });
 
   // --- SOLA DIREZIONE LAVORI: SAL, VARIANTI, QUOTA DI ONORARIO ---
-  await t('il template sola DL/CSE è offerto nel wizard',async()=>{
+  await t('il percorso sola DL/CSE non è più fra le scelte, ma funziona ancora',async()=>{
     await p.click('.sn[data-page="projects"]'); await p.waitForTimeout(400);
     await p.click('[data-act="newproj"]'); await p.waitForSelector('#m-proj.show');
     await p.fill('#w-name','DL Palestra comunale');
     await p.fill('#w-cli','Comune di Recanati');
     await p.fill('#w-lav','1000000'); await p.fill('#w-cdl','40000');
     await p.click('#mp-next'); await p.waitForTimeout(200);
-    must(await p.locator('[data-tpl="dl_cse"]').count()===1,'template assente');
+    must(await p.locator('[data-tpl="dl_cse"]').count()===0,'il percorso DL si sceglie ancora da qui');
   });
   await t('il template DL non genera fasi di progettazione',async()=>{
-    await p.click('[data-tpl="dl_cse"]'); await p.waitForTimeout(200);
+    await p.evaluate(()=>scegliPercorso('dl_cse')); await p.waitForTimeout(200);
     await p.click('#mp-next'); await p.click('#mp-save'); await p.waitForTimeout(2000);
     const fasi=await p.evaluate(()=>{
       const pr=__DB.projects.find(x=>x.name==='DL Palestra comunale');
@@ -3901,6 +3907,136 @@ function launchOpts(){
     await p.selectOption('#p-resp',''); 
     await p.evaluate(async x=>{ for(const id of [x.a,x.b]) await SB.from('projects').delete().eq('id',id); S.presp=''; await loadAll(true); },x);
   });
+
+  /* ---------------- DISCIPLINE (060) ---------------- */
+  let DPID=null;
+  await t('lavori pubblici: le fasi nascono divise per disciplina, le discipline corrono insieme',async()=>{
+    const g=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
+      const {data}=await SB.from('projects').insert({codice:'DIS_01',name:'DIS_01_SCUOLA',status:'attivo',client:'Comune',template_key:'lavori_pubblici',
+        condizioni:COND_LAVORI_PUBBLICI,start_date:'2026-03-02'}).select().single();
+      await generaStruttura(data.id,'lavori_pubblici',COND_LAVORI_PUBBLICI,'2026-03-02'); await loadAll(true);
+      S.vistaFasi='semplice'; S.ordineFasi='disciplina'; goProject(data.id,'avanzamento');
+      const ff=fasiOf(data.id), x=k=>ff.find(f=>f.fase_key===k);
+      return {pid:data.id, senza:ff.filter(f=>!f.disciplina).length, insieme:x('pfte').data_inizio===x('pfte_strutture').data_inizio,
+        testate:[...document.querySelectorAll('#page .ds-t')].map(e=>e.firstChild.textContent), n:ff.length, fs:document.querySelectorAll('#page .fs').length}; });
+    DPID=g.pid;
+    must(!g.senza&&g.insieme,'fasi: '+JSON.stringify(g));
+    must(g.testate.length===13&&/Opere preliminari/.test(g.testate[0])&&/Architettonica/.test(g.testate[1]),'gruppi: '+g.testate.join(' | '));
+    must(g.fs===g.n,'non tutte le fasi sono in elenco: '+g.fs+' su '+g.n);
+  });
+  await t('le fasi si vedono per disciplina o in ordine di tempo, nella vista semplice e in quella dettagliata',async()=>{
+    await p.click('[data-ordinefasi="cronologico"]'); await p.waitForTimeout(200);
+    const c=await p.evaluate(()=>({ds:document.querySelectorAll('#page .ds').length, date:sezioniFasi(S.projId)[0].fasi.map(f=>f.data_inizio)}));
+    must(!c.ds&&c.date.every((d,i)=>!i||d>=c.date[i-1]),'ordine di tempo: '+JSON.stringify(c));
+    await p.click('[data-vistafasi="dettaglio"]'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>!document.querySelector('#page .ds')&&document.querySelectorAll('#page .grp').length>10),'dettagliata in ordine di tempo');
+    await p.click('[data-ordinefasi="disciplina"]'); await p.waitForTimeout(200);
+    must(await p.evaluate(()=>document.querySelectorAll('#page .ds .grp').length>10),'dettagliata per disciplina');
+    await p.click('[data-vistafasi="semplice"]'); await p.waitForTimeout(200);
+  });
+  await t('responsabile di disciplina dalla vista semplice: risponde delle sue fasi',async()=>{
+    const u=await p.evaluate(()=>activeProfs().find(x=>x.id!==S.me.id).id);
+    await p.selectOption('[data-discresp="strutture"]',u); await p.waitForTimeout(500);
+    const g=await p.evaluate(([pid,u])=>{ const f=fasiOf(pid).find(x=>x.fase_key==='es_strutture'), t=tasksFase(f.id).find(x=>!x.assignee_id);
+      return {db:__DB.commessa_discipline.filter(a=>a.project_id===pid).map(a=>[a.disciplina,a.ruolo,a.profile_id===u].join()), tit:titolare(t).id===u, rig:riguarda(t,u)}; },[DPID,u]);
+    must(g.db.join('|')==='strutture,responsabile,true','salvato: '+JSON.stringify(g));
+    must(g.tit&&g.rig,'le attività libere della disciplina non sono del responsabile');
+  });
+  await t('squadra della disciplina: interni a mesi × stipendio, esterni a contratto, percentuali',async()=>{
+    const u=await p.evaluate(async pid=>{ const u=respDisciplina(pid,'strutture');
+      await SB.from('profili_costi').delete().eq('profile_id',u);
+      await SB.from('profili_costi').insert({profile_id:u,costo_orario_lordo:null,costo_orario_netto:null,stipendio_mensile:3000,valido_dal:'2020-01-01'});
+      await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Strutture',imponibile:20000,stato:'emessa',data_fattura:'2026-05-01',ordine:1,disciplina:'strutture'});
+      await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Da assegnare',imponibile:1000,stato:'da_emettere',ordine:2});
+      await loadAll(true); render(); return u; },DPID);
+    await p.click('.ds-h [data-disc="strutture"]'); await p.waitForSelector('#m-disc.show',{timeout:3000});
+    must(await p.inputValue('[data-dsi="0"][data-k="profile_id"]')===u,'il responsabile non è già scritto');
+    await p.fill('[data-dsi="0"][data-k="percentuale"]','60'); await p.fill('[data-dsi="0"][data-k="mesi"]','1.5');
+    await p.click('[data-dsadd]'); await p.selectOption('[data-dsi="1"][data-k="tipo"]','esterno');
+    await p.fill('[data-dsi="1"][data-k="esterno"]','Studio Esterno'); await p.fill('[data-dsi="1"][data-k="percentuale"]','30');
+    await p.fill('[data-dsi="1"][data-k="costo_contratto"]','2500');
+    must(/sommano 90%/.test(await p.textContent('#mdi-tot')),'non avvisa delle percentuali');
+    await p.fill('[data-dsi="1"][data-k="percentuale"]','40');
+    must(!/sommano/.test(await p.textContent('#mdi-tot')),'avvisa anche con 100%');
+    await p.click('#mdi-ok'); await p.waitForTimeout(700);
+    const g=await p.evaluate(([pid,u])=>{ const c=contoDiscipline(pid).find(x=>x.k==='strutture'), k=costoCommessa(pid), r=k.perPersona[u];
+      return {costo:c.costo,ric:c.ricavo,resta:c.margine,riga:r&&r.lordo,mesi:r&&r.mesi,est:k.esterni.map(e=>e.nome+' '+e.costo).join(), lordo:k.lordo, chiuso:!document.querySelector('#m-disc.show')}; },[DPID,u]);
+    must(g.chiuso&&g.costo===7000&&g.ric===20000&&g.resta===13000,'conto della disciplina: '+JSON.stringify(g));
+    must(g.riga===4500&&g.mesi===1.5&&/Studio Esterno 2500/.test(g.est),'costo della commessa: '+JSON.stringify(g));
+  });
+  await t('conto per disciplina: lo scaglione senza disciplina si assegna da lì',async()=>{
+    await p.evaluate(pid=>goProject(pid,'ore'),DPID); await p.waitForTimeout(300);
+    must(/Scaglioni senza disciplina/.test(await p.textContent('#conto-disc')),'non elenca lo scaglione da assegnare');
+    await p.selectOption('[data-discfatt]','architettonica'); await p.waitForTimeout(400);
+    const g=await p.evaluate(pid=>({t:el('conto-disc').textContent,d:__DB.commessa_fatture.find(f=>f.project_id===pid&&f.descrizione==='Da assegnare').disciplina}),DPID);
+    must(g.d==='architettonica'&&!/Scaglioni senza disciplina/.test(g.t),JSON.stringify(g));
+  });
+  await t('un collaboratore vede chi lavora nella disciplina ma non percentuali e costi',async()=>{
+    const g=await p.evaluate(pid=>{ const r=S.prof.role, v=S.prof.vede_tutto; S.prof.role='collaboratore'; S.prof.vede_tutto=false;
+      goProject(pid,'avanzamento'); apriDisciplina(pid,'strutture');
+      const x={t:el('page').textContent, m:el('mdi-body').innerHTML, conto:disciplinePanel(pid)}; closeM('m-disc');
+      S.prof.role=r; S.prof.vede_tutto=v; render(); return x; },DPID);
+    must(/Studio Esterno/.test(g.t),'non vede i nomi');
+    must(!/percentuale|costo_contratto|mdi-tot/.test(g.m)&&!g.conto&&!/ricavo/.test(g.t),'vede dati economici');
+  });
+  await t('scaglione: la disciplina si sceglie sullo scaglione e sulla singola voce',async()=>{
+    await p.evaluate(pid=>{ goProject(pid,'fatture'); openFatt(S.fatture.find(f=>f.project_id===pid&&f.descrizione==='Da assegnare').id); },DPID);
+    await p.waitForSelector('#m-fatt.show',{timeout:3000});
+    must(await p.inputValue('#fa-disc')==='architettonica','non mostra la disciplina');
+    await p.selectOption('#fa-disc','acustica');
+    const k=await p.evaluate(()=>disciplinaScelta());
+    must(k==='acustica','scelta non letta: '+k);
+    await p.evaluate(()=>closeM('m-fatt'));
+  });
+  await t('opera pubblica già avviata: si divide per disciplina senza perdere attività, stati e scaglioni',async()=>{
+    const g=await p.evaluate(async()=>{ const cc=COND_LAVORI_PUBBLICI;
+      const {data}=await SB.from('projects').insert({codice:'DIS_02',name:'DIS_02_VECCHIA',status:'attivo',client:'Comune',template_key:'pubblico',condizioni:cc,start_date:'2026-03-02'}).select().single();
+      const pid=data.id; await generaStruttura(pid,'pubblico',cc,'2026-03-02'); await loadAll(true);
+      const pf=fasiOf(pid).find(f=>f.fase_key==='pfte'), es=fasiOf(pid).find(f=>f.fase_key==='esecutivo');
+      await SB.from('commessa_fasi').update({stato:'completata',data_completamento:'2026-05-01'}).eq('id',pf.id);
+      const tt=S.tasks.filter(t=>t.project_id===pid); const ill=tt.find(t=>t.title.startsWith('b) Relazioni specialistiche')||t.commessa_fase_id===es.id);
+      await SB.from('tasks').update({status:'in_corso',assignee_id:S.me.id}).eq('id',ill.id);
+      await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Esecutivo',imponibile:100,stato:'da_emettere',ordine:1,commessa_fase_id:es.id});
+      await loadAll(true); goProject(pid,'avanzamento');
+      const btn=!!document.querySelector('[data-act="riorganizza"]'); const ids=tt.map(t=>t.id), togli=pianoRiorganizza(pid).togli.map(t=>t.id);
+      window.confirm=()=>true; await riorganizzaPerDisciplina(pid);
+      const dopo=S.tasks.filter(t=>t.project_id===pid), i2=byId(S.tasks,ill.id), pfs=fasiOf(pid).find(f=>f.fase_key==='pfte_strutture');
+      const strut=fasiOf(pid).find(f=>f.fase_key==='es_strutture');
+      return {btn, persi:ids.filter(id=>togli.indexOf(id)<0&&!dopo.some(t=>t.id===id)).length, stato:i2.status, ass:i2.assignee_id===S.me.id,
+        tpl:byId(S.projects,pid).template_key, esId:fasiOf(pid).some(f=>f.id===es.id&&f.fase_key==='esecutivo'), scag:S.fatture.find(f=>f.project_id===pid).commessa_fase_id===es.id,
+        pfs:!!pfs, strut:strut&&tasksFase(strut.id).length, attivo:byId(S.projects,pid).status,
+        doppi:dopo.length-new Set(dopo.map(t=>t.commessa_fase_id+t.title)).size, diff:differenzaStruttura(pid,'lavori_pubblici',cc,'2026-03-02').attNuove.length}; });
+    must(g.btn&&!g.persi&&g.stato==='in_corso'&&g.ass&&g.esId&&g.scag,'perso qualcosa: '+JSON.stringify(g));
+    must(g.tpl==='lavori_pubblici'&&g.strut>0&&!g.pfs&&g.attivo==='attivo'&&!g.doppi,'riorganizzazione: '+JSON.stringify(g));
+    must(g.diff===0,'dopo la divisione il modulo propone ancora aggiunte: '+g.diff);
+  });
+  await t('preventivo vecchio: si aggiungono le discipline; la commessa nasce con le sue fasi per disciplina',async()=>{
+    const id=await p.evaluate(async()=>{ const {data}=await SB.from('preventivi').insert({anno:2026,progressivo:955,stato:'accettato',cliente_nome:'VERDI ANNA',data:'2026-03-01',
+        voci:[{descrizione:'Progetto strutturale: relazione di calcolo\ne tavole',importo:2000,quantita:1},{descrizione:'Rilievo dello stato di fatto',importo:500,quantita:1},{descrizione:'Prestazione varia',importo:300,quantita:1}],
+        articoli:[]}).select().single(); await loadAll(true); go('preventivi'); openPreventivo(data.id); return data.id; });
+    await p.waitForSelector('[data-pvvdisc]',{timeout:3000});
+    await p.click('[data-pvvdisc]'); await p.waitForTimeout(150);
+    const v=await p.evaluate(()=>PV.voci.map(x=>x.disciplina||''));
+    must(v.join()==='strutture,preliminari,','proposte: '+v.join());
+    await p.selectOption('[data-pvv="2"][data-k="disciplina"]','cam');
+    await p.evaluate(()=>salvaPreventivo()); await p.waitForTimeout(600);
+    must(await p.evaluate(id=>__DB.preventivi.find(x=>x.id===id).voci.map(x=>x.disciplina).join(),id)==='strutture,preliminari,cam','disciplina non salvata');
+    const g=await p.evaluate(async id=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      commessaDaPreventivo(id); await new Promise(r=>setTimeout(r,300)); el('w-sez').value='progetti'; el('w-cod').value='DIS_03';
+      await wzSave(); await new Promise(r=>setTimeout(r,600));
+      const pid=__DB.preventivi.find(x=>x.id===id).project_id; return {tpl:(byId(S.projects,pid)||{}).template_key, ff:fasiOf(pid).map(f=>f.disciplina+':'+f.nome)}; },id);
+    must(g.tpl==='vuoto'&&g.ff.join('|')==='preliminari:Rilievo dello stato di fatto|strutture:Progetto strutturale|cam:Prestazione varia','fasi: '+JSON.stringify(g));
+  });
+  await t('fase scritta a mano e responsabile di commessa fra i soci',async()=>{
+    await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); goProject(S.projects.find(x=>x.codice==='DIS_03').id,'avanzamento'); });
+    await p.waitForTimeout(200); await p.click('[data-act="nuovafase"]'); await p.fill('#nf-nome','Prova di carico'); await p.selectOption('#nf-disc','strutture');
+    await p.click('#nf-ok'); await p.waitForTimeout(500);
+    must(await p.evaluate(()=>fasiOf(S.projId).some(f=>f.nome==='Prova di carico'&&f.disciplina==='strutture')),'fase non creata');
+    const g=await p.evaluate(()=>{ openNewProj(); const v=[...el('w-own').options].map(o=>o.value).filter(Boolean); closeM('m-proj'); return {v,s:sociTecnici()}; });
+    must(g.v.length&&g.v.every(x=>g.s.includes(x)),'il responsabile di commessa non è fra i soci: '+JSON.stringify(g));
+    /* il preventivo di prova non deve spostare la numerazione degli altri test */
+    await p.evaluate(async()=>{ await SB.from('preventivi').delete().eq('progressivo',955); await loadAll(true); });
+  });
   await t('fasi: importare da più percorsi in una commessa libera, vista semplice, completare e informare il cliente',async()=>{
     const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
       const {data}=await SB.from('projects').insert({codice:'FS_01',name:'FS_01_LIBERA',status:'attivo',client:'Comune di Prova',template_key:'vuoto',
@@ -3909,18 +4045,18 @@ function launchOpts(){
     await p.waitForTimeout(300);
     must(await p.isVisible('[data-act="importafasi"]'),'manca Importa fasi');
     await p.click('[data-act="importafasi"]'); await p.waitForSelector('#m-impfasi.show',{timeout:3000});
-    await p.evaluate(()=>{ document.querySelector('[data-impfase="pubblico|avvio"]').click(); document.querySelector('[data-impfase="pubblico|dl"]').click();
+    await p.evaluate(()=>{ document.querySelector('[data-impfase="lavori_pubblici|avvio"]').click(); document.querySelector('[data-impfase="lavori_pubblici|dl"]').click();
       document.querySelector('[data-impfase="interno|avvio"]').click(); });
     await p.click('#mif-ok'); await p.waitForTimeout(1200);
     const g=await p.evaluate(pid=>fasiOf(pid).map(f=>({k:f.fase_key,n:f.nome,a:tasksFase(f.id).length,tk:tasksFase(f.id).every(t=>!t.template_key)})),pid);
     must(g.length===4,'fasi dopo l importazione: '+JSON.stringify(g));
     must(g.some(f=>f.k==='dl'&&f.a>0),'la fase a condizione (Direzione lavori) non è stata importata');
-    must(g.some(f=>f.k==='avvio_pubblico'&&/— Opera pubblica$/.test(f.n)),'due fasi «avvio» si sono mescolate: '+JSON.stringify(g));
+    must(g.some(f=>f.k==='avvio_lavori_pubblici'&&/— Lavori pubblici/.test(f.n)),'due fasi «avvio» si sono mescolate: '+JSON.stringify(g));
     must(g.every(f=>!/^\d+\./.test(f.n)),'i nomi portano ancora il numero del percorso');
     must(g.every(f=>f.tk),'le attività importate non valgono come aggiunte a mano');
     /* importare di nuovo le stesse non duplica */
     await p.click('[data-act="importafasi"]'); await p.waitForSelector('#m-impfasi.show',{timeout:3000});
-    await p.evaluate(()=>document.querySelector('[data-impfase="pubblico|dl"]').click());
+    await p.evaluate(()=>document.querySelector('[data-impfase="lavori_pubblici|dl"]').click());
     await p.click('#mif-ok'); await p.waitForTimeout(800);
     must(await p.evaluate(pid=>fasiOf(pid).length,pid)===4,'reimportando la stessa fase si duplica');
     /* vista semplice: una riga per fase, attività nascoste */
@@ -4613,9 +4749,12 @@ function launchOpts(){
         righe:ff.map(f=>__DB.commessa_fattura_righe.filter(r=>r.fattura_id===f.id).length),
         sommaRighe:__DB.commessa_fattura_righe.filter(r=>ff.some(f=>f.id===r.fattura_id)).reduce((a,r)=>a+Number(r.importo),0),
         contr:ff.every(f=>!!f.contratto_id), ancora:!!document.querySelector('[data-act="fattprev"]')}; },pid);
-    must(g.n===2,'scaglioni creati: '+JSON.stringify(g));
+    /* due rate × due discipline (rilievo, architettonica): ogni scaglione è di una sola */
+    must(g.n===4,'scaglioni creati: '+JSON.stringify(g));
+    const dd=await p.evaluate(pid=>__DB.commessa_fatture.filter(f=>f.project_id===pid).sort((a,b)=>a.ordine-b.ordine).map(f=>f.disciplina),pid);
+    must(dd.join()==='preliminari,architettonica,preliminari,architettonica','discipline degli scaglioni: '+dd.join());
     must(/^Acconto alla firma/.test(g.desc[0])&&g.prev[0]===await p.evaluate(()=>todayISO()),'acconto alla firma: '+JSON.stringify(g));
-    must(Math.abs(g.sommaRighe-tot)<0.01&&Math.abs(g.imp[0]+g.imp[1]-tot)<0.01&&Math.abs(g.imp[0]-tot/2)<0.02,
+    must(Math.abs(g.sommaRighe-tot)<0.01&&Math.abs(g.imp.reduce((a,x)=>a+x,0)-tot)<0.01&&Math.abs(g.imp[0]+g.imp[1]-tot/2)<0.02,
       'importi: '+JSON.stringify(g)+' su '+tot);
     must(g.righe.every(n=>n>=1),'gli scaglioni non hanno le loro voci: '+JSON.stringify(g.righe));
     must(g.contr,'scaglioni non legati all incarico del contratto');

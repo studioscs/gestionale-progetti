@@ -10,7 +10,8 @@
     profili_costi:[], enti_pa:[], commessa_sal:[], commessa_varianti:[], task_messaggi:[],
     commessa_contratti:[], commessa_fattura_righe:[], commessa_spese:[], costi_generali:[],
     preventivi:[], preventivo_modelli:[], pratiche_catalogo:[],
-    studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[]
+    studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[],
+    commessa_discipline:[], commessa_discipline_costi:[]
   };
   window.__DB=DB;
   /* Colonne che il database NON ha: simula una migrazione non eseguita, come fa
@@ -41,6 +42,8 @@
     preventivi:['anno','progressivo','data','stato','voci','articoli'],
     preventivo_modelli:['chiave','nome','voci','articoli'],
     pratiche_catalogo:['chiave','tipo','ordine','procura','attivo'],
+    commessa_discipline:['project_id','disciplina','ruolo'],
+    commessa_discipline_costi:['assegnazione_id'],
     profili_costi:['profile_id','valido_dal']
   };
   /* VINCOLI DI COERENZA, come li dichiara il database vero. Senza, in
@@ -321,6 +324,9 @@
             DB[table]=DB[table].filter(r=>!flt.every(f=>f(r)));
             if(table==='commessa_contratti') tolti.forEach(c=>ricalcolaImporto(c.project_id));
             if(table==='commessa_fattura_righe') tolti.forEach(r=>ricalcolaImponibile(r.fattura_id));
+            /* cascade della 060: tolta la persona dalla disciplina, via i suoi costi */
+            if(table==='commessa_discipline') tolti.forEach(d=>{ DB.commessa_discipline_costi=
+              DB.commessa_discipline_costi.filter(r=>r.assegnazione_id!==d.id); });
             /* cascade: cancellando lo scaglione spariscono le sue righe */
             if(table==='commessa_fatture') tolti.forEach(f=>{ DB.commessa_fattura_righe=
               DB.commessa_fattura_righe.filter(r=>r.fattura_id!==f.id); });

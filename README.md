@@ -77,6 +77,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 56. [`sql/057_economia_solo_amministrazione.sql`](sql/057_economia_solo_amministrazione.sql) — scaglioni, fatture, contratti, SAL, varianti e spese anticipate: li legge solo l'amministrazione (e il commercialista), li scrive solo l'amministrazione
 57. [`sql/058_password_senza_email.sql`](sql/058_password_senza_email.sql) — utenti e password senza email: l'amministratore crea un utente o gli dà una password provvisoria dal gestionale (al primo accesso se ne sceglie una propria)
 58. [`sql/059_commenti_visibilita.sql`](sql/059_commenti_visibilita.sql) — i vecchi commenti delle attività (`task_comments`) li legge solo chi vede la commessa, non più chiunque abbia fatto l'accesso
+59. [`sql/060_discipline.sql`](sql/060_discipline.sql) — discipline delle commesse: disciplina su fasi, scaglioni e voci, responsabile e collaboratori interni ed esterni, percentuali, mesi e costi (solo amministrazione), stipendio mensile delle persone
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -215,7 +216,10 @@ Ruoli: `viewer` (legge) · `collaboratore` (modifica) · `admin` (modifica + eli
 
 ## Percorsi di lavoro precaricati
 
-Otto template, 63 fasi e 482 attività complessive, ciascuna con il riferimento
+Per una commessa **nuova** si sceglie fra **Lavori pubblici** (per discipline) e
+**Commessa libera (basica)**, vedi [Le fasi per disciplina](#le-fasi-per-disciplina-migrazione-060).
+Gli altri percorsi restano per le commesse che li hanno e per «Importa fasi».
+Ogni attività ha il riferimento
 normativo e con la nota su **che cosa deve contenere**.
 
 | Template | Fasi | Copre |
@@ -721,8 +725,8 @@ in blocco) e propone subito l'**informativa al cliente**.
 fasi da uno o più percorsi — opera pubblica, edilizia privata, CILA, strutture,
 vincoli, sismica, DL e CSE — e arrivano in fondo con le loro attività. Una fase
 già presente con lo stesso nome non si ripete; una diversa con lo stesso nome
-interno si aggiunge con il nome del percorso («Avvio e programmazione — Opera
-pubblica»). Le fasi «a condizione» (es. Direzione lavori) si importano se
+interno si aggiunge con il nome del percorso («Avvio e programmazione — Lavori
+pubblici…»). Le fasi «a condizione» (es. Direzione lavori) si importano se
 scelte. Le attività importate valgono come aggiunte a mano: «Aggiorna percorso»
 non le tocca.
 
@@ -732,6 +736,48 @@ della fase …», testo con la data, le attività svolte e la fase successiva,
 firma del responsabile — che si corregge e poi si **scarica in PDF** su carta
 intestata dello studio o si manda con **Prepara email** (email del committente,
 copia al responsabile, PDF allegato).
+
+### Le fasi per disciplina (migrazione 060)
+
+**Commessa nuova: due sole scelte.** «Lavori pubblici» (percorso completo, con
+PFTE ed esecutivo divisi per disciplina e tutte le condizioni accese) oppure
+«Commessa libera (basica)», che nasce vuota: poi si usa «＋ Importa fasi» o
+«＋ Fase». I vecchi percorsi restano per le commesse che li hanno e per
+l'importazione.
+
+**Le discipline**: opere preliminari, architettonica, strutture, impianti
+elettrici, antincendio, meccanici (termici e idrico-sanitari), fognari,
+acustica, CAM, BIM, controllo di coerenza generale; più due gruppi per quello
+che non è progettazione: direzione lavori e sicurezza, gestione (incarico,
+enti, gara, chiusura). Le fasi nate prima prendono la disciplina dal loro tipo
+(`DISC_FASE`): si cambia con ⚙ sulla fase.
+
+**Due ordini**, sia nella vista semplice sia in quella dettagliata: «Per
+disciplina» e «In ordine di tempo».
+
+**Chi**: il responsabile di commessa è uno dei soci (chi ha «Socio tecnico» in
+Utenti); ogni disciplina ha il suo responsabile, scelto dalla sua riga, e con
+«👥 Squadra» i collaboratori, dello studio o esterni. Chi ha una disciplina
+vede la commessa; le attività non assegnate sono del responsabile di fase o,
+se manca, di quello di disciplina.
+
+**Quanto** (solo amministrazione): percentuale del lavoro di ciascuno; per gli
+interni i **mesi pieni** lavorati × lo **stipendio mensile** (Utenti ›
+Modifica; se manca, costo orario × ore del giorno × 21); per gli esterni il
+costo da contratto. In «Ore» la tabella «Quanto rende e quanto costa ogni
+disciplina» confronta il costo con gli scaglioni di quella disciplina. Se per
+una persona sono scritti i mesi, nel costo della commessa sostituiscono le sue
+ore, per non contarla due volte.
+
+**Opere pubbliche già avviate**: in Avanzamento c'è «Dividi per disciplina».
+Sposta le attività nella disciplina giusta con stato, assegnatario e messaggi;
+non stacca gli scaglioni e non aggiunge lavoro alle fasi già chiuse.
+
+**Dal preventivo**: ogni voce ha la sua disciplina (anche nei preventivi
+vecchi; «Proponi le discipline» la legge dalla descrizione). Non esce sul
+documento. Creando la commessa nasce una fase per prestazione, e gli scaglioni
+proposti sono sempre **uno per disciplina**; in una commessa già fatta c'è
+«＋ Fasi dal preventivo».
 
 ### Scaglioni agganciati alle fasi
 
@@ -1768,6 +1814,10 @@ Come si legge una riga:
 Provato sui cinque modelli e sulle modalità di pagamento scritte a mano nei
 preventivi dello studio. Dopo la creazione gli scaglioni si correggono come gli
 altri; tipologia ISA e anno si scelgono quando si fattura.
+
+**Una disciplina per scaglione** (060): la rata che copre più discipline si
+divide, così si sa quanto rende ciascuna. La disciplina è quella della voce del
+preventivo o, se manca, quella che si capisce dalla descrizione.
 
 ### Il committente entra in anagrafica
 
