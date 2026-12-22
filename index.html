@@ -1960,7 +1960,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.22.3';
+const VERSIONE = '2026.12.22.4';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -3251,7 +3251,7 @@ vuoto: {
    disciplina: sono le «fasi generali», seguite dal responsabile di commessa.
    =========================================================================== */
 const DISCIPLINE = [
-  { k:'preliminari',    l:'Opere preliminari',              ic:'🔎', d:'rilievo, indagini, accesso agli atti' },
+  { k:'preliminari',    l:'Prestazioni preliminari',        ic:'🔎', d:'accesso atti, indagini, rilievi', dett:1 },
   { k:'architettonica', l:'Architettonica — opere edili',   ic:'🏠', d:'progetto architettonico e opere edili' },
   { k:'strutture',      l:'Strutture',                      ic:'🏗️', d:'calcolo, elaborati e pratica sismica' },
   { k:'elettrici',      l:'Impianti elettrici',             ic:'⚡', d:'elettrici, speciali, fotovoltaico' },
@@ -3262,13 +3262,14 @@ const DISCIPLINE = [
   { k:'cam',            l:'CAM',                            ic:'🌱', d:'criteri ambientali minimi' },
   { k:'bim',            l:'BIM',                            ic:'🧊', d:'modelli informativi' },
   { k:'coerenza',       l:'Controllo di coerenza generale', ic:'🧩', d:'coordinamento fra le discipline' },
-  { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' }
+  { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' },
+  { k:'catasto',        l:'Accatastamento',                 ic:'🗺️', d:'DOCFA, Pregeo, aggiornamenti catastali' }
 ];
 const discInfo = k => DISCIPLINE.find(d => d.k === k) || null;
 const discNome = k => (discInfo(k) || { l: 'Senza disciplina' }).l;
 const discOrd  = k => { const i = DISCIPLINE.findIndex(d => d.k === k); return i < 0 ? 99 : i; };
 const discOpzioni = (scelta, vuoto) => '<option value="">' + esc(vuoto || '— Disciplina da indicare —') + '</option>'
-  + DISCIPLINE.map(d => '<option value="' + d.k + '"' + (d.k === scelta ? ' selected' : '') + '>' + d.ic + ' ' + esc(d.l) + '</option>').join('');
+  + DISCIPLINE.map(d => '<option value="' + d.k + '"' + (d.k === scelta ? ' selected' : '') + '>' + d.ic + ' ' + esc(d.l + (d.dett ? ' (' + d.d + ')' : '')) + '</option>').join('');
 
 /* Le fasi nate prima della 060 non hanno la disciplina scritta: si ricava
    dal tipo di fase. Sulla fase si cambia quando si vuole (tasto ⚙). */
@@ -3278,7 +3279,8 @@ const DISC_FASE = {
   strutture:      ['strutture', 'calcolo', 'deposito', 'qualifica', 'verifiche', 'opere', 'pratica_sismica'],
   meccanici:      ['impianti', 'energetica'],
   acustica:       ['acustica'],
-  dl_sicurezza:   ['sicurezza', 'sicurezza_ese', 'dl', 'lavori', 'consegna', 'esecuzione', 'contabilita', 'varianti']
+  dl_sicurezza:   ['sicurezza', 'sicurezza_ese', 'dl', 'lavori', 'consegna', 'esecuzione', 'contabilita', 'varianti'],
+  catasto:        ['accatastamento']
 };
 function discDaChiave(chiave) {
   const k = String(chiave || '');
@@ -3293,6 +3295,7 @@ const discFase = f => f ? (discInfo(f.disciplina) ? f.disciplina : discDaChiave(
 /* La disciplina di una prestazione, letta dalla sua descrizione: e' una
    proposta, si conferma o si cambia nel preventivo. */
 const DISC_PAROLE = [
+  ['catasto',        /accatast|(aggiornament|variazion)\w* catast|docfa|pregeo|frazionament|tipo mappale/i],
   ['antincendio',    /antincend|vigili del fuoco|\bvvf\b|\bcpi\b/i],
   ['acustica',       /acustic/i],
   ['cam',            /\bcam\b|criteri ambientali/i],
@@ -3302,8 +3305,9 @@ const DISC_PAROLE = [
   ['meccanici',      /termic|termotec|meccanic|idric|idraulic|climatizz|riscald|energetic|legge 10\b|\bape\b/i],
   ['strutture',      /struttur|sismic|genio civile|cemento armato|fondazion|collaudo statico/i],
   ['dl_sicurezza',   /direzione (dei )?lavori|sicurezza|\bcse\b|\bcsp\b|\bpsc\b|contabilit/i],
-  ['preliminari',    /riliev|accesso (agli )?atti|indagin|geolog|sopralluog|stato legittimo|studio preliminare/i],
-  ['architettonica', /catast|docfa|agibilit|architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i]
+  ['preliminari',    /riliev|accesso (agli )?atti|accesso e acquisizione|indagin|geolog|sopralluog|stato legittimo|studio preliminare/i],
+  ['catasto',        /catast/i],
+  ['architettonica', /agibilit|architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i]
 ];
 const DISC_MODELLO = { strutture: 'strutture', architettonico: 'architettonica' };
 const indovinaDisciplina = t => (DISC_PAROLE.find(x => x[1].test(String(t || ''))) || [''])[0];
@@ -3342,6 +3346,7 @@ TEMPLATES.lavori_pubblici = (() => {
         pSic = da('pfte', /^o\) Piano di sicurezza/), pCoe = da('pfte', /^Verifica di completezza|^Trasmissione/);
   const eStr = da('esecutivo', /strutturali$|delle strutture$/), eSic = da('esecutivo', /piano di sicurezza|^Fascicolo con le/),
         eCoe = da('esecutivo', /^Verifica di/);
+  const cat = da('collaudo', /^Aggiornamento catastale/);
   const fase = (k, disc, nome, ic, dur, att, x) => Object.assign({ k, disc, nome, ic, dur, att }, x || {});
   const come = (k, disc, nome, x) => { const f = vecchia(k); return Object.assign({ k, disc, nome, ic: f.ic, dur: f.dur, desc: f.desc,
     cond: f.cond, att: da(k) }, x || {}); };
@@ -3352,7 +3357,7 @@ TEMPLATES.lavori_pubblici = (() => {
       + 'direzione lavori e collaudo, con PFTE ed esecutivo divisi per disciplina, ciascuna con il suo responsabile.',
     fasi: [
       come('avvio', null, 'Avvio e programmazione'),
-      fase('prelim', 'preliminari', 'Rilievi, indagini e accesso agli atti', '🔎', 25, prelim, { base: 'enti' }),
+      fase('prelim', 'preliminari', 'Prestazioni preliminari — accesso atti, indagini, rilievi', '🔎', 25, prelim, { base: 'enti' }),
       come('enti', null, 'Enti coinvolti e documentazione per i pareri', { par: 1 }),
       come('pfte', 'architettonica', 'PFTE — architettonico e opere edili'),
       fase('pfte_strutture', 'strutture', 'PFTE — strutture', '🏗️', 60, [
@@ -3414,6 +3419,8 @@ TEMPLATES.lavori_pubblici = (() => {
       come('verifica', null, 'Verifica e validazione'),
       come('gara', null, 'Gara e affidamento'),
       come('dl', 'dl_sicurezza', 'Direzione lavori ed esecuzione'),
+      /* il catasto viene prima dell'agibilita', che lo richiama */
+      fase('accatastamento', 'catasto', 'Accatastamento', '🗺️', 30, cat, { cond: 'catasto', base: 'collaudo' }),
       come('collaudo', null, 'Collaudo e chiusura')
     ]
   };
@@ -3846,11 +3853,13 @@ const FASI_PRATICA = {
   /* 'avvio' per ultimo: nel privato e' l'avvio del cantiere, negli altri
      percorsi l'avvio della commessa */
   cantiere: ['consegna', 'lavori', 'esecuzione', 'opere', 'dl', 'avvio'],
+  catasto:  ['accatastamento', 'chiusura', 'collaudo', 'esecuzione', 'opere', 'lavori'],
   fine:     ['chiusura', 'collaudo', 'esecuzione', 'opere', 'lavori']
 };
 const MOMENTO_PRATICA = { sis_deposito_post: 'sismica', sis_aut_post: 'sismica', sismica_aut: 'sismica',
   sismica_dep: 'sismica', denuncia_ca: 'sismica', sanatoria: 'edilizia', san_36: 'edilizia',
-  san_36bis: 'edilizia', tolleranze_sis: 'edilizia', l10: 'energia', fognatura: 'cantiere' };
+  san_36bis: 'edilizia', tolleranze_sis: 'edilizia', l10: 'energia', fognatura: 'cantiere',
+  docfa: 'catasto', pregeo: 'catasto' };
 function momentoPratica(p) {
   if (MOMENTO_PRATICA[p.k]) return MOMENTO_PRATICA[p.k];
   const o = p.ord != null ? p.ord : 50;
@@ -9054,7 +9063,7 @@ function testataDisciplina(pid, k, fasi) {
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : '') + ' · non sono di una disciplina; con ⚙ sulla fase se ne può scegliere una</span></span>'
       + '<span class="ds-r">Responsabile di commessa <b>' + (ow ? esc(un(ow)) : 'da indicare') + '</b></span></div>'; }
   const conto = vedeEco() ? contoDiscipline(pid).find(x => x.k === k) : null;
-  return '<div class="ds-h"><span class="ds-t">' + i.ic + ' ' + esc(i.l) + '<span class="ds-s">'
+  return '<div class="ds-h"><span class="ds-t">' + i.ic + ' ' + esc(i.l) + (i.dett ? ' <span style="font-weight:400">(' + esc(i.d) + ')</span>' : '') + '<span class="ds-s">'
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : 'nessuna fase')
       + (dal || al ? ' · ' + (dal ? 'dal ' + fdate(dal) : '') + (al ? ' al ' + fdate(al) : '') : '')
       + (coll.length ? ' · con ' + coll.map(a => esc(nomeAssegnato(a))).join(', ') : '')
@@ -9254,6 +9263,7 @@ function pianoRiorganizza(pid) {
   const tpl = TEMPLATES.lavori_pubblici, dove = {}, perKey = {};
   tpl.fasi.forEach(f => f.att.forEach(a => { if (a.da) dove[a.da + '|' + a.t] = f.k; }));
   IMPIANTI_GENERICHE.forEach(t => { dove['esecutivo|' + t] = 'es_meccanici'; });
+  PRATICHE_CAT.filter(x => x.k === 'docfa' || x.k === 'pregeo').forEach(x => { dove['collaudo|' + x.tipo] = 'accatastamento'; });
   fasiOf(pid).forEach(f => perKey[f.fase_key] = f);
   const chiusa = f => p.status === 'completato' || (!!f && ['completata', 'non_applicabile'].indexOf(f.stato) >= 0);
   const sposta = {}, togli = [];

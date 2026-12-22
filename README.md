@@ -745,12 +745,13 @@ PFTE ed esecutivo divisi per disciplina e tutte le condizioni accese) oppure
 «＋ Fase». I vecchi percorsi restano per le commesse che li hanno e per
 l'importazione.
 
-**Le discipline**: opere preliminari, architettonica, strutture, impianti
-elettrici, antincendio, meccanici (termici e idrico-sanitari), fognari,
-acustica, CAM, BIM, controllo di coerenza generale, più direzione lavori e
-sicurezza. Incarico, firme, enti, titoli, gara e chiusura non sono di una
-disciplina: stanno in fondo fra le **fasi generali**, seguite dal responsabile
-di commessa. Le fasi nate prima prendono la disciplina dal loro tipo
+**Le discipline**: prestazioni preliminari (accesso atti, indagini, rilievi),
+architettonica, strutture, impianti elettrici, antincendio, meccanici (termici e
+idrico-sanitari), fognari, acustica, CAM, BIM, controllo di coerenza generale,
+direzione lavori e sicurezza, accatastamento (nei lavori pubblici ha la sua
+fase, prima di collaudo e agibilità). Incarico, firme, enti, titoli, gara e
+chiusura non sono di una disciplina: stanno in fondo fra le **fasi generali**,
+seguite dal responsabile di commessa. Le fasi nate prima prendono la disciplina dal loro tipo
 (`DISC_FASE`): si cambia con ⚙ sulla fase.
 
 **Due ordini**, sia nella vista semplice sia in quella dettagliata: «Per

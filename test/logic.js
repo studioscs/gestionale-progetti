@@ -54,10 +54,12 @@ console.log('\n— DISCIPLINE —');
   t('anche la fase importata',ctx.discDaChiave('avvio_interno')===''&&ctx.discDaChiave('progetto_interno')==='architettonica'&&ctx.discDaChiave('dl_lavori_pubblici')==='dl_sicurezza'&&ctx.discDaChiave('generale')==='',ctx.discDaChiave('avvio_interno'));
   const p=ctx.pianifica('lavori_pubblici',ctx.COND_LAVORI_PUBBLICI,'2026-01-07'), ini=k=>p.fasi.find(f=>f.fase_key===k).data_inizio;
   t('le discipline dell esecutivo partono insieme',ini('esecutivo')===ini('es_strutture')&&ini('esecutivo')===ini('es_coerenza'),null);
+  const cat=p.fasi.find(f=>f.fase_key==='accatastamento'), col=p.fasi.find(f=>f.fase_key==='collaudo');
+  t('accatastamento: una fase sua, prima del collaudo, con le pratiche catastali',cat&&cat.ordine<col.ordine&&cat.att.some(a=>/Pregeo/.test(a.title))&&!col.att.some(a=>/catast|Pregeo/i.test(a.title)),[cat&&cat.att.map(a=>a.title),col.att.map(a=>a.title)]);
   t('nessuna fase nasce senza attività da fare',p.fasi.every(f=>f.att.some(a=>!a.opzionale)),p.fasi.filter(f=>!f.att.some(a=>!a.opzionale)).map(f=>f.fase_key));
   t('la verifica comincia dopo l esecutivo',ini('verifica')>ini('esecutivo'),null);
   [['Progetto degli impianti elettrici','elettrici'],['Pratica antincendio VVF','antincendio'],['Calcolo strutturale','strutture'],['Rilievo','preliminari'],
-   ['Relazione legge 10','meccanici'],['Progetto architettonico','architettonica'],['Qualcosa','']].forEach(x=>t('disciplina di «'+x[0]+'»',ctx.indovinaDisciplina(x[0])===x[1],ctx.indovinaDisciplina(x[0])));
+   ['Relazione legge 10','meccanici'],['Progetto architettonico','architettonica'],['Aggiornamento catastale','catasto'],['Accesso e acquisizione documentale presso il SUE e gli uffici catastali','preliminari'],['Agibilità','architettonica'],['Qualcosa','']].forEach(x=>t('disciplina di «'+x[0]+'»',ctx.indovinaDisciplina(x[0])===x[1],ctx.indovinaDisciplina(x[0])));
   const rr=ctx.dividiRata({descrizione:'Acconto — 50% dei punti 1A, 1B',righe:[{voce:'A',importo:1,disciplina:'strutture'},{voce:'B',importo:2,disciplina:'preliminari'}]});
   t('la rata si divide, una disciplina per scaglione',rr.length===2&&rr[0].disciplina==='preliminari'&&rr[0].righe.length===1,rr);
 }
