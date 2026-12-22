@@ -46,14 +46,15 @@ console.log('\n— DISCIPLINE —');
   const nuovi=tit(N), persi=tit(V).filter(x=>!nuovi.includes(x)&&!ctx.IMPIANTI_GENERICHE.includes(x));
   t('il percorso per discipline contiene tutte le attività dell opera pubblica',!persi.length,persi);
   const kk=ctx.DISCIPLINE.map(d=>d.k);
-  t('ogni fase ha una disciplina esistente',N.fasi.every(f=>kk.includes(f.disc)),N.fasi.filter(f=>!kk.includes(f.disc)).map(f=>f.k));
+  t('ogni fase ha una disciplina esistente o è generale',N.fasi.every(f=>!f.disc||kk.includes(f.disc)),N.fasi.filter(f=>!kk.includes(f.disc)).map(f=>f.k));
   t('ogni disciplina ha almeno una fase',kk.every(k=>N.fasi.some(f=>f.disc===k)),kk.filter(k=>!N.fasi.some(f=>f.disc===k)));
   t('chiavi delle fasi senza doppioni',new Set(N.fasi.map(f=>f.k)).size===N.fasi.length,null);
   const senza=Object.keys(ctx.TEMPLATES).filter(k=>k!=='vuoto'&&k!=='lavori_pubblici').flatMap(k=>ctx.TEMPLATES[k].fasi.filter(f=>!ctx.discDaChiave(f.k)).map(f=>k+':'+f.k));
-  t('le fasi di tutti i percorsi hanno la loro disciplina',!senza.length,senza);
-  t('anche la fase importata',ctx.discDaChiave('avvio_interno')==='gestione'&&ctx.discDaChiave('avvio_lavori_pubblici')==='gestione'&&ctx.discDaChiave('generale')==='',ctx.discDaChiave('avvio_interno'));
+  t('sono generali solo incarico, firme, pareri, titoli, gara e chiusura',senza.every(x=>/:(avvio|firme|titolo|chiusura|pareri|presentazione|enti|cds|verifica|gara|collaudo|istanze|pratica_edilizia)$/.test(x)),senza);
+  t('anche la fase importata',ctx.discDaChiave('avvio_interno')===''&&ctx.discDaChiave('progetto_interno')==='architettonica'&&ctx.discDaChiave('dl_lavori_pubblici')==='dl_sicurezza'&&ctx.discDaChiave('generale')==='',ctx.discDaChiave('avvio_interno'));
   const p=ctx.pianifica('lavori_pubblici',ctx.COND_LAVORI_PUBBLICI,'2026-01-07'), ini=k=>p.fasi.find(f=>f.fase_key===k).data_inizio;
   t('le discipline dell esecutivo partono insieme',ini('esecutivo')===ini('es_strutture')&&ini('esecutivo')===ini('es_coerenza'),null);
+  t('nessuna fase nasce senza attività da fare',p.fasi.every(f=>f.att.some(a=>!a.opzionale)),p.fasi.filter(f=>!f.att.some(a=>!a.opzionale)).map(f=>f.fase_key));
   t('la verifica comincia dopo l esecutivo',ini('verifica')>ini('esecutivo'),null);
   [['Progetto degli impianti elettrici','elettrici'],['Pratica antincendio VVF','antincendio'],['Calcolo strutturale','strutture'],['Rilievo','preliminari'],
    ['Relazione legge 10','meccanici'],['Progetto architettonico','architettonica'],['Qualcosa','']].forEach(x=>t('disciplina di «'+x[0]+'»',ctx.indovinaDisciplina(x[0])===x[1],ctx.indovinaDisciplina(x[0])));

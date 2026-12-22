@@ -1957,7 +1957,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.22.1';
+const VERSIONE = '2026.12.22.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -3243,8 +3243,8 @@ vuoto: {
    LE DISCIPLINE (migrazione 060)
    Ogni fase, ogni voce di preventivo e ogni scaglione appartiene a una
    disciplina: cosi' si sa chi ne risponde, chi ci lavora, quanto rende e
-   quanto costa. Le prime undici sono quelle dello studio; le ultime due
-   raccolgono quello che non e' progettazione (pratiche, enti, gara, cantiere).
+   quanto costa. Incarico, firme, pareri, titoli, gara e chiusura non sono di una
+   disciplina: sono le «fasi generali», seguite dal responsabile di commessa.
    =========================================================================== */
 const DISCIPLINE = [
   { k:'preliminari',    l:'Opere preliminari',              ic:'🔎', d:'rilievo, indagini, accesso agli atti' },
@@ -3258,8 +3258,7 @@ const DISCIPLINE = [
   { k:'cam',            l:'CAM',                            ic:'🌱', d:'criteri ambientali minimi' },
   { k:'bim',            l:'BIM',                            ic:'🧊', d:'modelli informativi' },
   { k:'coerenza',       l:'Controllo di coerenza generale', ic:'🧩', d:'coordinamento fra le discipline' },
-  { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' },
-  { k:'gestione',       l:'Gestione, pratiche ed enti',     ic:'📋', d:'incarico, firme, pareri, titoli, gara, chiusura' }
+  { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' }
 ];
 const discInfo = k => DISCIPLINE.find(d => d.k === k) || null;
 const discNome = k => (discInfo(k) || { l: 'Senza disciplina' }).l;
@@ -3275,9 +3274,7 @@ const DISC_FASE = {
   strutture:      ['strutture', 'calcolo', 'deposito', 'qualifica', 'verifiche', 'opere', 'pratica_sismica'],
   meccanici:      ['impianti', 'energetica'],
   acustica:       ['acustica'],
-  dl_sicurezza:   ['sicurezza', 'sicurezza_ese', 'dl', 'lavori', 'consegna', 'esecuzione', 'contabilita', 'varianti'],
-  gestione:       ['avvio', 'firme', 'titolo', 'chiusura', 'pareri', 'presentazione', 'enti', 'cds', 'verifica', 'gara',
-                   'collaudo', 'istanze', 'pratica_edilizia']
+  dl_sicurezza:   ['sicurezza', 'sicurezza_ese', 'dl', 'lavori', 'consegna', 'esecuzione', 'contabilita', 'varianti']
 };
 function discDaChiave(chiave) {
   const k = String(chiave || '');
@@ -3287,7 +3284,7 @@ function discDaChiave(chiave) {
   const t = Object.keys(TEMPLATES).find(x => k.endsWith('_' + x));
   return t ? cerca(k.slice(0, -t.length - 1)) : '';
 }
-const discFase = f => f ? (f.disciplina || discDaChiave(f.fase_key)) : '';
+const discFase = f => f ? (discInfo(f.disciplina) ? f.disciplina : discDaChiave(f.fase_key)) : '';
 
 /* La disciplina di una prestazione, letta dalla sua descrizione: e' una
    proposta, si conferma o si cambia nel preventivo. */
@@ -3302,8 +3299,7 @@ const DISC_PAROLE = [
   ['strutture',      /struttur|sismic|genio civile|cemento armato|fondazion|collaudo statico/i],
   ['dl_sicurezza',   /direzione (dei )?lavori|sicurezza|\bcse\b|\bcsp\b|\bpsc\b|contabilit/i],
   ['preliminari',    /riliev|accesso (agli )?atti|indagin|geolog|sopralluog|stato legittimo|studio preliminare/i],
-  ['gestione',       /catast|docfa|agibilit|successione/i],
-  ['architettonica', /architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i]
+  ['architettonica', /catast|docfa|agibilit|architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i]
 ];
 const DISC_MODELLO = { strutture: 'strutture', architettonico: 'architettonica' };
 const indovinaDisciplina = t => (DISC_PAROLE.find(x => x[1].test(String(t || ''))) || [''])[0];
@@ -3338,7 +3334,7 @@ TEMPLATES.lavori_pubblici = (() => {
     .concat(da('avvio', /^Ricognizione documentale|^Verifica della disponibilità delle aree/),
             da('enti', /^Rilievi topografici|^Indagini geognostiche|^Stralcio del PFTE/),
             da('pfte', /^c\) Relazione di verifica preventiva|^f\) Rilievi/));
-  const pAnt = da('enti', /antincendio/), pCam = da('pfte', /^e\) Relazione di sostenibilità/), pBim = da('pfte', /^g\) Modelli/),
+  const pAnt = da('enti', /antincendio/), pCam = da('pfte', /^e\) Relazione di sostenibilità/), pBim = da('pfte', /^g\) Modelli/).map(a => Object.assign({}, a, { opt: 0 })),
         pSic = da('pfte', /^o\) Piano di sicurezza/), pCoe = da('pfte', /^Verifica di completezza|^Trasmissione/);
   const eStr = da('esecutivo', /strutturali$|delle strutture$/), eSic = da('esecutivo', /piano di sicurezza|^Fascicolo con le/),
         eCoe = da('esecutivo', /^Verifica di/);
@@ -3351,9 +3347,9 @@ TEMPLATES.lavori_pubblici = (() => {
     desc: 'Il percorso completo dell’opera pubblica (D.Lgs 36/2023): PFTE, conferenza di servizi, esecutivo, verifica, gara, '
       + 'direzione lavori e collaudo, con PFTE ed esecutivo divisi per disciplina, ciascuna con il suo responsabile.',
     fasi: [
-      come('avvio', 'gestione', 'Avvio e programmazione'),
+      come('avvio', null, 'Avvio e programmazione'),
       fase('prelim', 'preliminari', 'Rilievi, indagini e accesso agli atti', '🔎', 25, prelim, { base: 'enti' }),
-      come('enti', 'gestione', 'Enti coinvolti e documentazione per i pareri', { par: 1 }),
+      come('enti', null, 'Enti coinvolti e documentazione per i pareri', { par: 1 }),
       come('pfte', 'architettonica', 'PFTE — architettonico e opere edili'),
       fase('pfte_strutture', 'strutture', 'PFTE — strutture', '🏗️', 60, [
         { t:'Relazione strutturale e predimensionamento', h:24, rif: I + ' lett. b) — NTC 2018' },
@@ -3382,7 +3378,7 @@ TEMPLATES.lavori_pubblici = (() => {
         { t:'Confronto fra gli elaborati delle discipline (PFTE)', h:10, ms:1,
           cont:'Sovrapposizione di architettonico, strutture e impianti; stesse quote, stessi nomi, stesse quantità fra disegni, relazioni e computo.' }]
         .concat(pCoe), P),
-      come('cds', 'gestione', 'Conferenza di servizi sul PFTE'),
+      come('cds', null, 'Conferenza di servizi sul PFTE'),
       come('esecutivo', 'architettonica', 'Esecutivo — architettonico e opere edili'),
       fase('es_strutture', 'strutture', 'Esecutivo — strutture', '🏗️', 65, eStr, Object.assign({ cond: 'strutture' }, X)),
       fase('es_elettrici', 'elettrici', 'Esecutivo — impianti elettrici', '⚡', 65, [
@@ -3411,10 +3407,10 @@ TEMPLATES.lavori_pubblici = (() => {
         { t:'Confronto fra gli elaborati delle discipline (esecutivo)', h:14, ms:1,
           cont:'Interferenze fra architettonico, strutture e impianti risolte sul disegno; coerenza fra elaborati, computo, elenco prezzi, capitolato e PSC.' }]
         .concat(eCoe), X),
-      come('verifica', 'gestione', 'Verifica e validazione'),
-      come('gara', 'gestione', 'Gara e affidamento'),
+      come('verifica', null, 'Verifica e validazione'),
+      come('gara', null, 'Gara e affidamento'),
       come('dl', 'dl_sicurezza', 'Direzione lavori ed esecuzione'),
-      come('collaudo', 'gestione', 'Collaudo e chiusura')
+      come('collaudo', null, 'Collaudo e chiusura')
     ]
   };
 })();
@@ -9049,7 +9045,10 @@ function testataDisciplina(pid, k, fasi) {
   const fatte = fasi.filter(f => f.stato === 'completata').length;
   const dal = fasi.map(f => f.data_inizio).filter(Boolean).sort()[0], al = fasi.map(f => f.data_fine_prevista).filter(Boolean).sort().pop();
   const coll = discDi(pid, k).filter(a => a.ruolo !== 'responsabile');
-  if (!i) return '<div class="ds-h"><span class="ds-t">❔ Senza disciplina<span class="ds-s">Con ⚙ sulla fase scegli la sua disciplina</span></span></div>';
+  if (!i) { const ow = (byId(S.projects, pid) || {}).owner_id;
+    return '<div class="ds-h"><span class="ds-t">📋 Fasi generali della commessa<span class="ds-s">'
+      + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : '') + ' · non sono di una disciplina; con ⚙ sulla fase se ne può scegliere una</span></span>'
+      + '<span class="ds-r">Responsabile di commessa <b>' + (ow ? esc(un(ow)) : 'da indicare') + '</b></span></div>'; }
   const conto = vedeEco() ? contoDiscipline(pid).find(x => x.k === k) : null;
   return '<div class="ds-h"><span class="ds-t">' + i.ic + ' ' + esc(i.l) + '<span class="ds-s">'
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : 'nessuna fase')
@@ -18725,7 +18724,7 @@ function anteprimaNuova(tpl, conds, dataI) {
     return '<div class="card mb16" style="margin-top:16px;background:var(--bluelt);border-color:#B5D4F4"><b style="font-size:13px">'
       + (ff.length ? 'Fasi dal preventivo, divise per disciplina' : 'La commessa nasce vuota') + '</b>'
       + '<div style="font-size:12.5px;margin-top:8px;line-height:1.7">' + (ff.length
-        ? ff.map(x => (x.k ? discInfo(x.k).ic : '❔') + ' <b>' + esc(discNome(x.k)) + '</b>: ' + esc(x.nome)).join('<br>')
+        ? ff.map(x => (x.k ? discInfo(x.k).ic : '📋') + ' <b>' + esc(x.k ? discNome(x.k) : 'Fasi generali') + '</b>: ' + esc(x.nome)).join('<br>')
           + '<div class="hint">Le discipline si correggono nel preventivo o, dopo, sulla singola fase.</div>'
         : 'Poi, in <b>Avanzamento</b>, con «Importa fasi» scegli quelle che servono.') + '</div></div>';
   }

@@ -747,9 +747,10 @@ l'importazione.
 
 **Le discipline**: opere preliminari, architettonica, strutture, impianti
 elettrici, antincendio, meccanici (termici e idrico-sanitari), fognari,
-acustica, CAM, BIM, controllo di coerenza generale; più due gruppi per quello
-che non è progettazione: direzione lavori e sicurezza, gestione (incarico,
-enti, gara, chiusura). Le fasi nate prima prendono la disciplina dal loro tipo
+acustica, CAM, BIM, controllo di coerenza generale, più direzione lavori e
+sicurezza. Incarico, firme, enti, titoli, gara e chiusura non sono di una
+disciplina: stanno in fondo fra le **fasi generali**, seguite dal responsabile
+di commessa. Le fasi nate prima prendono la disciplina dal loro tipo
 (`DISC_FASE`): si cambia con ⚙ sulla fase.
 
 **Due ordini**, sia nella vista semplice sia in quella dettagliata: «Per

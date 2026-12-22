@@ -3920,8 +3920,8 @@ function launchOpts(){
       return {pid:data.id, senza:ff.filter(f=>!f.disciplina).length, insieme:x('pfte').data_inizio===x('pfte_strutture').data_inizio,
         testate:[...document.querySelectorAll('#page .ds-t')].map(e=>e.firstChild.textContent), n:ff.length, fs:document.querySelectorAll('#page .fs').length}; });
     DPID=g.pid;
-    must(!g.senza&&g.insieme,'fasi: '+JSON.stringify(g));
-    must(g.testate.length===13&&/Opere preliminari/.test(g.testate[0])&&/Architettonica/.test(g.testate[1]),'gruppi: '+g.testate.join(' | '));
+    must(g.senza===6&&g.insieme,'fasi: '+JSON.stringify(g));
+    must(g.testate.length===13&&/Opere preliminari/.test(g.testate[0])&&/Architettonica/.test(g.testate[1])&&/Fasi generali/.test(g.testate[12])&&!g.testate.some(x=>/Gestione/.test(x)),'gruppi: '+g.testate.join(' | '));
     must(g.fs===g.n,'non tutte le fasi sono in elenco: '+g.fs+' su '+g.n);
   });
   await t('le fasi si vedono per disciplina o in ordine di tempo, nella vista semplice e in quella dettagliata',async()=>{
