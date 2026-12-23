@@ -4059,7 +4059,7 @@ function launchOpts(){
       commessaDaPreventivo(id); await new Promise(r=>setTimeout(r,300)); el('w-sez').value='progetti'; el('w-cod').value='DIS_03';
       await wzSave(); await new Promise(r=>setTimeout(r,600));
       const pid=__DB.preventivi.find(x=>x.id===id).project_id; return {tpl:(byId(S.projects,pid)||{}).template_key, ff:fasiOf(pid).map(f=>f.disciplina+':'+f.nome)}; },id);
-    must(g.tpl==='vuoto'&&g.ff.join('|')==='preliminari:Rilievo dello stato di fatto|strutture:Progetto strutturale|cam:Prestazione varia','fasi: '+JSON.stringify(g));
+    must(g.tpl==='vuoto'&&g.ff.join('|')==='preliminari:Prestazioni preliminari|strutture:Strutture|cam:CAM','fasi (una per disciplina, come gli scaglioni): '+JSON.stringify(g));
   });
   await t('fase scritta a mano e responsabile di commessa fra i soci',async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show')); goProject(S.projects.find(x=>x.codice==='DIS_03').id,'avanzamento'); });
@@ -4070,6 +4070,52 @@ function launchOpts(){
     must(g.v.length&&g.v.every(x=>g.s.includes(x)),'il responsabile di commessa non è fra i soci: '+JSON.stringify(g));
     /* il preventivo di prova non deve spostare la numerazione degli altri test */
     await p.evaluate(async()=>{ await SB.from('preventivi').delete().eq('progressivo',955); await loadAll(true); });
+  });
+  await t('fasi copiate dalla fatturazione: una per disciplina, responsabile, scaglioni agganciati, esecuzione sullo scaglione, elimina fase',async()=>{
+    const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      const {data}=await SB.from('projects').insert({codice:'CF_01',name:'CF_01_COPIA',status:'attivo',client:'Rossi',template_key:'vuoto',amount:6000}).select().single();
+      await SB.from('commessa_fatture').insert([
+        {project_id:data.id,descrizione:'Acconto strutture',imponibile:1000,disciplina:'strutture',stato:'emessa',numero_fattura:'001/FE/26',data_fattura:'2026-02-01',ordine:0},
+        {project_id:data.id,descrizione:'Saldo strutture',imponibile:2000,disciplina:'strutture',stato:'da_emettere',ordine:1},
+        {project_id:data.id,descrizione:'Acustica',imponibile:1000,disciplina:'acustica',stato:'da_emettere',ordine:2},
+        {project_id:data.id,descrizione:'Vecchio misto',imponibile:2000,stato:'emessa',numero_fattura:'002/FE/26',data_fattura:'2026-02-02',ordine:3,riparto_discipline:{strutture:1500,cam:500}}]);
+      await loadAll(true); goProject(data.id,'fatture'); return data.id; });
+    await p.waitForTimeout(300);
+    must(await p.isVisible('[data-act="copiafasi"]'),'manca «Copia nelle fasi» in Fatturazione');
+    await p.click('[data-act="copiafasi"]'); await p.waitForSelector('#m-copiafasi.show',{timeout:3000});
+    const g=await p.evaluate(()=>CF.gruppi.map(x=>x.k+':'+x.scaglioni.length+':'+x.scaglioni.filter(y=>y.aggancia).length));
+    must(g.join('|')==='strutture:3:2|acustica:1:1|cam:1:0','gruppi: '+g.join('|'));
+    const u=await p.evaluate(()=>userItems()[0].v);
+    await p.selectOption('#mcf-resp-0',u);
+    await p.click('#mcf-ok'); await p.waitForTimeout(1200);
+    const r=await p.evaluate(pid=>({ff:fasiOf(pid).map(f=>f.disciplina+':'+f.nome+':'+(f.responsabile_id?1:0)),
+      ag:fattureOf(pid).map(f=>f.descrizione+'>'+((byId(S.fasi,f.fase_id)||{}).nome||'-')),
+      disc:__DB.commessa_discipline.filter(a=>a.project_id===pid&&a.ruolo==='responsabile').map(a=>a.disciplina).join(), tab:S.tab}),pid);
+    must(r.ff.join('|')==='strutture:Strutture:1|acustica:Acustica:0|cam:CAM:0','fasi: '+JSON.stringify(r));
+    must(r.ag.join('|')==='Acconto strutture>Strutture|Saldo strutture>Strutture|Acustica>Acustica|Vecchio misto>-','agganci: '+JSON.stringify(r));
+    must(r.disc==='strutture'&&r.tab==='avanzamento','responsabile di disciplina / scheda: '+JSON.stringify(r));
+    /* rifarlo non duplica: i gruppi sono gia' fatti */
+    must(await p.evaluate(pid=>gruppiCopiaFasi(pid).every(x=>x.fatto),pid),'ricopiando risultano da fare');
+    /* la percentuale di esecuzione della fase arriva sullo scaglione */
+    const fid=await p.evaluate(pid=>fasiOf(pid).find(f=>f.disciplina==='strutture').id,pid);
+    await p.evaluate(fid=>openFase(fid),fid); await p.fill('#fa-pct','40'); await p.click('#fa-save'); await p.waitForTimeout(800);
+    must(await p.evaluate(fid=>__DB.commessa_fasi.find(f=>f.id===fid).percentuale_esecuzione,fid)==40,'percentuale non salvata');
+    must(/eseguita 40%/.test(await p.textContent('#page')),'la vista semplice non mostra la percentuale');
+    await p.evaluate(pid=>goProject(pid,'fatture'),pid); await p.waitForTimeout(300);
+    const txt=await p.textContent('#page');
+    must(/matura con: Strutture[^]*eseguita 40%[^]*800,00/.test(txt),'lo scaglione non mostra esecuzione e maturato');
+    /* eliminare la fase: via le attivita', scaglioni staccati */
+    await p.evaluate(async fid=>{ await SB.from('tasks').insert({project_id:byId(S.fasi,fid).project_id,commessa_fase_id:fid,title:'Calcolo',status:'da_fare'}); await loadAll(true); },fid);
+    await p.evaluate(fid=>openFase(fid),fid);
+    must(await p.isVisible('#fa-del'),'manca Elimina fase per l amministratore');
+    await p.click('#fa-del'); await p.waitForTimeout(900);
+    const d=await p.evaluate(fid=>({f:!!__DB.commessa_fasi.find(x=>x.id===fid),t:__DB.tasks.filter(x=>x.commessa_fase_id===fid).length,
+      s:__DB.commessa_fatture.filter(x=>x.fase_id===fid).length}),fid);
+    must(!d.f&&!d.t&&!d.s,'eliminazione: '+JSON.stringify(d));
+    /* un collaboratore non vede il pulsante */
+    await p.evaluate(pid=>{ S.prof.role='collaboratore'; openFase(fasiOf(pid)[0].id); },pid);
+    must(!(await p.isVisible('#fa-del')),'Elimina fase visibile al collaboratore');
+    await p.evaluate(()=>{ closeM('m-fase'); S.prof.role='admin'; });
   });
   await t('fasi: importare da più percorsi in una commessa libera, vista semplice, completare e informare il cliente',async()=>{
     const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;
