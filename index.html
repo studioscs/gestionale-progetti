@@ -3322,6 +3322,8 @@ const discFase = f => f ? (discInfo(f.disciplina) ? f.disciplina : discDaChiave(
    proposta, si conferma o si cambia nel preventivo. */
 const DISC_PAROLE = [
   ['catasto',        /accatast|(aggiornament|variazion)\w* catast|docfa|pregeo|frazionament|tipo mappale/i],
+  /* «accesso agli atti al Genio civile» e' un accesso agli atti, non una pratica sismica */
+  ['preliminari',    /^\s*(accesso|riliev[oi])\b/i],
   /* «verifica carichi dei pannelli fotovoltaici», «verifica statica di una
      parete», «portata della soletta»: sono calcoli di strutture */
   ['strutture',      /(verific|relazion|calcol)\w*\b.{0,40}\b(static|sismic|carichi|portata|solett|solai)/i],
