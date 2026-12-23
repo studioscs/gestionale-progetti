@@ -1409,6 +1409,9 @@ function launchOpts(){
     must(g.ris.includes(num)&&/1 risultat/.test(g.ris),'la proforma non si trova: '+g.ris.slice(0,160));
     must(g.resto==='none','il resto della pagina non si toglie di mezzo');
     must(g.focus==='fz-q','la casella perde il cursore mentre si scrive');
+    /* l'aggiornamento di ogni minuto non ridisegna la pagina mentre si scrive */
+    must(await p.evaluate(async()=>{ const i=el('fz-q'); await aggiornaPeriodico(); const fermo=document.activeElement===i&&el('fz-q')===i;
+      ULTIMO_TASTO=0; await aggiornaPeriodico(); return fermo&&el('fz-q')!==i; }),'l aggiornamento periodico toglie il cursore, o non parte più');
     /* anche una fattura gia' incassata, cercata per numero */
     const inc=await p.evaluate(async()=>{ const pid=S.projects[0].id;
       await SB.from('commessa_fatture').insert({project_id:pid,descrizione:'Vecchia incassata',imponibile:1234,stato:'incassata',

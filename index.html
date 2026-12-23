@@ -4496,12 +4496,18 @@ async function boot() {
   startPolling();
 }
 
+let ULTIMO_TASTO = 0;
+['input', 'keydown'].forEach(ev => document.addEventListener(ev, () => { ULTIMO_TASTO = Date.now(); }, true));
+async function aggiornaPeriodico() {
+  /* non disturbare durante una modifica, ne' mentre si scrive in una casella
+     della pagina: ridisegnandola il cursore si perderebbe */
+  const occupato = () => document.hidden || qsa('.ov.show').length || Date.now() - ULTIMO_TASTO < 10000;
+  if (occupato()) return;
+  if (await loadAll(true) && !occupato()) render();
+}
 function startPolling() {
   if (S.pollTimer) clearInterval(S.pollTimer);
-  S.pollTimer = setInterval(async () => {
-    if (document.hidden || qsa('.ov.show').length) return;   // non disturbare durante una modifica
-    if (await loadAll(true)) render();
-  }, 60000);
+  S.pollTimer = setInterval(aggiornaPeriodico, 60000);
 }
 
 async function doLogin() {
