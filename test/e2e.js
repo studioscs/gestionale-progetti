@@ -4573,6 +4573,7 @@ function launchOpts(){
     await p.fill('[data-pv="cliente_nome"]','LUIGI  verdini'); await p.waitForTimeout(150);
     must(/In anagrafica: .*Luigi Verdini/.test(await p.textContent('#pv-cli-info')),'non riconosce il cliente esistente');
     await p.fill('[data-pv="cliente_tel"]','333 1234567'); await p.fill('[data-pv="cliente_comune"]','Macerata');
+    await p.evaluate(()=>PV.voci.forEach(v=>{ if(!v.disciplina) v.disciplina='architettonica'; }));
     await p.click('#pv-save'); await p.waitForTimeout(800);
     const g=await p.evaluate(()=>({n:__DB.clienti.filter(x=>/luigi\s+verdini/i.test(x.denominazione)).length,
       c:__DB.clienti.find(x=>x.denominazione==='Luigi Verdini')}));
