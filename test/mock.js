@@ -324,6 +324,10 @@
             DB[table]=DB[table].filter(r=>!flt.every(f=>f(r)));
             if(table==='commessa_contratti') tolti.forEach(c=>ricalcolaImporto(c.project_id));
             if(table==='commessa_fattura_righe') tolti.forEach(r=>ricalcolaImponibile(r.fattura_id));
+            /* cascade: tolta la fase se ne vanno le sue attivita', gli scaglioni e le pratiche restano staccati */
+            if(table==='commessa_fasi') tolti.forEach(f=>{ DB.tasks=DB.tasks.filter(t=>t.commessa_fase_id!==f.id);
+              DB.commessa_fatture.forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; });
+              (DB.commessa_pratiche||[]).forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; }); });
             /* cascade della 060: tolta la persona dalla disciplina, via i suoi costi */
             if(table==='commessa_discipline') tolti.forEach(d=>{ DB.commessa_discipline_costi=
               DB.commessa_discipline_costi.filter(r=>r.assegnazione_id!==d.id); });

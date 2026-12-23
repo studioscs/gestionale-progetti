@@ -79,6 +79,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 58. [`sql/059_commenti_visibilita.sql`](sql/059_commenti_visibilita.sql) — i vecchi commenti delle attività (`task_comments`) li legge solo chi vede la commessa, non più chiunque abbia fatto l'accesso
 59. [`sql/060_discipline.sql`](sql/060_discipline.sql) — discipline delle commesse: disciplina su fasi, scaglioni e voci, responsabile e collaboratori interni ed esterni, percentuali, mesi e costi (solo amministrazione), stipendio mensile delle persone
 60. [`sql/061_riparto_discipline.sql`](sql/061_riparto_discipline.sql) — `commessa_fatture.riparto_discipline`: quanto di uno scaglione è di ogni disciplina, quando la fattura resta una sola
+61. [`sql/062_esecuzione_fasi.sql`](sql/062_esecuzione_fasi.sql) — `commessa_fasi.percentuale_esecuzione`: quanto è eseguita la fase, scritto dal responsabile; compare sugli scaglioni agganciati
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -786,9 +787,35 @@ non stacca gli scaglioni e non aggiunge lavoro alle fasi già chiuse.
 
 **Dal preventivo**: ogni voce ha la sua disciplina (anche nei preventivi
 vecchi; «Proponi le discipline» la legge dalla descrizione). Non esce sul
-documento. Creando la commessa nasce una fase per prestazione, e gli scaglioni
-proposti sono sempre **uno per disciplina**; in una commessa già fatta c'è
-«＋ Fasi dal preventivo».
+documento. **Fasi e fatturazione coincidono**: creando la commessa nasce **una
+fase per disciplina** (nome della disciplina, nella descrizione le sue
+prestazioni, responsabile quello della disciplina), come gli scaglioni
+proposti, che sono sempre **uno per disciplina** e si agganciano alla fase
+della loro disciplina (l'acconto alla firma resta staccato). Le voci senza
+disciplina restano una fase ciascuna. In una commessa già fatta c'è «＋ Fasi
+dal preventivo».
+
+**Percentuale di esecuzione** (062): nella finestra ⚙ della fase il
+responsabile scrive quanto è fatto (0–100). Vuota, si calcola dalle attività
+spuntate; fase completata = 100%. Si vede nella vista semplice («eseguita
+40%», con il responsabile della fase o, se manca, della disciplina) e passa da
+sola allo **scaglione agganciato**: in Fatturazione «matura con: Strutture ·
+resp. … · eseguita 40% (≈ € … maturati)».
+
+**Commesse già avviate: dalla fatturazione alle fasi.** Dove alcune fatture
+sono uscite e gli scaglioni non si dividono più, le discipline si scrivono solo
+negli scaglioni (o nel riparto dei conti, 061) e poi «🧩 Copia nelle fasi»
+(Fatturazione, solo amministrazione; anche «🧩 Copia dalla fatturazione» in
+Avanzamento) crea una fase per disciplina con il suo responsabile. Si possono
+cambiare nome, disciplina e responsabile, o scegliere una fase che c'è già.
+Gli scaglioni di una sola disciplina si agganciano alla fase; quelli divisi fra
+più discipline danno una fase per ciascuna e restano staccati; quelli già
+agganciati non si toccano. Il responsabile scelto diventa anche responsabile
+della disciplina, se non ce n'era uno.
+
+**Eliminare una fase** (solo amministrazione): ⚙ sulla fase → «🗑 Elimina
+fase». Se ne vanno le sue attività con i loro messaggi; le ore registrate, gli
+scaglioni e le pratiche restano, staccati dalla fase.
 
 ### Scaglioni agganciati alle fasi
 

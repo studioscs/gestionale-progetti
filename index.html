@@ -840,6 +840,16 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       <button class="btn btn-p" id="mif-ok">Importa</button></div>
   </div>
 </div>
+<!-- Fasi copiate dalla fatturazione: una fase per disciplina degli scaglioni -->
+<div class="ov" id="m-copiafasi">
+  <div class="modal modal-lg">
+    <div class="mh"><h3>Copia la fatturazione nelle fasi</h3><button class="mx" data-close="m-copiafasi">&#10005;</button></div>
+    <div class="mb" id="mcf-body"></div>
+    <div class="mf"><span class="left" id="mcf-n" style="font-size:12.5px;color:var(--mut)"></span>
+      <button class="btn" data-close="m-copiafasi">Annulla</button>
+      <button class="btn btn-p" id="mcf-ok">Crea le fasi</button></div>
+  </div>
+</div>
 <!-- Informativa al cliente: fase completata -->
 <div class="ov" id="m-info">
   <div class="modal">
@@ -1746,6 +1756,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       </div>
       <div class="fg"><label class="fl">Disciplina</label><select class="fc" id="fs-disc"></select></div>
       <div class="fg"><label class="fl">Responsabile di fase <span style="font-weight:400;color:var(--mut)">(vuoto = quello della disciplina)</span></label><select class="fc" id="fa-resp"></select></div>
+      <div class="fg"><label class="fl">Percentuale di esecuzione</label><input type="number" step="5" min="0" max="100" class="fc" id="fa-pct" placeholder="vuoto = calcolata dalle attività">
+        <div class="hint">La scrive il responsabile: quanto della fase è fatto. Passa da sola agli <b>scaglioni di fatturazione agganciati</b> alla fase. Fase completata = 100%.</div></div>
       <div class="fg2">
         <div class="fg"><label class="fl">Data inizio</label><input type="date" class="fc" id="fa-di"></div>
         <div class="fg"><label class="fl">Fine prevista</label><input type="date" class="fc" id="fa-df"></div>
@@ -1761,7 +1773,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
       Riaprirla non le riapre &mdash; quello sarebbe cancellare un lavoro fatto davvero.</div>
       <input type="hidden" id="fa-id">
     </div>
-    <div class="mf"><button class="btn" data-close="m-fase">Annulla</button><button class="btn btn-p" id="fa-save">Salva</button></div>
+    <div class="mf"><button class="btn btn-d left" id="fa-del" style="display:none" title="Elimina la fase e le sue attività">&#128465; Elimina fase</button>
+      <button class="btn" data-close="m-fase">Annulla</button><button class="btn btn-p" id="fa-save">Salva</button></div>
   </div>
 </div>
 
@@ -1971,7 +1984,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.22.5';
+const VERSIONE = '2026.12.23.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2249,6 +2262,7 @@ const MIGRAZIONI = {
   '055_testatine_elaborati': ['commessa_testatine'],
   '056_moduli_pdf':          ['moduli_pdf','dati_scia'],
   '061_riparto_discipline':  ['riparto_discipline'],
+  '062_esecuzione_fasi':     ['percentuale_esecuzione'],
   '060_discipline':          ['commessa_discipline','commessa_discipline_costi','disciplina','stipendio_mensile']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
@@ -8541,7 +8555,11 @@ function fatturePanel(pid) {
         + (rr.length ? '<div style="font-size:11px;color:var(--mut);margin-top:2px">'
             + rr.map(r => '· ' + esc(r.descrizione) + ' <span style="color:var(--mut2)">'
                 + feuro(r.importo) + '</span>' + (r.art15 ? ' <span class="chip" style="font-size:10px">art. 15 esente</span>' : '')).join('<br>') + '</div>' : '')
-        + (fa ? '<div style="font-size:11px;color:var(--mut)">matura con: ' + esc(fa.nome) + '</div>' : '')
+        + (fa ? '<div style="font-size:11px;color:var(--mut)">matura con: ' + esc(fa.nome)
+            + (respFase(fa) ? ' · resp. ' + esc(un(respFase(fa))) : '')
+            + ' · <b style="color:' + (esecuzioneFase(fa).pct >= 100 ? 'var(--grn)' : 'var(--txt)') + '">eseguita ' + esecuzioneFase(fa).pct + '%</b>'
+            + (fattAperta(f) && esecuzioneFase(fa).pct > 0 && esecuzioneFase(fa).pct < 100 ? ' (≈ ' + feuro(r2(c.imponibile * esecuzioneFase(fa).pct / 100)) + ' maturati)' : '')
+            + '</div>' : '')
         + (fattRichiesta(f) ? '<div style="font-size:11px;color:var(--ora);font-weight:600">'
             + '📣 fatturazione chiesta da ' + esc(un(f.richiesta_da)) + ' il '
             + fdate(String(f.richiesta_at).split('T')[0]) + '</div>'
@@ -8614,6 +8632,7 @@ function fatturePanel(pid) {
     + '<div class="card"><div class="card-h"><span class="card-t">Scaglioni</span>'
       + (canW() ? '<span class="row">'
           + (list.length ? '' : '<button class="btn btn-sm" data-act="fattstd">Genera scaglioni standard</button>')
+          + (isAd() && list.some(f => f.stato !== 'annullata') ? '<button class="btn btn-sm" data-act="copiafasi" title="Una fase per ogni disciplina degli scaglioni, con il suo responsabile, agganciata agli scaglioni">🧩 Copia nelle fasi</button>' : '')
           + '<button class="btn btn-sm" data-nchiedi="" title="Dì all’amministrazione che si può fatturare">'
           + '📣 Chiedi di fatturare</button>'
           + '<button class="btn btn-p btn-sm" data-newfatt="">＋ Scaglione</button></span>' : '') + '</div>'
@@ -8964,6 +8983,19 @@ const GIORNI_MESE = 21;
 const discDi = (pid, k) => S.disc.filter(a => a.project_id === pid && (k === undefined || a.disciplina === k));
 const respDisciplinaRiga = (pid, k) => S.disc.find(a => a.project_id === pid && a.disciplina === k && a.ruolo === 'responsabile') || null;
 const respDisciplina = (pid, k) => { const a = k ? respDisciplinaRiga(pid, k) : null; return a ? a.profile_id || null : null; };
+/* Chi esegue la fase: il suo responsabile, altrimenti quello della disciplina */
+const respFase = f => f ? f.responsabile_id || respDisciplina(f.project_id, discFase(f)) : null;
+/* Quanto e' eseguita una fase (062): la percentuale scritta dal responsabile;
+   se manca, le attivita' obbligatorie fatte; completata = 100. E' quella che
+   compare sugli scaglioni di fatturazione agganciati alla fase. */
+function esecuzioneFase(f) {
+  if (!f) return null;
+  if (f.stato === 'completata') return { pct: 100, aMano: false };
+  if (f.percentuale_esecuzione !== null && f.percentuale_esecuzione !== undefined && f.percentuale_esecuzione !== '')
+    return { pct: Math.max(0, Math.min(100, Number(f.percentuale_esecuzione) || 0)), aMano: true };
+  const obb = tasksFase(f.id).filter(t => !t.opzionale);
+  return { pct: obb.length ? Math.round(obb.filter(t => t.status === 'completato').length / obb.length * 100) : 0, aMano: false };
+}
 const nomeAssegnato = a => a.profile_id ? un(a.profile_id) : (a.esterno ? a.esterno + ' (esterno)' : 'utente rimosso');
 const costiAssegnato = a => S.discCosti.find(c => c.assegnazione_id === a.id) || {};
 /* I soci che possono essere responsabili di una commessa */
@@ -9396,12 +9428,21 @@ function titoloVoce(t) {
   if (s.length <= 90) return s || 'Prestazione';
   const c = s.slice(0, 90); return c.slice(0, Math.max(40, c.lastIndexOf(' '))) + '…';
 }
-/* Le fasi che nascerebbero dal preventivo: una per prestazione, nell'ordine
-   delle discipline. Quelle che la commessa ha gia' (stesso nome) si saltano. */
+/* Le fasi che nascerebbero dal preventivo: UNA PER DISCIPLINA, come gli
+   scaglioni di fatturazione (uno per disciplina), cosi' fasi e fatturazione
+   coincidono e la percentuale di esecuzione della fase passa allo scaglione.
+   Nella descrizione le prestazioni della disciplina. Le voci senza disciplina
+   restano una fase ciascuna. Quelle che la commessa ha gia' (stesso nome) si
+   saltano. */
 function fasiDelPreventivo(pv, pid) {
-  const gia = pid ? fasiOf(pid).map(f => f.nome) : [], visti = {};
-  return (pv.voci || []).filter(v => String(v.descrizione || '').trim())
-    .map(v => ({ nome: titoloVoce(v.descrizione), descrizione: String(v.descrizione).trim(), k: discVoce(v, pv) }))
+  const gia = pid ? fasiOf(pid).map(f => f.nome) : [], visti = {}, perDisc = {}, out = [];
+  (pv.voci || []).filter(v => String(v.descrizione || '').trim()).forEach(v => {
+    const k = discVoce(v, pv), d = String(v.descrizione).trim();
+    if (!k) return out.push({ nome: titoloVoce(d), descrizione: d, k: '' });
+    if (!perDisc[k]) out.push(perDisc[k] = { nome: discNome(k), voci: [], k });
+    perDisc[k].voci.push(titoloVoce(d));
+  });
+  return out.map(x => x.voci ? { nome: x.nome, descrizione: x.voci.map(t => '• ' + t).join('\n'), k: x.k } : x)
     .map(x => { const n = visti[x.nome] = (visti[x.nome] || 0) + 1; if (n > 1) x.nome += ' (' + n + ')'; return x; })
     .filter(x => gia.indexOf(x.nome) < 0)
     .sort((a, b) => discOrd(a.k) - discOrd(b.k));
@@ -9412,7 +9453,8 @@ async function creaFasiDaPreventivo(pv, pid) {
   const base = 'voce_' + String(pv.id).slice(0, 8), usate = fasiOf(pid).map(f => f.fase_key);
   const righe = ff.map(x => { do { n++; } while (usate.indexOf(base + '_' + n) >= 0);
     return { project_id: pid, fase_key: base + '_' + n, nome: x.nome, descrizione: x.descrizione === x.nome ? null : x.descrizione,
-      icona: x.k ? discInfo(x.k).ic : '📌', disciplina: x.k || null, ordine: ordine++, stato: 'non_avviata' }; });
+      icona: x.k ? discInfo(x.k).ic : '📌', disciplina: x.k || null, responsabile_id: x.k ? respDisciplina(pid, x.k) : null,
+      ordine: ordine++, stato: 'non_avviata' }; });
   const { error } = await SB.from('commessa_fasi').insert(righe);
   if (error) { sbErr(error, 'fasi dal preventivo'); return 0; }
   return righe.length;
@@ -9421,9 +9463,109 @@ async function importaFasiPreventivo(pid) {
   const pv = preventivoDellaCommessa(pid), ff = pv ? fasiDelPreventivo(pv, pid) : [];
   if (!ff.length) return toast('Le prestazioni del preventivo sono già tutte fra le fasi.', 'info');
   if (!confirm('Aggiungo ' + ff.length + (ff.length === 1 ? ' fase' : ' fasi') + ' dal preventivo ' + numeroPreventivo(pv) + ':\n\n'
-      + ff.map(x => '• ' + discNome(x.k) + ': ' + x.nome).join('\n') + '\n\nLe fasi che ci sono già non si toccano. Procedo?')) return;
+      + ff.map(x => '• ' + (x.k ? x.nome : discNome(x.k) + ': ' + x.nome)).join('\n') + '\n\nLe fasi che ci sono già non si toccano. Procedo?')) return;
   const n = await creaFasiDaPreventivo(pv, pid);
   await loadAll(true); render(); if (n) toast('Aggiunte ' + n + ' fasi', 'success');
+}
+
+/* --- DALLA FATTURAZIONE ALLE FASI ------------------------------------------
+   Per le commesse gia' avviate, dove alcune fatture sono uscite e gli scaglioni
+   non si possono piu' dividere: le discipline si scrivono solo negli scaglioni
+   e qui diventano le fasi da eseguire, una per disciplina, ognuna con il suo
+   responsabile. Gli scaglioni di una sola disciplina si agganciano alla fase,
+   cosi' la percentuale di esecuzione della fase compare sullo scaglione; quelli
+   divisi fra piu' discipline (061) danno una fase per ciascuna e restano
+   staccati. Gli scaglioni gia' agganciati a una fase non si toccano. */
+let CF = null;   /* { pid, gruppi } */
+function gruppiCopiaFasi(pid) {
+  const gruppi = [], perDisc = {};
+  fattureOf(pid).filter(f => f.stato !== 'annullata').forEach(f => {
+    const kk = Object.keys(quoteDiscipline(f)).filter(Boolean);
+    const lista = kk.length ? kk : [f.disciplina || ''];
+    lista.forEach(k => {
+      let g = k ? perDisc[k] : null;
+      if (!g) { g = { k, nome: k ? discNome(k) : titoloVoce(f.descrizione), scaglioni: [] }; gruppi.push(g); if (k) perDisc[k] = g; }
+      g.scaglioni.push({ f, aggancia: !f.fase_id && lista.length === 1 });
+    });
+  });
+  gruppi.forEach(g => {
+    const pid0 = pid, gia = fasiOf(pid0).find(x => x.nome === g.nome && (!g.k || discFase(x) === g.k));
+    g.esistente = gia ? gia.id : '';
+    /* gia' fatto: la fase c'e' e non resta nessuno scaglione da agganciare */
+    g.fatto = !!g.esistente && g.scaglioni.every(x => !x.aggancia);
+  });
+  return gruppi.sort((a, b) => discOrd(a.k) - discOrd(b.k));
+}
+function apriCopiaFasi(pid) {
+  if (!isAd()) return;
+  const gruppi = gruppiCopiaFasi(pid);
+  if (!gruppi.length) return toast('Non ci sono scaglioni da copiare.', 'info');
+  CF = { pid, gruppi };
+  const fasi = fasiOf(pid);
+  el('mcf-body').innerHTML = '<div class="ibox" style="font-size:12.5px;margin-bottom:12px">Da ogni disciplina degli scaglioni nasce '
+    + '<b>una fase</b> della vista semplice, con il suo <b>responsabile</b>. Gli scaglioni di quella disciplina si agganciano alla fase: '
+    + 'la <b>percentuale di esecuzione</b> scritta dal responsabile compare sullo scaglione e, a fase completata, lo scaglione diventa '
+    + 'richiesta di fatturazione. Gli scaglioni già fatturati non si dividono. Controlla nomi, discipline e responsabili, poi «Crea le fasi».</div>'
+    + '<div class="tw"><table class="tsm"><thead><tr><th></th><th>Fase</th><th>Disciplina</th><th>Responsabile</th><th>Scaglioni</th></tr></thead><tbody>'
+    + gruppi.map((g, i) => '<tr>'
+      + '<td><input type="checkbox" id="mcf-ck-' + i + '"' + (g.fatto ? '' : ' checked') + '></td>'
+      + '<td><select class="fc" id="mcf-dove-' + i + '" style="margin-bottom:4px"><option value="">＋ Fase nuova</option>'
+        + fasi.map(x => '<option value="' + x.id + '"' + (x.id === g.esistente ? ' selected' : '') + '>Già presente: ' + esc(x.nome) + '</option>').join('') + '</select>'
+        + '<input class="fc" id="mcf-nome-' + i + '" value="' + esc(g.nome) + '" placeholder="Nome della fase"></td>'
+      + '<td><select class="fc" id="mcf-disc-' + i + '">' + discOpzioni(g.k) + '</select></td>'
+      + '<td><select class="fc" id="mcf-resp-' + i + '"></select></td>'
+      + '<td style="font-size:11.5px">' + g.scaglioni.map(x => esc(x.f.descrizione) + ' <b>' + feuro(impFattura(x.f)) + '</b> ' + bdgFatt(x.f)
+          + (x.f.fase_id ? ' <span style="color:var(--mut)">già agganciato a «' + esc((byId(S.fasi, x.f.fase_id) || {}).nome || 'fase') + '»</span>'
+            : x.aggancia ? '' : ' <span style="color:var(--mut)">diviso fra più discipline: resta staccato</span>')).join('<br>') + '</td>'
+      + '</tr>').join('') + '</tbody></table></div>'
+    + '<div class="hint" style="margin-top:6px">«Già presente» usa una fase che la commessa ha già (le si danno disciplina e responsabile scelti) invece di crearne una nuova. '
+    + 'Il responsabile scelto diventa anche responsabile della disciplina, se non ce n’è uno.</div>';
+  gruppi.forEach((g, i) => fillSel('mcf-resp-' + i, userItems(), (g.esistente && (byId(S.fasi, g.esistente) || {}).responsabile_id) || respDisciplina(pid, g.k), '- Nessuno -'));
+  const conta = () => { const n = gruppi.filter((g, i) => el('mcf-ck-' + i).checked).length;
+    el('mcf-n').textContent = n + (n === 1 ? ' fase scelta' : ' fasi scelte'); el('mcf-ok').disabled = !n; };
+  gruppi.forEach((g, i) => { el('mcf-ck-' + i).onchange = conta; });
+  conta();
+  openM('m-copiafasi');
+}
+async function eseguiCopiaFasi() {
+  if (!CF || !isAd()) return;
+  const { pid, gruppi } = CF;
+  const scelti = gruppi.map((g, i) => ({ g, i })).filter(x => el('mcf-ck-' + x.i).checked);
+  for (const { i } of scelti) if (!el('mcf-nome-' + i).value.trim() && !el('mcf-dove-' + i).value) return toast('Scrivi il nome di ogni fase nuova.', 'error');
+  setLoading('mcf-ok', true);
+  try {
+    let ordine = prossimoOrdineFase(pid), nuove = 0, agganciati = 0;
+    const usate = fasiOf(pid).map(f => f.fase_key);
+    for (const { g, i } of scelti) {
+      const k = el('mcf-disc-' + i).value || null, resp = el('mcf-resp-' + i).value || null, dove = el('mcf-dove-' + i).value;
+      let fid = dove;
+      if (dove) {
+        const { error } = await SB.from('commessa_fasi').update({ disciplina: k, responsabile_id: resp }).eq('id', dove);
+        if (error) return sbErr(error, 'fase già presente');
+      } else {
+        let n = 1; while (usate.indexOf('fatt_' + (k || 'fase') + '_' + n) >= 0) n++;
+        const key = 'fatt_' + (k || 'fase') + '_' + n; usate.push(key);
+        const { data, error } = await SB.from('commessa_fasi').insert({ project_id: pid, fase_key: key, nome: el('mcf-nome-' + i).value.trim(),
+          icona: k ? discInfo(k).ic : '📌', disciplina: k, responsabile_id: resp, ordine: ordine++, stato: 'non_avviata' }).select().single();
+        if (error) return sbErr(error, 'fase dalla fatturazione');
+        fid = data.id; nuove++;
+      }
+      const ids = g.scaglioni.filter(x => x.aggancia).map(x => x.f.id);
+      if (ids.length) {
+        const { error } = await SB.from('commessa_fatture').update({ fase_id: fid }).in('id', ids);
+        if (error) return sbErr(error, 'aggancia gli scaglioni');
+        agganciati += ids.length;
+      }
+      /* la disciplina senza responsabile prende quello scelto qui */
+      if (k && resp && !respDisciplinaRiga(pid, k)) {
+        const { error } = await SB.from('commessa_discipline').insert({ project_id: pid, disciplina: k, ruolo: 'responsabile', profile_id: resp, created_by: S.me.id });
+        if (error) sbErr(error, 'responsabile della disciplina');
+      }
+    }
+    closeM('m-copiafasi'); CF = null;
+    await loadAll(true); S.tab = 'avanzamento'; render();
+    toast(nuove + (nuove === 1 ? ' fase creata' : ' fasi create') + ', ' + agganciati + (agganciati === 1 ? ' scaglione agganciato' : ' scaglioni agganciati'), 'success');
+  } finally { setLoading('mcf-ok', false); }
 }
 
 /* --- UN'OPERA PUBBLICA GIA' AVVIATA, DIVISA PER DISCIPLINE ----------------
@@ -9524,7 +9666,8 @@ function fasiSemplici(pid) {
         + '<span class="fs-t">' + esc(String(f.nome).replace(/^\s*\d+\.\s*/, '')) + '<span class="fs-s">' + (obb.length ? done + ' di ' + obb.length + ' attività' : 'nessuna attività')
           + (chiusa && f.data_completamento ? ' · completata il ' + fdate(f.data_completamento)
               : f.data_inizio && S.ordineFasi === 'cronologico' ? ' · dal ' + fdate(f.data_inizio) + (f.data_fine_prevista ? ' al ' + fdate(f.data_fine_prevista) : '') : '')
-          + (f.responsabile_id ? ' · ' + esc(un(f.responsabile_id)) : '') + '</span></span>'
+          + (respFase(f) ? ' · ' + esc(un(respFase(f))) : '')
+          + (!na ? ' · <b title="' + (esecuzioneFase(f).aMano ? 'Scritta dal responsabile' : 'Calcolata dalle attività fatte') + '">eseguita ' + esecuzioneFase(f).pct + '%</b>' : '') + '</span></span>'
         + chipDisciplina(f) + bdg(f.stato, ST_FASE)
         + '<span class="fs-a">' + azioni + (canW() ? '<button class="btn btn-xs" data-fase="' + f.id + '" title="Disciplina, date, responsabile">⚙</button>' : '') + '</span>'
       + '</div>'
@@ -9535,7 +9678,7 @@ function fasiSemplici(pid) {
             + '</div>').join('') : '<div class="fs-it" style="color:var(--mut)">Nessuna attività.</div>')
           + (canW() ? '<div class="fs-it"><button class="btn btn-xs" data-newt="' + f.id + '">＋ attività</button></div>' : '') + '</div>')
       + '</div>'; }, righe => '<div class="card" style="padding:0">' + righe + '</div>')
-    + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività; con ⚙ ne cambi disciplina, date e responsabile. '
+    + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività; con ⚙ ne cambi disciplina, date, responsabile e percentuale di esecuzione (passa agli scaglioni agganciati). '
     + 'Per ore, pratiche e assegnazioni usa la vista <b>Dettagliata</b>.</div>';
 }
 /* Completare una fase: si chiudono anche le sue attivita' aperte (come per
@@ -12052,6 +12195,9 @@ function faseDellaRata(pid, r) {
   if (/firma|sottoscri|accettazion/.test(t)) return trova('firme', 'avvio');
   /* in mancanza della fase tipica, l'ultima fase della stessa disciplina */
   const sua = r.disciplina ? fasi.filter(f => discFase(f) === r.disciplina).pop() || null : null;
+  /* fasi e scaglioni per disciplina: lo scaglione matura con la fase della sua disciplina */
+  const diDisc = r.disciplina ? fasi.find(f => f.disciplina === r.disciplina && f.nome === discNome(r.disciplina)) : null;
+  if (diDisc) return diDisc;
   if (/agibilit/.test(t)) return trova('agibilita', 'chiusura') || sua;
   if (/fine lavori|finale|collaud|chiusura/.test(t) || r.fuori) return trova('chiusura', 'collaudo', 'esecuzione') || sua;
   if (/consegna|deposit|presentazion|enti|genio civile|pratica/.test(t)) return trova('titolo', 'istanze', 'deposito', 'esecutivo') || sua;
@@ -13477,7 +13623,8 @@ function rProject() {
         + '<button class="btn btn-xs" data-act="collapse">Comprimi</button>')
         + (canW() ? '<button class="btn btn-xs" data-act="importafasi" title="Aggiungi fasi e attività da uno o più percorsi: pubblico, privato, CILA, strutture...">＋ Importa fasi</button>'
           + '<button class="btn btn-xs" data-act="nuovafase" title="Una fase scritta a mano">＋ Fase</button>'
-          + (daPrev ? '<button class="btn btn-xs" data-act="fasiprev" title="Una fase per ogni prestazione del preventivo ' + esc(numeroPreventivo(pvF)) + '">＋ Fasi dal preventivo</button>' : '') : '')
+          + (daPrev ? '<button class="btn btn-xs" data-act="fasiprev" title="Una fase per ogni disciplina del preventivo ' + esc(numeroPreventivo(pvF)) + '">＋ Fasi dal preventivo</button>' : '')
+          + (isAd() && fattureOf(p.id).some(f => f.stato !== 'annullata') ? '<button class="btn btn-xs" data-act="copiafasi" title="Una fase per ogni disciplina degli scaglioni di fatturazione, con il suo responsabile">🧩 Copia dalla fatturazione</button>' : '') : '')
         + '</div></div>'
       + (semplice ? fasiSemplici(p.id) : checklist(p.id));
   } else if (S.tab === 'pratiche') {
@@ -20096,6 +20243,25 @@ async function nonNecessaria(id) {
 /* ===========================================================================
    MODALE FASE
    =========================================================================== */
+/* Eliminare una fase (solo amministrazione, come dice la regola del
+   database): se ne vanno anche le sue attivita' con i loro messaggi; le ore
+   registrate restano, senza attivita'; gli scaglioni agganciati e le pratiche
+   restano, staccati dalla fase. */
+async function eliminaFase(id) {
+  const f = byId(S.fasi, id); if (!f || !isAd()) return;
+  const att = tasksFase(id).length, sc = (S.fatture || []).filter(x => x.fase_id === id);
+  if (!confirm('Elimino la fase «' + f.nome + '»?\n\n'
+      + (att ? '• se ne vanno anche le sue ' + att + (att === 1 ? ' attività' : ' attività') + ', con i loro messaggi (le ore registrate restano)\n' : '• non ha attività\n')
+      + (sc.length ? '• ' + sc.length + (sc.length === 1 ? ' scaglione di fatturazione resta' : ' scaglioni di fatturazione restano') + ', staccati dalla fase\n' : '')
+      + '\nNon si può annullare (si recupera solo dalla copia di sicurezza). Procedo?')) return;
+  setLoading('fa-del', true);
+  const { error } = await SB.from('commessa_fasi').delete().eq('id', id);
+  setLoading('fa-del', false);
+  if (error) return sbErr(error, 'elimina fase');
+  closeM('m-fase'); await loadAll(true); render();
+  if (byId(S.fasi, id)) return toast('La fase non è stata eliminata: può farlo solo un amministratore.', 'error');
+  toast('Fase eliminata', 'success');
+}
 function openFase(id) {
   const f = byId(S.fasi, id); if (!f) return;
   el('mf-t').textContent = f.nome;
@@ -20108,6 +20274,8 @@ function openFase(id) {
   el('fa-oe').value = f.ore_effettive != null ? f.ore_effettive : '';
   fillSel('fa-resp', userItems(), f.responsabile_id, '- Nessuno -');
   el('fs-disc').innerHTML = discOpzioni(discFase(f));
+  el('fa-pct').value = f.percentuale_esecuzione != null ? f.percentuale_esecuzione : '';
+  el('fa-del').style.display = isAd() ? '' : 'none';
   openM('m-fase');
 }
 async function saveFase() {
@@ -20117,7 +20285,10 @@ async function saveFase() {
                      const x = Number(s); return isNaN(x) || x < 0 ? null : x; };
   const di = el('fa-di').value, df = el('fa-df').value;
   if (di && df && df < di) return toast('La fine prevista è prima dell’inizio.', 'error');
+  const pctS = el('fa-pct').value.trim(), pct = pctS === '' ? null : Number(pctS);
+  if (pct !== null && (isNaN(pct) || pct < 0 || pct > 100)) return toast('La percentuale di esecuzione va da 0 a 100.', 'error');
   const pay = {
+    percentuale_esecuzione: pct,
     stato, responsabile_id: el('fa-resp').value || null, disciplina: el('fs-disc').value || null,
     data_inizio: di || null,
     data_fine_prevista: df || null,
@@ -20720,6 +20891,8 @@ document.addEventListener('DOMContentLoaded', () => {
     recalcScadenza();
   };
   el('fa-save').onclick = saveFase;
+  el('fa-del').onclick = () => eliminaFase(el('fa-id').value);
+  el('mcf-ok').onclick = eseguiCopiaFasi;
   el('isa-stampa').onclick = stampaIsa;
   el('isa-senza').onclick = () => { const a = el('isa-anno').value;
     closeM('m-isa'); apriStampa(reportSenzaIsa(a), nomeFilePdf('ISA-senza-tipologia', a)); };
@@ -21011,6 +21184,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'importafasi') return apriImportaFasi(S.projId);
       if (a === 'nuovafase') return apriNuovaFase();
       if (a === 'fasiprev') return importaFasiPreventivo(S.projId);
+      if (a === 'copiafasi') return apriCopiaFasi(S.projId);
       if (a === 'riorganizza') return riorganizzaPerDisciplina(S.projId);
       if (a === 'ripristina') return archiviaProj(S.projId, false);
       if (a === 'prreset')  { S.prQ=''; S.prBucket='aperte'; S.prProj=''; S.prEnte=''; S.prResp=''; return render(); }

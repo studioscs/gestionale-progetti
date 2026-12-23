@@ -154,6 +154,13 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   scaglione già fatturato o con proforma non si separa mai: si divide solo nei
   conti con `riparto_discipline` (061, `quoteDiscipline`). Le
   commesse nuove si scelgono solo fra `lavori_pubblici` e `vuoto`.
+- **Fasi = fatturazione** (062): dal preventivo una fase per disciplina,
+  come gli scaglioni, agganciati alla fase della loro disciplina
+  (`fasiDelPreventivo`, `faseDellaRata`). `commessa_fasi.percentuale_esecuzione`
+  (responsabile; vuota = dalle attività; completata = 100, `esecuzioneFase`)
+  compare sugli scaglioni agganciati. Commesse avviate: «🧩 Copia nelle fasi»
+  (`apriCopiaFasi`, solo admin). Eliminare una fase: solo admin (RLS), ⚙ →
+  «Elimina fase» (`eliminaFase`).
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.
