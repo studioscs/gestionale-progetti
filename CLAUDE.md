@@ -150,7 +150,9 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
 - **Discipline** (060): elenco `DISCIPLINE`; ogni fase, voce di preventivo e
   scaglione ha la sua, uno scaglione dal preventivo è sempre di una sola.
   Nomi in `commessa_discipline` (li vede chi vede la commessa), percentuali,
-  mesi e costi in `commessa_discipline_costi` (solo amministrazione). Uno
+  mesi e costi in `commessa_discipline_costi` (solo amministrazione). Nel
+  preventivo la disciplina di ogni voce è obbligatoria (`vociSenzaDisciplina`,
+  `disciplineComplete`). Uno
   scaglione già fatturato o con proforma non si separa mai: si divide solo nei
   conti con `riparto_discipline` (061, `quoteDiscipline`). Le
   commesse nuove si scelgono solo fra `lavori_pubblici` e `vuoto`.

@@ -1984,7 +1984,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.23.1';
+const VERSIONE = '2026.12.23.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -3322,6 +3322,9 @@ const discFase = f => f ? (discInfo(f.disciplina) ? f.disciplina : discDaChiave(
    proposta, si conferma o si cambia nel preventivo. */
 const DISC_PAROLE = [
   ['catasto',        /accatast|(aggiornament|variazion)\w* catast|docfa|pregeo|frazionament|tipo mappale/i],
+  /* «verifica carichi dei pannelli fotovoltaici», «verifica statica di una
+     parete», «portata della soletta»: sono calcoli di strutture */
+  ['strutture',      /(verific|relazion|calcol)\w*\b.{0,40}\b(static|sismic|carichi|portata|solett|solai)/i],
   ['antincendio',    /antincend|vigili del fuoco|\bvvf\b|\bcpi\b/i],
   ['acustica',       /acustic/i],
   ['cam',            /\bcam\b|criteri ambientali/i],
@@ -3339,6 +3342,42 @@ const DISC_MODELLO = { strutture: 'strutture', architettonico: 'architettonica' 
 const indovinaDisciplina = t => (DISC_PAROLE.find(x => x[1].test(String(t || ''))) || [''])[0];
 /* Quella scelta sulla voce; altrimenti quella che si capisce dal testo */
 const discVoce = (v, pv) => (v && v.disciplina) || indovinaDisciplina(v && v.descrizione) || (pv && DISC_MODELLO[pv.modello]) || '';
+/* NESSUNA VOCE SENZA DISCIPLINA
+   Dalla disciplina della voce nascono le fasi, gli scaglioni e i conti: il
+   preventivo non si salva finche' ne manca una. L'editor la propone dalla
+   descrizione (_prop: proposta, da controllare) e la persona la cambia. */
+const vociSenzaDisciplina = vv => (vv || []).map((v, i) => i)
+  .filter(i => (String(vv[i].descrizione || '').trim() || Number(vv[i].importo)) && !discInfo(vv[i].disciplina));
+function proponiDisciplina(v, pv) {
+  if (discInfo(v.disciplina) && !v._prop) return;
+  const k = String(v.descrizione || '').trim() ? discVoce({ descrizione: v.descrizione }, pv) : '';
+  v.disciplina = k; v._prop = !!k;
+}
+/* Preventivi fatti prima: se di una voce non si capisce la disciplina si apre
+   il preventivo per sceglierla; salvato quello, si riprende da dove si era */
+function disciplineComplete(pv, dopo) {
+  if (!(pv.voci || []).some(v => (String(v.descrizione || '').trim() || Number(v.importo)) && !discInfo(discVoce(v, pv)))) return true;
+  openPreventivo(pv.id); PV._dopo = dopo; segnalaDiscipline();
+  return false;
+}
+function segnalaDiscipline() {
+  const ii = vociSenzaDisciplina(PV.voci); if (!ii.length) return false;
+  toast((ii.length === 1 ? 'Scegli la disciplina della voce ' : 'Scegli la disciplina delle voci ') + ii.map(lettera).join(', ')
+    + (PV._dopo ? ' e salva: poi si continua da solo.' : ': senza non si salva.'), 'error');
+  aggiornaDiscVoci();
+  const c = el('pv-body').querySelector('[data-pvv="' + ii[0] + '"][data-k="disciplina"]');
+  if (c) { c.scrollIntoView({ block: 'center' }); c.focus(); }
+  return true;
+}
+/* Bordo rosso dove manca, «proposta» dove l'ha scelta il gestionale */
+function aggiornaDiscVoci() {
+  PV.voci.forEach((v, i) => { const c = el('pv-body').querySelector('[data-pvv="' + i + '"][data-k="disciplina"]'), n = el('pv-vd-' + i); if (!c || !n) return;
+    c.value = v.disciplina || '';
+    const manca = !discInfo(v.disciplina);
+    c.style.borderColor = manca ? 'var(--red)' : '';
+    n.textContent = manca ? 'obbligatoria' : v._prop ? 'proposta: controlla' : '';
+    n.style.color = manca ? 'var(--red)' : 'var(--ora)'; });
+}
 
 /* ---------------------------------------------------------------------------
    LAVORI PUBBLICI, PER DISCIPLINE
@@ -7196,6 +7235,7 @@ function apriEditorPrev() {
 
 function disegnaPrev() {
   const d = PV, mod = d.modo === 'modello';
+  d.voci.forEach(v => { if (!v.disciplina) proponiDisciplina(v, { modello: d.modello || d.chiave }); });
   const campo = (l, k, tipo, ph, extra) => '<div class="fg"><label class="fl">' + l + '</label>'
     + '<input class="fc" type="' + (tipo || 'text') + '" data-pv="' + k + '" value="'
     + esc(d[k] === null || d[k] === undefined ? '' : d[k]) + '" placeholder="' + esc(ph || '') + '"' + (extra || '') + '></div>';
@@ -7260,11 +7300,10 @@ function disegnaPrev() {
           + '<label class="fl" style="margin:0">Q.tà</label><input class="fc" type="number" step="1" min="0" data-pvv="' + i
             + '" data-k="quantita" value="' + esc(v.quantita === undefined ? 1 : v.quantita) + '" style="width:80px">'
           + '<select class="fc" style="width:auto;max-width:270px" data-pvv="' + i + '" data-k="disciplina" title="Disciplina: decide la fase e lo scaglione della commessa">'
-            + discOpzioni(v.disciplina || '') + '</select>'
+            + discOpzioni(v.disciplina || '') + '</select><span id="pv-vd-' + i + '" style="font-size:12px;font-weight:600"></span>'
           + '<span id="pv-vt-' + i + '" style="font-size:12px;color:var(--mut)"></span></div></div>').join('')
     + '</div><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm" data-pvvadd="1">&#43; Voce</button>'
-    + (d.voci.some(v => !v.disciplina && indovinaDisciplina(v.descrizione)) ? '<button class="btn btn-sm" data-pvvdisc="1" title="Legge le descrizioni e riempie solo le discipline vuote">Proponi le discipline</button>' : '')
-    + '</div><div class="hint" style="margin-top:6px">La disciplina non esce sul documento: serve a dividere fasi, scaglioni e costi della commessa.</div>'
+    + '</div><div class="hint" style="margin-top:6px">La disciplina è <b>obbligatoria</b> per ogni voce: da lì nascono le fasi, gli scaglioni e i costi della commessa. Non esce sul documento.</div>'
     + sez('Articoli del contratto')
     + '<div id="pv-art">' + d.articoli.map((a, i) => '<div class="card pv-trascina" data-drag="articoli" data-dragi="' + i + '" style="padding:10px;margin-bottom:8px">'
         + '<div class="spread" style="gap:8px">' + maniglia() + '<input class="fc" data-pva="' + i + '" data-k="titolo" value="'
@@ -7297,6 +7336,7 @@ function infoClientePrev() {
 
 /* Il riepilogo: le stesse cifre che usciranno nel PDF, riga per riga */
 function aggiornaPrev() {
+  aggiornaDiscVoci();
   infoClientePrev();
   const c = contiDocumento(PV.voci);
   c.righe.forEach((r, i) => { const s = el('pv-vt-' + i);
@@ -7341,6 +7381,9 @@ function pvInput(e) {
   if (t.dataset.pvv !== undefined) {
     const v = PV.voci[Number(t.dataset.pvv)]; if (!v) return;
     v[t.dataset.k] = t.dataset.k === 'descrizione' || t.dataset.k === 'disciplina' ? t.value : (t.value === '' ? '' : Number(t.value));
+    if (t.dataset.k === 'disciplina') v._prop = false;
+    /* finita la descrizione si propone la disciplina, se nessuno l'ha scelta */
+    if (t.dataset.k === 'descrizione' && e.type === 'change') proponiDisciplina(v, { modello: PV.modello || PV.chiave });
     return aggiornaPrev();
   }
   if (t.dataset.pva !== undefined) {
@@ -7399,7 +7442,6 @@ function pvClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   const ds = b.dataset;
   if (ds.pvvadd)  { PV.voci.push({ descrizione: '', importo: 0, quantita: 1 }); return disegnaPrev(); }
-  if (ds.pvvdisc) { PV.voci.forEach(v => { if (!v.disciplina) v.disciplina = indovinaDisciplina(v.descrizione); }); return disegnaPrev(); }
   if (ds.pvaadd)  { PV.articoli.push({ titolo: '', testo: '' }); return disegnaPrev(); }
   if (ds.pvvdel !== undefined) { PV.voci.splice(Number(ds.pvvdel), 1); return disegnaPrev(); }
   if (ds.pvadel !== undefined) { PV.articoli.splice(Number(ds.pvadel), 1); return disegnaPrev(); }
@@ -7496,6 +7538,7 @@ async function salvaPreventivo(silenzioso) {
   const prog = parseInt(d.progressivo, 10);
   if (!(prog > 0)) { toast('Il numero del preventivo deve essere un numero intero.', 'error'); return null; }
   if (!vociPulite(d.voci).length) { toast('Il preventivo non ha nessuna voce.', 'error'); return null; }
+  if (segnalaDiscipline()) return null;
   const anno = Number(String(d.data || todayISO()).slice(0, 4)) || d.anno;
   const dop = (S.preventivi || []).find(x => x.id !== d.id && Number(x.anno) === anno && Number(x.progressivo) === prog);
   if (dop) { toast('Il numero ' + prog + '/' + String(anno).slice(-2) + ' è già usato da un altro preventivo.', 'error'); return null; }
@@ -7528,6 +7571,7 @@ async function salvaPreventivo(silenzioso) {
         + 'mancano: ' + manca.join(', ') + '.' : '');
   if (!silenzioso) { closeM('m-prev'); toast('Preventivo ' + numeroPreventivo(pay) + ' salvato', 'success'); }
   if (nota) toast(nota, manca.length ? 'warning' : 'success');
+  if (!silenzioso && d._dopo) { const dopo = d._dopo; d._dopo = null; setTimeout(dopo, 0); }
   return byId(S.preventivi, PV.id) || r.data || Object.assign({ id: PV.id }, pay);
 }
 
@@ -7553,6 +7597,7 @@ async function mailDaEditor() {
 async function commessaDaPreventivo(id) {
   let x = byId(S.preventivi, id); if (!x) return;
   if (x.project_id && byId(S.projects, x.project_id)) return goProject(x.project_id);
+  if (!disciplineComplete(x, () => commessaDaPreventivo(id))) return;
   /* senza scheda cliente la si crea adesso, cosi' la commessa nasce collegata */
   if (!x.cliente_id && String(x.cliente_nome || '').trim()) {
     const cli = await clienteDaPreventivo(x);
@@ -7670,11 +7715,17 @@ async function attoDaPreventivo(pv, pid, opz) {
   }
   if (r.error) { sbErr(r.error, 'atto dal preventivo'); return null; }
   if (opz.scaglione && d.importo > 0) {
-    const { error: e2 } = await SB.from('commessa_fatture').insert(Object.assign({
-      project_id: pid, contratto_id: r.data.id,
-      descrizione: (tipo === 'incarico' ? 'Incarico' : 'Integrazione n. ' + numero) + ' — ' + d.oggetto,
-      imponibile: d.importo, stato: 'da_emettere', ordine: fattureOf(pid).length + 1,
-      data_prevista: todayISO(), created_by: S.me.id }, isaDellaCommessa(pid)));
+    /* uno scaglione per disciplina, in proporzione alle voci del preventivo */
+    const q = {}; vociDelPreventivo(pv).forEach(v => { if (v.importo > 0) q[v.disciplina] = r2((q[v.disciplina] || 0) + v.importo); });
+    const kk = Object.keys(q).sort((a, b) => discOrd(a) - discOrd(b)), somma = kk.reduce((a, k) => a + q[k], 0);
+    if (!kk.length) kk.push('');
+    let resto = d.importo;
+    const righe = kk.map((k, i) => { const imp = i === kk.length - 1 ? r2(resto) : r2(d.importo * q[k] / somma); resto = r2(resto - imp);
+      return Object.assign({ project_id: pid, contratto_id: r.data.id,
+        descrizione: (tipo === 'incarico' ? 'Incarico' : 'Integrazione n. ' + numero) + ' — ' + d.oggetto + (kk.length > 1 ? ' — ' + discNome(k) : ''),
+        imponibile: imp, stato: 'da_emettere', ordine: fattureOf(pid).length + 1 + i, disciplina: k || null,
+        data_prevista: todayISO(), created_by: S.me.id }, isaDellaCommessa(pid)); });
+    const { error: e2 } = await SB.from('commessa_fatture').insert(righe);
     if (e2) sbErr(e2, 'scaglione dell’atto');
   }
   const agg = { project_id: pid };
@@ -7690,6 +7741,7 @@ let ADD = null, ADD_PID = null;
 function apriAddendum(id) {
   const pv = byId(S.preventivi, id); if (!pv) return;
   if (attoDelPreventivo(pv)) return toast('Questo preventivo è già nel contratto della commessa.', 'warning');
+  if (!disciplineComplete(pv, () => apriAddendum(id))) return;
   ADD = pv.id;
   const d = datiAttoDaPreventivo(pv);
   el('add-t').textContent = 'Nel contratto della commessa — Preventivo ' + numeroPreventivo(pv);
@@ -8019,6 +8071,7 @@ async function eliminaPreventivo() {
 async function salvaModello(nuovo) {
   const d = PV;
   if (!String(d.nome || '').trim()) return toast('Dai un nome al modello.', 'error');
+  if (segnalaDiscipline()) return;
   /* modello nato da un preventivo: non ha ancora una chiave sua */
   const daPrev = !d.chiave;
   const chiave = (nuovo || daPrev) ? 'mod_' + Date.now().toString(36) : d.chiave;
@@ -9460,7 +9513,8 @@ async function creaFasiDaPreventivo(pv, pid) {
   return righe.length;
 }
 async function importaFasiPreventivo(pid) {
-  const pv = preventivoDellaCommessa(pid), ff = pv ? fasiDelPreventivo(pv, pid) : [];
+  const pv0 = preventivoDellaCommessa(pid); if (pv0 && !disciplineComplete(pv0, () => importaFasiPreventivo(pid))) return;
+  const pv = pv0, ff = pv ? fasiDelPreventivo(pv, pid) : [];
   if (!ff.length) return toast('Le prestazioni del preventivo sono già tutte fra le fasi.', 'info');
   if (!confirm('Aggiungo ' + ff.length + (ff.length === 1 ? ' fase' : ' fasi') + ' dal preventivo ' + numeroPreventivo(pv) + ':\n\n'
       + ff.map(x => '• ' + (x.k ? x.nome : discNome(x.k) + ': ' + x.nome)).join('\n') + '\n\nLe fasi che ci sono già non si toccano. Procedo?')) return;
@@ -12250,6 +12304,7 @@ function riquadroPropostaScaglioni(pid) {
 async function scaglioniDalPreventivo(pid) {
   const pr = propostaScaglioni(pid);
   if (!pr) return toast('Niente da proporre: la commessa ha già degli scaglioni o il preventivo non ha modalità di pagamento leggibili.', 'error');
+  if (!disciplineComplete(pr.pv, () => scaglioniDalPreventivo(pid))) return;
   if (!confirm('Creo ' + pr.rate.length + ' scaglioni dal preventivo ' + numeroPreventivo(pr.pv) + ', con le loro voci. Procedo?')) return;
   const atto = attoDelPreventivo(Object.assign({}, pr.pv, { project_id: pid }));
   const isa = isaDellaCommessa(pid);

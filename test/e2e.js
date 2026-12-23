@@ -4044,16 +4044,29 @@ function launchOpts(){
     must(g.tpl==='lavori_pubblici'&&g.strut>0&&!g.pfs&&g.attivo==='attivo'&&!g.doppi,'riorganizzazione: '+JSON.stringify(g));
     must(g.diff===0,'dopo la divisione il modulo propone ancora aggiunte: '+g.diff);
   });
+  await t('voce nuova del preventivo: la disciplina si propone scritta la descrizione, quella scelta a mano resta',async()=>{
+    await p.evaluate(()=>{ go('preventivi'); nuovoPreventivo('strutture'); PV.voci=[]; disegnaPrev(); }); await p.click('[data-pvvadd]');
+    const d='[data-pvv="0"][data-k="descrizione"]', s='[data-pvv="0"][data-k="disciplina"]';
+    await p.fill(d,'Pratica Vigili del Fuoco'); await p.locator(d).blur(); must(await p.inputValue(s)==='antincendio','proposta '+await p.inputValue(s));
+    await p.fill(d,'Rilievo'); await p.locator(d).blur(); must(await p.inputValue(s)==='preliminari','non segue la descrizione');
+    await p.selectOption(s,'acustica'); await p.fill(d,'Pratica Vigili del Fuoco'); await p.locator(d).blur();
+    must(await p.inputValue(s)==='acustica','ha cambiato quella scelta a mano'); await p.evaluate(()=>closeM('m-prev'));
+  });
   await t('preventivo vecchio: si aggiungono le discipline; la commessa nasce con le sue fasi per disciplina',async()=>{
     const id=await p.evaluate(async()=>{ const {data}=await SB.from('preventivi').insert({anno:2026,progressivo:955,stato:'accettato',cliente_nome:'VERDI ANNA',data:'2026-03-01',
         voci:[{descrizione:'Progetto strutturale: relazione di calcolo\ne tavole',importo:2000,quantita:1},{descrizione:'Rilievo dello stato di fatto',importo:500,quantita:1},{descrizione:'Prestazione varia',importo:300,quantita:1}],
         articoli:[]}).select().single(); await loadAll(true); go('preventivi'); openPreventivo(data.id); return data.id; });
-    await p.waitForSelector('[data-pvvdisc]',{timeout:3000});
-    await p.click('[data-pvvdisc]'); await p.waitForTimeout(150);
+    await p.waitForTimeout(300);
     const v=await p.evaluate(()=>PV.voci.map(x=>x.disciplina||''));
     must(v.join()==='strutture,preliminari,','proposte: '+v.join());
-    await p.selectOption('[data-pvv="2"][data-k="disciplina"]','cam');
-    await p.evaluate(()=>salvaPreventivo()); await p.waitForTimeout(600);
+    must(await p.evaluate(()=>/proposta/.test(el('pv-vd-0').textContent)&&/obbligatoria/.test(el('pv-vd-2').textContent)),'proposte e mancanti non segnate');
+    must(await p.evaluate(async id=>(await salvaPreventivo())===null&&el('m-prev').classList.contains('show')&&!__DB.preventivi.find(x=>x.id===id).voci.some(v=>v.disciplina),id),'salvato con una voce senza disciplina');
+    /* dall'elenco «crea commessa»: si apre il preventivo, scelta la disciplina si riprende */
+    await p.evaluate(id=>{ closeM('m-prev'); commessaDaPreventivo(id); },id); await p.waitForTimeout(300);
+    must(await p.evaluate(()=>el('m-prev').classList.contains('show')&&!el('m-proj').classList.contains('show')),'la commessa parte con una voce senza disciplina');
+    await p.selectOption('[data-pvv="2"][data-k="disciplina"]','cam'); await p.click('#pv-save'); await p.waitForTimeout(800);
+    must(await p.evaluate(()=>el('m-proj').classList.contains('show')&&!el('m-prev').classList.contains('show')),'dopo il salvataggio non riprende');
+    must(await p.evaluate(id=>!__DB.preventivi.find(x=>x.id===id).voci.some(v=>'_prop' in v),id),'segno interno salvato nel preventivo');
     must(await p.evaluate(id=>__DB.preventivi.find(x=>x.id===id).voci.map(x=>x.disciplina).join(),id)==='strutture,preliminari,cam','disciplina non salvata');
     const g=await p.evaluate(async id=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
       commessaDaPreventivo(id); await new Promise(r=>setTimeout(r,300)); el('w-sez').value='progetti'; el('w-cod').value='DIS_03';

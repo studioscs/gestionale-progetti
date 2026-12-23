@@ -785,14 +785,18 @@ ore, per non contarla due volte.
 Sposta le attività nella disciplina giusta con stato, assegnatario e messaggi;
 non stacca gli scaglioni e non aggiunge lavoro alle fasi già chiuse.
 
-**Dal preventivo**: ogni voce ha la sua disciplina (anche nei preventivi
-vecchi; «Proponi le discipline» la legge dalla descrizione). Non esce sul
+**Dal preventivo**: ogni voce **deve** avere la sua disciplina, altrimenti il
+preventivo (o il modello) non si salva, non si stampa e non diventa commessa.
+Il gestionale la propone dalla descrizione («proposta: controlla») e dove non
+la capisce la segna in rosso. Un preventivo vecchio con una voce che non si
+capisce si apre da solo quando se ne fa una commessa, un addendum, le fasi o
+gli scaglioni: scelta la disciplina e salvato, si continua da lì. Anche
+l'addendum crea uno scaglione per disciplina. La disciplina non esce sul
 documento. **Fasi e fatturazione coincidono**: creando la commessa nasce **una
 fase per disciplina** (nome della disciplina, nella descrizione le sue
 prestazioni, responsabile quello della disciplina), come gli scaglioni
 proposti, che sono sempre **uno per disciplina** e si agganciano alla fase
-della loro disciplina (l'acconto alla firma resta staccato). Le voci senza
-disciplina restano una fase ciascuna. In una commessa già fatta c'è «＋ Fasi
+della loro disciplina (l'acconto alla firma resta staccato). In una commessa già fatta c'è «＋ Fasi
 dal preventivo».
 
 **Percentuale di esecuzione** (062): nella finestra ⚙ della fase il
