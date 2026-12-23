@@ -4556,6 +4556,8 @@ function launchOpts(){
     await p.fill('[data-pv="cliente_pec"]','luigi.verdini@gmail.com');
     await p.waitForTimeout(150);
     must(!/codice fiscale/.test(await p.textContent('#pv-cli-info')),'il codice fiscale scritto risulta ancora mancante');
+    /* la perizia non dice di che disciplina e': va scelta */
+    await p.evaluate(()=>PV.voci.forEach((v,i)=>{ if(!v.disciplina) v.disciplina='architettonica'; }));
     await p.click('#pv-save'); await p.waitForTimeout(800);
     const g=await p.evaluate(()=>{ const c=__DB.clienti.filter(x=>x.denominazione==='Luigi Verdini');
       const pv=__DB.preventivi.find(x=>x.cliente_nome==='Luigi Verdini');
@@ -5102,7 +5104,7 @@ function launchOpts(){
   });
   await t('con il contratto già inserito il preventivo diventa un addendum, e non entra due volte',async()=>{
     const pv2=await p.evaluate(async()=>{ const {data}=await SB.from('preventivi').insert({anno:2026,progressivo:902,data:'2026-10-10',stato:'inviato',modello:'perizie',
-      cliente_nome:'Verdi Giuseppe',voci:[{descrizione:'Perizia',importo:700,quantita:1}],articoli:[]}).select().single(); await loadAll(true); go('preventivi'); return data.id; });
+      cliente_nome:'Verdi Giuseppe',voci:[{descrizione:'Perizia',importo:700,quantita:1,disciplina:'architettonica'}],articoli:[]}).select().single(); await loadAll(true); go('preventivi'); return data.id; });
     await p.waitForTimeout(300);
     await p.click('.pv-desk [data-prevadd="'+pv2+'"]'); await p.waitForSelector('#m-addendum.show',{timeout:3000});
     const pr=await p.textContent('#add-prev');
