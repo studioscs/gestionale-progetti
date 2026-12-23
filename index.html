@@ -1984,7 +1984,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.23.2';
+const VERSIONE = '2026.12.23.3';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -3289,7 +3289,8 @@ const DISCIPLINE = [
   { k:'bim',            l:'BIM',                            ic:'🧊', d:'modelli informativi' },
   { k:'coerenza',       l:'Controllo di coerenza generale', ic:'🧩', d:'coordinamento fra le discipline' },
   { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' },
-  { k:'catasto',        l:'Accatastamento',                 ic:'🗺️', d:'DOCFA, Pregeo, aggiornamenti catastali' }
+  { k:'catasto',        l:'Accatastamento',                 ic:'🗺️', d:'DOCFA, Pregeo, aggiornamenti catastali' },
+  { k:'perizie',        l:'Perizie, stime e consulenze',    ic:'⚖️', d:'perizie, stime immobiliari, CTU, consulenze' }
 ];
 const discInfo = k => DISCIPLINE.find(d => d.k === k) || null;
 const discNome = k => (discInfo(k) || { l: 'Senza disciplina' }).l;
@@ -3324,6 +3325,8 @@ const DISC_PAROLE = [
   ['catasto',        /accatast|(aggiornament|variazion)\w* catast|docfa|pregeo|frazionament|tipo mappale/i],
   /* «accesso agli atti al Genio civile» e' un accesso agli atti, non una pratica sismica */
   ['preliminari',    /^\s*(accesso|riliev[oi])\b/i],
+  /* la «perizia di variante» e' un atto dei lavori, non una perizia */
+  ['perizie',        /perizi\w*(?! (suppletiva|di variante))\b|perital|\bstim[ae] (immobil|del valore|del fabbricat|del terren)|valore di mercato|valutazion\w* immobil|\bct[up]\b/i],
   /* «verifica carichi dei pannelli fotovoltaici», «verifica statica di una
      parete», «portata della soletta»: sono calcoli di strutture */
   ['strutture',      /(verific|relazion|calcol)\w*\b.{0,40}\b(static|sismic|carichi|portata|solett|solai)/i],
@@ -3338,9 +3341,11 @@ const DISC_PAROLE = [
   ['dl_sicurezza',   /direzione (dei )?lavori|sicurezza|\bcse\b|\bcsp\b|\bpsc\b|contabilit/i],
   ['preliminari',    /riliev|accesso (agli )?atti|accesso e acquisizione|indagin|geolog|sopralluog|stato legittimo|studio preliminare/i],
   ['catasto',        /catast/i],
-  ['architettonica', /agibilit|architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i]
+  ['architettonica', /agibilit|architetton|edilizi|progett|\bscia\b|\bcila\b|permesso di costruire|sanatori|render/i],
+  /* «consulenza strutturale» e' di strutture: qui solo quella senza materia */
+  ['perizie',        /consulen/i]
 ];
-const DISC_MODELLO = { strutture: 'strutture', architettonico: 'architettonica' };
+const DISC_MODELLO = { strutture: 'strutture', architettonico: 'architettonica', perizie: 'perizie' };
 const indovinaDisciplina = t => (DISC_PAROLE.find(x => x[1].test(String(t || ''))) || [''])[0];
 /* Quella scelta sulla voce; altrimenti quella che si capisce dal testo */
 const discVoce = (v, pv) => (v && v.disciplina) || indovinaDisciplina(v && v.descrizione) || (pv && DISC_MODELLO[pv.modello]) || '';

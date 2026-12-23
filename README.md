@@ -759,7 +759,8 @@ uscito resta com'è e si dividono solo i conti dello studio.
 architettonica, strutture, impianti elettrici, antincendio, meccanici (termici e
 idrico-sanitari), fognari, acustica, CAM, BIM, controllo di coerenza generale,
 direzione lavori e sicurezza, accatastamento (nei lavori pubblici ha la sua
-fase, prima di collaudo e agibilità). Incarico, firme, enti, titoli, gara e
+fase, prima di collaudo e agibilità), perizie, stime e consulenze (dai
+preventivi; il percorso dei lavori pubblici non le ha). Incarico, firme, enti, titoli, gara e
 chiusura non sono di una disciplina: stanno in fondo fra le **fasi generali**,
 seguite dal responsabile di commessa. Le fasi nate prima prendono la disciplina dal loro tipo
 (`DISC_FASE`): si cambia con ⚙ sulla fase.
