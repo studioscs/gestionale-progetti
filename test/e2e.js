@@ -2920,7 +2920,8 @@ function launchOpts(){
     await p.waitForSelector('#nu-apri'); await p.click('#nu-apri'); await p.waitForSelector('#m-nuovoutente.show');
     must((await p.inputValue('#nu-p')).length>=8,'la password provvisoria non è proposta');
     await p.fill('#nu-n','Marta Prova'); await p.fill('#nu-e','marta.prova@scs.it'); await p.fill('#nu-p','Provvisoria1');
-    await p.click('#nu-ok'); await p.waitForTimeout(900);
+    await p.click('#nu-ok');
+    await p.waitForFunction(()=>S.profs.some(u=>u.email==='marta.prova@scs.it')&&el('m-user').classList.contains('show'),null,{timeout:6000}).catch(()=>{});
     const nuovo=await p.evaluate(()=>S.profs.find(u=>u.email==='marta.prova@scs.it'));
     must(nuovo&&nuovo.role==='viewer','utente non creato o non viewer: '+JSON.stringify(nuovo));
     must(await p.isVisible('#m-user'),'dopo la creazione non si apre la scheda per dargli il ruolo');
