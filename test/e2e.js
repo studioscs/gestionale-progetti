@@ -3550,7 +3550,7 @@ function launchOpts(){
     const h=await p.textContent('#page');
     must(!/Costo del lavoro/.test(h),'pannello economico visibile a un collaboratore');
     must(!/Margine lordo/.test(h),'margine visibile a un collaboratore');
-    must(/Ore e collaborazioni/.test(h),'la scheda Ore normale è sparita');
+    must(await p.evaluate(()=>S.tab==='avanzamento'&&!document.querySelector('[data-tab="ore"]')),'vede la scheda Costi - redditività');
   });
   await t('il collaboratore non ha la scheda utenti',async()=>{
     must(await p.evaluate(()=>costiUtenteHtml('u-due'))==='','scheda costi generata per un collaboratore');
@@ -3989,8 +3989,8 @@ function launchOpts(){
       await loadAll(true); render(); return u; },DPID);
     await p.click('.ds-h [data-disc="strutture"]'); await p.waitForSelector('#m-disc.show',{timeout:3000});
     must(await p.inputValue('[data-dsi="0"][data-k="profile_id"]')===u,'il responsabile non è già scritto');
-    await p.fill('[data-dsi="0"][data-k="percentuale"]','60'); await p.fill('[data-dsi="0"][data-k="mesi"]','1.5');
-    await p.click('[data-dsadd]'); await p.selectOption('[data-dsi="1"][data-k="tipo"]','esterno');
+    await p.fill('[data-dsi="0"][data-k="mesi"]','1.5');
+    await p.click('[data-dsadd]'); await p.fill('[data-dsi="0"][data-k="percentuale"]','60'); await p.selectOption('[data-dsi="1"][data-k="tipo"]','esterno');
     await p.fill('[data-dsi="1"][data-k="esterno"]','Studio Esterno'); await p.fill('[data-dsi="1"][data-k="percentuale"]','30');
     await p.fill('[data-dsi="1"][data-k="costo_contratto"]','2500');
     must(/sommano 90%/.test(await p.textContent('#mdi-tot')),'non avvisa delle percentuali');
