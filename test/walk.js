@@ -26,7 +26,7 @@ function launchOpts() {
 }
 
 const PAGINE = ['oggi','projects','tasks','kanban','timeline','scadenzario',
-                'fatturare','clienti','time','chat','redditivita','users'];
+                'fatturare','clienti','time','chat','redditivita','rendimento','users'];
 const SCHEDE = ['avanzamento','fatture','contabilita','anagrafica','ore'];
 const MODALI = ['m-proj','m-task','m-prat','m-time','m-user','m-fatt','m-cli','m-sal','m-var','m-del','m-rev','m-chiedi','m-contr'];
 

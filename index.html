@@ -620,12 +620,13 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     </div>
     <div class="ssec">
       <span class="slbl">Gestione</span>
-      <button class="sn" data-page="time"><span class="snic">&#9202;</span>Ore / costi esterni</button>
+      <button class="sn" data-page="time"><span class="snic">&#9202;</span>Ore registrate</button>
       <button class="sn" data-page="chat"><span class="snic">&#128172;</span>Chat<span class="snb" id="b-chat">0</span></button>
     </div>
     <div class="ssec" id="sec-admin">
       <span class="slbl">Amministrazione</span>
-      <button class="sn" data-page="redditivita"><span class="snic">&#128200;</span>Redditivit&agrave;</button>
+      <button class="sn" data-page="redditivita"><span class="snic">&#128200;</span>Costi - redditivit&agrave;</button>
+      <button class="sn eco" data-page="rendimento"><span class="snic">&#127919;</span>Rendimento</button>
       <button class="sn" data-page="costi"><span class="snic">&#129534;</span>Costi generali</button>
       <button class="sn" data-page="studio" id="sn-studio"><span class="snic">&#127970;</span>Dati dello studio</button>
       <button class="sn" data-page="users" id="sn-users"><span class="snic">&#128101;</span>Utenti</button>
@@ -1984,7 +1985,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.23.3';
+const VERSIONE = '2026.12.25.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2145,7 +2146,7 @@ const isComm = () => !!S.prof && S.prof.role === 'viewer' && !!S.prof.vede_tutto
    Ai collaboratori non si mostra niente: menu, schede e colonne con la classe
    "eco" spariscono (body.noeco), e il database non dà loro nemmeno le righe. */
 const vedeEco = () => isAd() || isComm();
-const PAGINE_ECO = ['fatturare', 'proforme', 'fattureemesse'];
+const PAGINE_ECO = ['fatturare', 'proforme', 'fattureemesse', 'rendimento'];
 const eCommercialista = u => !!u && u.role === 'viewer' && !!u.vede_tutto;
 const puoEliminarePratica = () => PERMESSI.eliminaPratica === 'staff' ? canW() : isAd();
 
@@ -4687,10 +4688,10 @@ async function doLogout() {
    ROUTER
    =========================================================================== */
 const TITLES = { oggi:'Oggi', scadenzario:'Scadenzario', fatturare:'Fatturazione', clienti:'Anagrafica clienti', projects:'Progetti', pratiche:'Pratiche & Enti',
-                 tasks:'Attività', kanban:'Kanban', timeline:'Timeline', time:'Ore e costi esterni',
+                 tasks:'Attività', kanban:'Kanban', timeline:'Timeline', time:'Ore registrate',
                  files:'File Commesse', users:'Gestione Utenti', project:'Commessa',
                  costi:'Costi generali dello studio', preventivi:'Preventivi', studio:'Dati dello studio', proforme:'Proforma', fattureemesse:'Fatture emesse',
-                 chat:'Chat', redditivita:'Redditività' };
+                 chat:'Chat', redditivita:'Costi - redditività', rendimento:'Rendimento dei collaboratori' };
 
 /* IL CASSETTO DEL MENU (solo su telefono)
    Su iPad e su computer la barra laterale e' sempre li' e queste funzioni non
@@ -4736,7 +4737,7 @@ function render() {
     oggi:rOggi, scadenzario:rScadenzario, fatturare:rFatturare,
     clienti:rClienti, projects:rProjects, project:rProject,
     pratiche:rPratiche, tasks:rTasks, kanban:rKanban, timeline:rTimeline,
-    time:rTime, chat:rChat, redditivita:rRedditivita, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme, fattureemesse:rFattureEmesse
+    time:rTime, chat:rChat, redditivita:rRedditivita, rendimento:rRendimento, costi:rCosti, preventivi:rPreventivi, users:rUsers, studio:rStudio, proforme:rProforme, fattureemesse:rFattureEmesse
   };
   if (!vedeEco() && PAGINE_ECO.indexOf(S.page) >= 0) S.page = 'oggi';
   document.body.classList.toggle('noeco', !vedeEco());
@@ -9083,7 +9084,7 @@ function costoAssegnato(a) {
   const c = costiAssegnato(a);
   if (a.esterno) return { costo: r2(c.costo_contratto || 0), mesi: 0, manca: false };
   const mesi = Number(c.mesi) || 0;
-  if (!mesi) return { costo: 0, mesi: 0, manca: false };
+  if (!mesi) return { costo: 0, mesi: 0, manca: false, senzaTempo: !!a.profile_id };
   const m = a.profile_id ? costoMensile(a.profile_id, dataDisciplina(a.project_id, a.disciplina)) : null;
   return { costo: m ? r2(mesi * m.importo) : 0, mesi, manca: !m };
 }
@@ -9127,9 +9128,10 @@ function contoDiscipline(pid) {
   discDi(pid).forEach(a => kk[a.disciplina] = 1);
   return Object.keys(kk).sort((a, b) => discOrd(a) - discOrd(b)).map(k => {
     const x = ric[k] || { ricavo:0, fatturato:0, incassato:0, scaglioni:[] };
-    let costo = 0, manca = false;
-    discDi(pid, k).forEach(a => { const c = costoAssegnato(a); costo = r2(costo + c.costo); manca = manca || c.manca; });
-    return Object.assign({ k, costo, manca, margine: r2(x.ricavo - costo) }, x);
+    let costo = 0, manca = false; const senzaTempo = [];
+    discDi(pid, k).forEach(a => { const c = costoAssegnato(a); costo = r2(costo + c.costo); manca = manca || c.manca;
+      if (c.senzaTempo) senzaTempo.push(nomeAssegnato(a)); });
+    return Object.assign({ k, costo, manca, senzaTempo, margine: r2(x.ricavo - costo) }, x);
   });
 }
 function disciplinePanel(pid) {
@@ -9150,16 +9152,205 @@ function disciplinePanel(pid) {
           + '<td style="font-size:12px">' + (rr ? esc(nomeAssegnato(rr)) : '<span style="color:var(--mut2)">—</span>') + '</td>'
           + d(x.ricavo) + d(x.fatturato) + d(x.incassato)
           + '<td style="text-align:right">' + (x.costo ? feuro(x.costo) : '<span style="color:var(--mut2)">—</span>')
-            + (x.manca ? '<div style="font-size:11px;color:var(--ora)">manca lo stipendio</div>' : '') + '</td>'
+            + (x.manca ? '<div style="font-size:11px;color:var(--ora)">manca lo stipendio</div>' : '')
+            + (x.senzaTempo.length ? '<div style="font-size:11px;color:var(--ora)">manca il tempo di ' + esc(x.senzaTempo.join(', ')) + '</div>' : '') + '</td>'
           + mar(x.margine) + '</tr>'; }).join('')
     + '<tr style="background:var(--bg)"><td colspan="2"><b>Totale</b></td>' + d(somma('ricavo')) + d(somma('fatturato')) + d(somma('incassato'))
     + d(somma('costo')) + mar(somma('margine')) + '</tr></tbody></table></div>'
-    + '<div class="hint" style="margin-top:8px">Il costo è quello scritto nelle discipline: mesi × stipendio per gli interni, contratto per gli esterni.</div>'
+    + '<div class="hint" style="margin-top:8px">Il costo è il <b>tempo lavorato</b> × lo stipendio per gli interni, il contratto per gli esterni. Per scrivere il tempo, tocca la riga della disciplina.</div>'
     + (senza && isAd() ? '<div class="ibox" style="margin-top:10px;font-size:12.5px"><b>Scaglioni senza disciplina</b>: indicala qui e il conto si completa.'
         + senza.scaglioni.map(f => '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1;min-width:180px">' + esc(f.descrizione)
             + ' · <b>' + feuro(impFattura(f)) + '</b></span><select class="fc" style="width:auto;max-width:260px" data-discfatt="' + f.id + '">'
             + discOpzioni('') + '</select><button class="btn btn-xs" data-dividi="' + f.id + '">🧩 Dividi</button></div>').join('') + '</div>' : '')
     + '</div>';
+}
+/* ===========================================================================
+   CHI HA PRODOTTO QUANTO
+   Due numeri diversi, da non confondere:
+     - la PERCENTUALE divide il guadagno della disciplina fra chi ci ha
+       lavorato. Serve solo se si e' in piu' d'uno: da soli vale 100%;
+     - il TEMPO (mesi) fa il costo, sempre.
+   Meta' e meta' della stessa disciplina, uno in un mese e l'altro in due: lo
+   stesso guadagno, ma il primo rende il doppio.
+   =========================================================================== */
+/* Le quote (0-1) di una squadra. Se mancano le percentuali si divide in base al
+   tempo (o in parti uguali, se manca anche quello) e lo si dice: provvisoria. */
+function partiSquadra(squadra) {
+  const n = squadra.length, num = v => v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v);
+  if (n < 2) return { parti: squadra.map(() => 1), provvisoria: false };
+  const pp = squadra.map(x => num(x.percentuale)), scritte = pp.filter(v => v !== null);
+  let pesi;
+  if (!scritte.length) { const mm = squadra.map(x => Number(x.mesi) || 0); pesi = mm.every(m => m > 0) ? mm : squadra.map(() => 1); }
+  else { const resto = Math.max(0, 100 - scritte.reduce((a, v) => a + v, 0)) / ((n - scritte.length) || 1);
+    pesi = pp.map(v => v === null ? resto : v); }
+  let tot = pesi.reduce((a, v) => a + v, 0);
+  if (!(tot > 0)) { pesi = squadra.map(() => 1); tot = n; }
+  return { parti: pesi.map(v => v / tot), provvisoria: scritte.length < n };
+}
+/* Una disciplina e' finita quando lo sono tutte le sue fasi; se non ha fasi
+   sue, quando e' completata la commessa. La data e' quella dell'ultima fase. */
+function finitaDisciplina(pid, k) {
+  const ff = fasiOf(pid).filter(f => discFase(f) === k), p = byId(S.projects, pid) || {};
+  const finita = ff.length ? ff.every(f => f.stato === 'completata') : p.status === 'completato';
+  if (!finita) return { finita, data: null };
+  const date = (ff.length ? ff : fasiOf(pid)).map(f => f.data_completamento).filter(Boolean).sort();
+  return { finita, data: date[date.length - 1] || p.end_date || null };
+}
+/* Una riga per persona e per disciplina di una commessa: quota di guadagno,
+   tempo, costo e quanto rende un mese del suo lavoro */
+function righeSquadre(pid, ricavi) {
+  const ric = ricavi || ricaviDiscipline(pid), out = [];
+  Array.from(new Set(discDi(pid).map(a => a.disciplina))).sort((a, b) => discOrd(a) - discOrd(b)).forEach(k => {
+    const aa = discDi(pid, k).slice().sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile'));
+    const { parti, provvisoria } = partiSquadra(aa.map(costiAssegnato)), fin = finitaDisciplina(pid, k);
+    const ricavo = (ric[k] || { ricavo: 0 }).ricavo;
+    aa.forEach((a, i) => { const c = costoAssegnato(a), quota = r2(ricavo * parti[i]);
+      out.push({ pid, k, a, uid: a.profile_id || null, nome: nomeAssegnato(a), squadra: aa.length, parte: parti[i], provvisoria,
+        ricavo, quota, mesi: c.mesi, costo: c.costo, manca: c.manca, senzaTempo: !!c.senzaTempo,
+        alMese: c.mesi ? r2(quota / c.mesi) : null, finita: fin.finita, data: fin.data }); });
+  });
+  return out;
+}
+const pctParte = x => (Math.round(x.parte * 1000) / 10).toString().replace('.', ',') + '%';
+const mesiTesto = m => String(r2(m)).replace('.', ',') + (Number(m) === 1 ? ' mese' : ' mesi');
+const tdE = v => '<td style="text-align:right">' + v + '</td>';
+const tdMargine = v => tdE('<b style="color:' + (v < 0 ? 'var(--red)' : 'var(--grn)') + '">' + feuro(v) + '</b>');
+const daDire = t => '<span style="font-size:11.5px;color:var(--ora)">' + t + '</span>';
+const cellaTempo = x => x.a.esterno ? '<span style="color:var(--mut)">a contratto</span>' : x.mesi ? mesiTesto(x.mesi) : daDire('tempo da indicare');
+const cellaCosto = x => x.senzaTempo ? '—' : feuro(x.costo) + (x.manca ? '<div>' + daDire('manca lo stipendio') + '</div>' : '');
+const costoNoto = x => !x.senzaTempo && !x.manca;
+
+/* Nella commessa: chi ha lavorato a ogni disciplina e quanto rende il suo tempo */
+function squadrePanel(pid) {
+  if (!vedeEco()) return '';
+  const rr = righeSquadre(pid);
+  if (!rr.length) return '';
+  /* in ogni squadra, chi rende di piu' per mese di lavoro */
+  const top = {};
+  rr.forEach(x => { if (x.alMese && x.squadra > 1 && rr.filter(y => y.k === x.k && y.alMese).length > 1
+    && (!top[x.k] || x.alMese > top[x.k])) top[x.k] = x.alMese; });
+  const incerte = rr.some(x => x.provvisoria);
+  return '<div class="card mb16" id="conto-squadre"><div class="card-h"><span class="card-t">Chi ci ha lavorato e quanto rende</span>'
+    + '<button class="btn btn-xs" data-page2="rendimento">Rendimento di tutti</button></div>'
+    + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Chi</th><th style="text-align:right">Parte del lavoro</th>'
+    + '<th style="text-align:right">Quota di guadagno</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th>'
+    + '<th style="text-align:right">Resta</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
+    + rr.map((x, i) => { const inf = discInfo(x.k), primo = !i || rr[i - 1].k !== x.k;
+        return '<tr data-disc="' + x.k + '" style="cursor:pointer"><td>' + (primo ? (inf ? inf.ic + ' ' + esc(inf.l) : esc(x.k)) : '') + '</td><td>' + esc(x.nome) + '</td>'
+          + tdE(x.squadra > 1 ? pctParte(x) + (x.provvisoria ? '<div>' + daDire('da indicare') + '</div>' : '') : '<span style="color:var(--mut2)">da solo</span>')
+          + tdE(feuro(x.quota)) + tdE(cellaTempo(x)) + tdE(cellaCosto(x))
+          + (costoNoto(x) ? tdMargine(r2(x.quota - x.costo)) : tdE('—'))
+          + tdE(x.alMese ? feuro(x.alMese) + (top[x.k] === x.alMese ? '<div style="font-size:11px;color:var(--grn)">la resa più alta</div>' : '') : '—') + '</tr>'; }).join('')
+    + '</tbody></table></div><div class="hint" style="margin-top:8px">La <b>parte del lavoro</b> divide il guadagno della disciplina; il <b>tempo</b> fa il costo. '
+    + '«Rende al mese» è la quota di guadagno divisa per i mesi lavorati: a parità di quota, chi ci mette meno rende di più.'
+    + (incerte ? ' Dove la parte è <b>da indicare</b> il guadagno è diviso per ora in base al tempo, o in parti uguali.' : '') + '</div></div>';
+}
+
+/* ===========================================================================
+   PAGINA: RENDIMENTO (amministrazione e commercialista)
+   Per ogni persona dello studio: quanto ha prodotto (le sue quote delle
+   discipline terminate), quanto e' costato quel lavoro, e quanto e' costata in
+   tutto allo studio nello stesso periodo.
+   =========================================================================== */
+/* Stipendi di una persona fra due giorni, con i costi in vigore di volta in
+   volta. null se non ha uno stipendio mensile (soci, chi e' pagato a ore):
+   costa solo il lavoro che fa. */
+function costoStudio(uid, dal, al) {
+  const cc = S.costi.filter(c => c.profile_id === uid && Number(c.stipendio_mensile) > 0);
+  if (!cc.length) return null;
+  let costo = 0, mesi = 0, da = null;
+  cc.forEach(c => {
+    const a = dal && dal > c.valido_dal ? dal : c.valido_dal, b = c.valido_al && c.valido_al < al ? c.valido_al : al;
+    if (!a || a > b) return;
+    const m = (diffD(b, a) + 1) / (365.25 / 12);
+    mesi += m; costo += m * Number(c.stipendio_mensile);
+    if (!da || a < da) da = a;
+  });
+  return { costo: r2(costo), mesi: r2(mesi), dal: da };
+}
+const RD = { chi: '', anno: '', stato: 'finite' };
+function rendimento(filtri) {
+  const F = Object.assign({ chi: '', anno: '', stato: 'finite' }, filtri || {}), oggi = todayISO();
+  const righe = [], senzaSquadra = [], anni = {};
+  S.projects.forEach(p => {
+    const ric = ricaviDiscipline(p.id);
+    righeSquadre(p.id, ric).forEach(x => { if (x.data) anni[x.data.slice(0, 4)] = 1; righe.push(x); });
+    Object.keys(ric).forEach(k => { if (!ric[k].ricavo || (k && discDi(p.id, k).length)) return;
+      const fin = k ? finitaDisciplina(p.id, k) : { finita: p.status === 'completato' };
+      if (fin.finita) senzaSquadra.push({ pid: p.id, k, ricavo: ric[k].ricavo }); });
+  });
+  const mie = righe.filter(x => x.uid && (!F.chi || x.uid === F.chi)
+    && (F.anno ? x.finita ? (x.data || '').slice(0, 4) === F.anno : F.stato === 'tutte' && F.anno === oggi.slice(0, 4) : F.stato === 'tutte' || x.finita));
+  const inCorso = righe.filter(x => x.uid && !x.finita);
+  const dal = F.anno ? F.anno + '-01-01' : null, al = F.anno && F.anno + '-12-31' < oggi ? F.anno + '-12-31' : oggi;
+  const persone = S.profs.filter(u => u.role !== 'viewer' && (!F.chi || u.id === F.chi)).map(u => {
+    const rr = mie.filter(x => x.uid === u.id), noti = rr.filter(costoNoto), som = (a, q) => r2(a.reduce((t, x) => t + x[q], 0));
+    const prodotto = som(rr, 'quota'), costo = som(noti, 'costo'), studio = costoStudio(u.id, dal, al);
+    return { u, righe: rr, prodotto, costo, mesi: som(rr, 'mesi'),
+      /* il rapporto si fa solo sulle righe di cui si conosce il costo */
+      rapporto: costo > 0 ? r2(som(noti, 'quota') / costo) : null, incomplete: rr.length - noti.length,
+      studio, differenza: studio ? r2(prodotto - studio.costo) : noti.length === rr.length ? r2(prodotto - costo) : null,
+      inCorso: inCorso.filter(x => x.uid === u.id) };
+  }).filter(x => F.chi || x.righe.length || x.inCorso.length || (x.studio && x.studio.costo));
+  persone.sort((a, b) => b.prodotto - a.prodotto || String(a.u.full_name).localeCompare(b.u.full_name, 'it'));
+  return { persone, senzaSquadra, anni: Object.keys(anni).concat(oggi.slice(0, 4)).filter((a, i, t) => t.indexOf(a) === i).sort().reverse() };
+}
+const volte = v => v === null ? '—' : '<b style="color:' + (v < 1 ? 'var(--red)' : 'var(--grn)') + '">' + v.toFixed(2).replace('.', ',') + '</b>';
+function rRendimento() {
+  if (!vedeEco()) return go('oggi');
+  const R = rendimento(RD), pp = R.persone, som = f => r2(pp.reduce((a, x) => a + f(x), 0));
+  el('crumb').textContent = 'Quanto produce ogni persona dello studio e quanto costa.';
+  const sel = (id, l, v, oo) => '<div class="fg" style="margin:0;min-width:170px"><label class="fl" for="' + id + '">' + l + '</label><select class="fc" id="' + id + '">'
+    + oo.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></div>';
+  const prodotto = som(x => x.prodotto), costo = som(x => x.costo), conStip = pp.filter(x => x.studio), studio = r2(conStip.reduce((a, x) => a + x.studio.costo, 0));
+  const noti = r2(pp.reduce((a, x) => a + x.righe.filter(costoNoto).reduce((t, y) => t + y.quota, 0), 0)), diff = r2(pp.reduce((a, x) => a + (x.differenza || 0), 0));
+
+  const riga = x => '<tr data-rdchi="' + x.u.id + '" style="cursor:pointer"><td><span class="row">' + av(x.u.id, 22) + esc(x.u.full_name) + (eSocio(x.u.id) ? ' <span class="chip chip-a">admin</span>' : '') + '</span></td>'
+    + tdE(feuro(x.prodotto)) + tdE(x.mesi ? mesiTesto(x.mesi) : '—')
+    + tdE(feuro(x.costo) + (x.incomplete ? '<div>' + daDire(x.incomplete === 1 ? 'manca il tempo di 1 lavoro' : 'manca il tempo di ' + x.incomplete + ' lavori') + '</div>' : ''))
+    + tdE(volte(x.rapporto))
+    + tdE(x.studio ? feuro(x.studio.costo) + '<div style="font-size:11px;color:var(--mut)">' + (x.studio.dal ? mesiTesto(x.studio.mesi) + ' dal ' + fdate(x.studio.dal) : 'nessuno nel periodo') + '</div>'
+        : '<span style="font-size:11.5px;color:var(--mut)">solo il lavoro svolto</span>')
+    + (x.differenza === null ? tdE('—') : tdMargine(x.differenza)) + '</tr>';
+
+  const scheda = x => '<div class="card mb16" data-rdscheda="' + x.u.id + '"><div class="card-h"><span class="card-t"><span class="row">' + av(x.u.id, 24) + esc(x.u.full_name) + '</span></span>'
+      + '<span style="font-size:12px;color:var(--mut)">prodotto <b>' + feuro(x.prodotto) + '</b> · costo del lavoro <b>' + feuro(x.costo) + '</b> · rapporto ' + volte(x.rapporto) + '</span></div>'
+    + (x.righe.length ? '<div class="tw"><table class="tsm"><thead><tr><th>Commessa</th><th>Disciplina</th><th style="text-align:right">Guadagno disciplina</th><th style="text-align:right">Sua parte</th>'
+        + '<th style="text-align:right">Ha prodotto</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th><th style="text-align:right">Rapporto</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
+        + x.righe.slice().sort((a, b) => String(b.data || '9').localeCompare(String(a.data || '9'))).map(y => { const p = byId(S.projects, y.pid) || {}, i = discInfo(y.k);
+            return '<tr data-rdpid="' + y.pid + '" style="cursor:pointer"><td>' + esc(p.name || '-') + (p.codice ? '<div style="font-size:11px;color:var(--mut)">' + esc(p.codice) + '</div>' : '') + '</td>'
+              + '<td>' + (i ? i.ic + ' ' + esc(i.l) : esc(y.k)) + '<div style="font-size:11px;color:var(--mut)">' + (y.finita ? 'terminata' + (y.data ? ' il ' + fdate(y.data) : '') : 'in corso') + '</div></td>'
+              + tdE(feuro(y.ricavo)) + tdE(pctParte(y) + (y.provvisoria ? '<div>' + daDire('da indicare') + '</div>' : '')) + tdE('<b>' + feuro(y.quota) + '</b>')
+              + tdE(cellaTempo(y)) + tdE(cellaCosto(y)) + tdE(costoNoto(y) && y.costo ? volte(r2(y.quota / y.costo)) : '—') + tdE(y.alMese ? feuro(y.alMese) : '—') + '</tr>'; }).join('')
+        + '</tbody></table></div>'
+      : '<div class="hint" style="margin:0">Nessuna disciplina ' + (RD.stato === 'finite' ? 'terminata ' : '') + 'a suo nome' + (RD.anno ? ' nel ' + RD.anno : '') + '.</div>')
+    + (RD.stato === 'finite' && x.inCorso.length ? '<div class="hint" style="margin-top:8px">Ancora in corso, non contate qui: <b>' + x.inCorso.length + '</b> (sua quota prevista '
+        + feuro(r2(x.inCorso.reduce((a, y) => a + y.quota, 0))) + ').</div>' : '') + '</div>';
+
+  const ss = R.senzaSquadra.slice().sort((a, b) => b.ricavo - a.ricavo);
+  el('page').innerHTML = '<div class="card mb16"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">'
+      + sel('rd-chi', 'Collaboratore', RD.chi, [['', 'Tutti']].concat(S.profs.filter(u => u.role !== 'viewer').map(u => [u.id, u.full_name || u.email || '-']).sort((a, b) => a[1].localeCompare(b[1], 'it'))))
+      + sel('rd-anno', 'Anno di fine lavoro', RD.anno, [['', 'Tutti']].concat(R.anni.map(a => [a, a])))
+      + sel('rd-stato', 'Lavori', RD.stato, [['finite', 'Solo terminati'], ['tutte', 'Anche in corso']]) + '</div></div>'
+    + '<div class="kgrid mb16">'
+      + kpi('Hanno prodotto', feuro(prodotto), 'quote dei lavori ' + (RD.stato === 'finite' ? 'terminati' : 'terminati e in corso'), 100, 'var(--navy)')
+      + kpi('Costo di quei lavori', feuro(costo), costo ? 'ogni euro speso ne ha reso ' + (noti / costo).toFixed(2).replace('.', ',') : 'tempo da indicare', noti ? costo / noti * 100 : 0, 'var(--blue)')
+      + kpi('Costo totale per lo studio', feuro(studio), 'stipendi del periodo', prodotto ? studio / prodotto * 100 : 0, 'var(--vio)')
+      + kpi('Differenza', feuro(diff), diff < 0 ? 'costano più di quanto producono' : 'prodotto meno costo totale', prodotto ? Math.max(0, diff) / prodotto * 100 : 0, diff < 0 ? 'var(--red)' : 'var(--grn)') + '</div>'
+    + '<div class="card mb16" id="rd-tutti"><div class="card-h"><span class="card-t">Riepilogo</span><span style="font-size:12px;color:var(--mut)">imponibili, senza cassa e IVA</span></div>'
+      + '<div class="tw"><table class="tsm"><thead><tr><th>Chi</th><th style="text-align:right">Ha prodotto</th><th style="text-align:right">Tempo sui lavori</th><th style="text-align:right">Costo dei lavori</th>'
+      + '<th style="text-align:right">Rapporto</th><th style="text-align:right">Costo totale studio</th><th style="text-align:right">Differenza</th></tr></thead><tbody>'
+      + (pp.map(riga).join('') || '<tr><td colspan="7">Nessun dato con questi filtri.</td></tr>') + '</tbody></table></div>'
+      + '<div class="hint" style="margin-top:8px"><b>Ha prodotto</b>: la sua parte del guadagno delle discipline terminate. <b>Rapporto</b>: prodotto diviso costo dei lavori; sotto 1 il lavoro è costato più di quanto ha reso. '
+      + '<b>Costo totale studio</b>: gli stipendi del periodo, dalla data «In vigore dal» scritta in Utenti, anche per i mesi non segnati su nessuna commessa. '
+      + '<b>Differenza</b>: prodotto meno costo totale; per chi non ha uno stipendio mensile, meno il costo dei lavori.</div></div>'
+    + pp.map(scheda).join('')
+    + (ss.length && !RD.chi ? '<div class="card mb16" id="rd-senza"><div class="card-h"><span class="card-t">Lavori terminati ma di nessuno <span class="chip">' + ss.length + '</span></span></div>'
+        + '<div class="hint" style="margin:0 0 8px">Valgono <b>' + feuro(r2(ss.reduce((a, x) => a + x.ricavo, 0))) + '</b> e non sono nel rendimento di nessuno: manca la disciplina dello scaglione o la squadra. Tocca una riga per completarli.</div>'
+        + '<div class="tw"><table class="tsm"><tbody>' + ss.slice(0, 30).map(x => { const i = discInfo(x.k);
+            return '<tr data-rdpid="' + x.pid + '" style="cursor:pointer"><td>' + esc(pn(x.pid)) + '</td><td>' + (i ? i.ic + ' ' + esc(i.l) + ' — manca la squadra' : 'manca la disciplina') + '</td>' + tdE(feuro(x.ricavo)) + '</tr>'; }).join('')
+        + '</tbody></table></div>' + (ss.length > 30 ? '<div class="hint">… e altri ' + (ss.length - 30) + '.</div>' : '') + '</div>' : '');
+  [['rd-chi', 'chi'], ['rd-anno', 'anno'], ['rd-stato', 'stato']].forEach(x => el(x[0]).onchange = e => { RD[x[1]] = e.target.value; render(); });
 }
 async function disciplinaScaglione(fid, k) {
   if (!k) return;
@@ -9392,31 +9583,42 @@ function costoRigaDisc(x) {
   const m = x.profile_id ? costoMensile(x.profile_id, dataDisciplina(DS.pid, DS.k)) : null;
   return { costo: m ? r2((Number(x.mesi) || 0) * m.importo) : 0, m };
 }
+const senzaTempoDisc = x => x.tipo !== 'esterno' && !!x.profile_id && !(Number(x.mesi) > 0);
 function totaliDisciplina() {
   const box = el('mdi-tot'); if (!box) return;
   const perc = r2(DS.righe.reduce((a, x) => a + (Number(x.percentuale) || 0), 0));
   const costo = r2(DS.righe.reduce((a, x) => a + costoRigaDisc(x).costo, 0));
   const ric = (ricaviDiscipline(DS.pid)[DS.k] || { ricavo: 0 }).ricavo;
+  const squadra = DS.righe.length > 1, { parti } = partiSquadra(DS.righe);
+  const senza = DS.righe.filter(senzaTempoDisc);
   DS.righe.forEach((x, i) => { const s = el('mdi-c-' + i); if (!s) return;
-    const c = costoRigaDisc(x), q = Number(x.percentuale) || 0;
+    const c = costoRigaDisc(x), q = ric * parti[i], m = Number(x.mesi) || 0;
+    const inp = el('mdi-body').querySelector('[data-dsi="' + i + '"][data-k="mesi"]');
+    if (inp) inp.style.borderColor = senzaTempoDisc(x) ? 'var(--ora)' : '';
     s.innerHTML = (x.tipo === 'esterno' ? '' : !x.profile_id ? '' : c.m
         ? feuro(c.m.importo) + ' al mese' + (c.m.da === 'orario' ? ' (dal costo orario)' : '') + ' → '
         : '<span style="color:var(--ora)">stipendio non impostato (Utenti › Modifica)</span> → ')
-      + 'costo <b>' + feuro(c.costo) + '</b>' + (q && ric ? ' · quota di ricavo ' + feuro(r2(ric * q / 100)) : ''); });
+      + (senzaTempoDisc(x) ? '<b style="color:var(--ora)">indica il tempo: senza, il costo non si calcola</b>' : 'costo <b>' + feuro(c.costo) + '</b>')
+      + (ric && (squadra || m) ? '<br>' + (squadra ? 'quota di guadagno ' + feuro(r2(q)) : '') + (m ? (squadra ? ' · ' : '') + 'rende <b>' + feuro(r2(q / m)) + '</b> al mese' : '') : ''); });
   box.innerHTML = '<div class="kgrid" style="margin-top:14px">'
     + kpi('Ricavo della disciplina', feuro(ric), 'dagli scaglioni', 100, 'var(--navy)')
     + kpi('Costo', feuro(costo), 'interni ed esterni', ric ? Math.min(100, costo / ric * 100) : 0, 'var(--red)')
     + kpi('Resta', feuro(r2(ric - costo)), ric ? Math.round((ric - costo) / ric * 100) + '% del ricavo' : '—',
         ric ? Math.max(0, (ric - costo) / ric * 100) : 0, ric - costo < 0 ? 'var(--red)' : 'var(--grn)') + '</div>'
-    + (perc && Math.abs(perc - 100) > 0.05 ? '<div class="wbox" style="font-size:12.5px">Le percentuali sommano <b>' + perc + '%</b>: dovrebbero fare 100%.</div>' : '');
+    + (senza.length ? '<div class="wbox" style="font-size:12.5px">Il costo non è completo: manca il tempo di <b>'
+        + senza.map(x => esc(un(x.profile_id))).join('</b>, <b>') + '</b>.</div>' : '')
+    + (squadra && perc && Math.abs(perc - 100) > 0.05 ? '<div class="wbox" style="font-size:12.5px">Le percentuali sommano <b>' + perc + '%</b>: dovrebbero fare 100%.</div>' : '');
 }
 function disegnaDisciplina() {
+  const squadra = DS.righe.length > 1;   /* da soli la percentuale non serve: e' tutto suo */
   const w = canW() ? '' : ' disabled', eco = vedeEco(), wa = isAd() ? '' : ' disabled';
   const num = (l, i, k, v, passo, ph) => '<div class="fg"><label class="fl">' + l + '</label><input class="fc" type="number" min="0" step="' + passo + '"'
     + ' data-dsi="' + i + '" data-k="' + k + '" value="' + esc(v) + '" placeholder="' + (ph || '') + '"' + wa + '></div>';
   el('mdi-body').innerHTML = '<div class="hint" style="margin:0 0 6px">Un responsabile e chi ci lavora, dello studio o esterno.'
-    + (eco ? ' La <b>percentuale</b> è la parte di lavoro fatta da ciascuno; i <b>mesi</b> sono mesi pieni di lavoro su questa disciplina '
-        + '(mezzo mese = 0,5). Percentuali e costi li vede solo l’amministrazione.' : '') + '</div>'
+    + (eco ? ' Per ognuno scrivi <b>quanto tempo ci ha lavorato</b>, in mesi pieni: è quello che fa il costo '
+        + '(due settimane = 0,5; una settimana = 0,25; un giorno = 0,05).'
+        + (squadra ? ' La <b>percentuale</b> dice solo quanta parte del guadagno viene da ciascuno.' : '')
+        + ' Tempi, percentuali e costi li vede solo l’amministrazione.' : '') + '</div>'
     + DS.righe.map((x, i) => '<div class="ds-p"><div><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">'
         + '<span class="chip ' + (x.ruolo === 'responsabile' ? 'chip-a' : 'chip-n') + '">' + (x.ruolo === 'responsabile' ? 'Responsabile' : 'Collaboratore') + '</span>'
         + '<select class="fc" style="width:auto" data-dsi="' + i + '" data-k="tipo"' + w + '><option value="interno">dello studio</option>'
@@ -9426,9 +9628,9 @@ function disegnaDisciplina() {
           : '<select class="fc" style="flex:1;min-width:180px" data-dsi="' + i + '" data-k="profile_id"' + w + '><option value="">— chi? —</option>'
             + S.profs.filter(u => u.attivo !== false || u.id === x.profile_id).map(u => '<option value="' + u.id + '"' + (u.id === x.profile_id ? ' selected' : '') + '>'
               + esc(u.full_name) + '</option>').join('') + '</select>') + '</div>'
-        + (eco ? '<div class="ds-n">' + num('% del lavoro', i, 'percentuale', x.percentuale, '1', '%')
-            + (x.tipo === 'esterno' ? num('Costo da contratto €', i, 'costo_contratto', x.costo_contratto, '0.01', '€')
-                                    : num('Mesi di lavoro', i, 'mesi', x.mesi, '0.1', 'es. 1,5'))
+        + (eco ? '<div class="ds-n">' + (x.tipo === 'esterno' ? num('Costo da contratto €', i, 'costo_contratto', x.costo_contratto, '0.01', '€')
+                                    : num('Tempo (mesi)', i, 'mesi', x.mesi, '0.01', 'es. 1,5'))
+            + (squadra ? num('% del lavoro', i, 'percentuale', x.percentuale, '1', '%') : '')
             + '<span id="mdi-c-' + i + '" style="font-size:12px;color:var(--mut);padding-bottom:9px"></span></div>' : '') + '</div>'
         + '<div>' + (canW() && x.ruolo !== 'responsabile' ? '<button class="btn btn-xs" type="button" data-dsdel="' + i + '" title="Togli">&#10005;</button>' : '') + '</div></div>').join('')
     + (canW() ? '<button class="btn btn-sm" type="button" data-dsadd="1" style="margin-top:10px">＋ Collaboratore</button>' : '')
@@ -9440,6 +9642,9 @@ async function salvaDisciplina() {
   const piene = DS.righe.filter(x => x.tipo === 'esterno' ? x.esterno.trim() : x.profile_id);
   const vuota = DS.righe.find(x => piene.indexOf(x) < 0 && (Number(x.percentuale) || Number(x.mesi) || Number(x.costo_contratto)));
   if (vuota) return toast('C’è una riga con numeri ma senza nome: scegli la persona.', 'error');
+  const senzaT = isAd() ? piene.filter(senzaTempoDisc) : [];
+  if (senzaT.length && !confirm('Manca il tempo di ' + senzaT.map(x => un(x.profile_id)).join(', ')
+    + ': senza, il costo della disciplina non si calcola.\n\nSalvo lo stesso? (Annulla per tornare a scriverlo)')) return;
   if (piene.some(x => Number(x.percentuale) > 100)) return toast('Una percentuale non può superare 100.', 'error');
   const interni = piene.filter(x => x.tipo === 'interno' && x.ruolo !== 'responsabile').map(x => x.profile_id);
   if (new Set(interni).size !== interni.length) return toast('La stessa persona è scritta due volte fra i collaboratori.', 'error');
@@ -9457,7 +9662,7 @@ async function salvaDisciplina() {
         if (error) return sbErr(error, 'disciplina'); x.id = data.id; }
       if (!isAd()) continue;                      /* percentuali e costi: solo amministrazione */
       const n = v => v === '' || v === null || isNaN(Number(v)) ? null : Number(v);
-      const costi = { percentuale: n(x.percentuale), mesi: x.tipo === 'interno' ? n(x.mesi) : null, costo_contratto: x.tipo === 'esterno' ? n(x.costo_contratto) : null };
+      const costi = { percentuale: piene.length > 1 ? n(x.percentuale) : null, mesi: x.tipo === 'interno' ? n(x.mesi) : null, costo_contratto: x.tipo === 'esterno' ? n(x.costo_contratto) : null };
       const gia = S.discCosti.find(c => c.assegnazione_id === x.id);
       const pieno = costi.percentuale !== null || costi.mesi !== null || costi.costo_contratto !== null;
       const r = gia ? await SB.from('commessa_discipline_costi').update(costi).eq('id', gia.id)
@@ -11241,7 +11446,7 @@ function esterniRiepilogo() {
         : '<div class="hint" style="margin:0">Nessuna parcella in sospeso: agli esterni è stato pagato tutto.</div>')
     + '<div class="hint" style="margin-top:10px">Il costo pesa sulla redditività della commessa dal '
       + 'momento in cui lo registri, pagato o no. Qui si vede solo <b>cosa è già uscito dalla cassa</b>. '
-      + 'Si segna pagata dalla scheda <b>Ore</b> della commessa.</div>'
+      + 'Si segna pagata dalla scheda <b>Costi - redditività</b> della commessa.</div>'
     + '</div>';
 }
 
@@ -13644,8 +13849,8 @@ function rProject() {
     ['contabilita', 'Contabilità & SAL', salOf(p.id).length || null],
     ['anagrafica',  'Anagrafica', null],
     ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
-    ['ore',         'Ore / costi esterni', null]
-  ].filter(t => vedeEco() || (t[0] !== 'fatture' && t[0] !== 'contabilita'));
+    ['ore',         'Costi - redditività', null]
+  ].filter(t => vedeEco() || ['fatture', 'contabilita', 'ore'].indexOf(t[0]) < 0);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'avanzamento';
   el('top-act').innerHTML = bdg(p.status, ST_PROJ)
     + '<button class="btn btn-sm" data-act="schedacomm" title="Avanzamento, contratti e fatturazione: su carta o in PDF">&#128424;&#65039; Scheda</button>'
@@ -13706,7 +13911,7 @@ function rProject() {
   } else if (S.tab === 'testatine') {
     body += testatinePanel(p);
   } else if (S.tab === 'ore') {
-    body += disciplinePanel(p.id) + (isAd() ? costoPanel(p.id) + '<div style="height:16px"></div>' : '')
+    body += disciplinePanel(p.id) + squadrePanel(p.id) + (isAd() ? costoPanel(p.id) + '<div style="height:16px"></div>' : '')
           + esterniPanel(p.id) + orePanel(p.id);
   }
   el('page').innerHTML = body;
@@ -17660,6 +17865,8 @@ async function rTime() {
   const { data, error } = await SB.from('time_entries').select('*').order('entry_date', {ascending:false}).limit(1000);
   if (error) return sbErr(error, 'ore');
   S.time = data || [];
+  /* le parcelle degli esterni sono costi: solo l'amministrazione (063) */
+  const reg = S.time.filter(e => vedeEco() || !eEsterna(e));
 
   const tot = S.time.reduce((a, e) => a + Number(e.hours || 0), 0);
   const totEst = r2(S.time.filter(eEsterna).reduce((a, e) => a + Number(e.costo_totale || 0), 0));
@@ -17668,7 +17875,8 @@ async function rTime() {
   const mie  = S.time.filter(e => e.operator_id === S.me.id).reduce((a, e) => a + Number(e.hours || 0), 0);
 
   const perP = {}, perU = {};
-  S.time.forEach(e => {
+  reg.forEach(e => {
+    if (eEsterna(e)) return;
     perP[e.project_id] = (perP[e.project_id] || 0) + Number(e.hours || 0);
     perU[e.operator_id] = (perU[e.operator_id] || 0) + Number(e.hours || 0);
   });
@@ -17682,15 +17890,15 @@ async function rTime() {
       + kpi('Ore totali', tot.toFixed(1), 'tutte le commesse', 100, 'var(--navy)')
       + kpi('Questo mese', mese.toFixed(1), 'dal 1° del mese', tot ? mese/tot*100 : 0, 'var(--blue)')
       + kpi('Le tue ore', mie.toFixed(1), 'registrate da te', tot ? mie/tot*100 : 0, 'var(--grn)')
-      + kpi('Collaboratori esterni', feuro(totEst),
-            S.time.filter(eEsterna).length + ' prestazioni', totEst ? 100 : 0, 'var(--vio)') + '</div>'
+      + (vedeEco() ? kpi('Collaboratori esterni', feuro(totEst),
+            S.time.filter(eEsterna).length + ' prestazioni', totEst ? 100 : 0, 'var(--vio)') : '') + '</div>'
     + '<div class="g2 mb16">'
       + '<div class="card"><div class="card-h"><span class="card-t">Ore per commessa</span></div>' + (bar(perP, pn) || '<div class="empty"><p>Nessuna registrazione.</p></div>') + '</div>'
       + '<div class="card"><div class="card-h"><span class="card-t">Ore per collaboratore</span></div>' + (bar(perU, un) || '<div class="empty"><p>Nessuna registrazione.</p></div>') + '</div>'
     + '</div>'
     + '<div class="card"><div class="card-h"><span class="card-t">Registrazioni recenti</span></div><div class="tw"><table class="tsm">'
-    + '<thead><tr><th>Data</th><th>Commessa</th><th>Descrizione</th><th>Chi</th><th class="ac">Ore / costo</th>' + (isAd() ? '<th></th>' : '') + '</tr></thead><tbody>'
-    + S.time.slice(0, 40).map(e => '<tr' + (canW() ? ' data-ore="' + e.id + '" style="cursor:pointer"' : '') + '>'
+    + '<thead><tr><th>Data</th><th>Commessa</th><th>Descrizione</th><th>Chi</th><th class="ac">' + (vedeEco() ? 'Ore / costo' : 'Ore') + '</th>' + (isAd() ? '<th></th>' : '') + '</tr></thead><tbody>'
+    + reg.slice(0, 40).map(e => '<tr' + (canW() ? ' data-ore="' + e.id + '" style="cursor:pointer"' : '') + '>'
         + '<td style="font-size:12px">' + fdate(e.entry_date) + '</td>'
         + '<td style="font-size:12px" data-proj="' + e.project_id + '">' + esc(pn(e.project_id)) + '</td>'
         + '<td style="font-size:12px">' + esc(e.description || '-') + '</td>'
@@ -20396,7 +20604,7 @@ let ORE_ID = null;
 function openOre(pid, id, tipo) {
   const e = id ? byId(S.time, id) : null;
   ORE_ID = e ? id : null;
-  el('mte-t').textContent = e ? 'Modifica registrazione' : 'Registra ore o costi';
+  el('mte-t').textContent = e ? 'Modifica registrazione' : isAd() ? 'Registra ore o costi' : 'Registra ore';
   el('ste-btn').textContent = e ? 'Salva' : 'Registra';
   el('te-del').style.display = (e && canW()) ? 'inline-flex' : 'none';
 
@@ -20415,6 +20623,7 @@ function openOre(pid, id, tipo) {
   el('te-nomi').innerHTML = nomiEsterni().map(n => '<option value="' + esc(n) + '">').join('');
   el('te-kind').value = eEsterna(e) ? 'ext' : (tipo === 'ext' ? 'ext' : 'int');
   el('te-kind').onchange = disegnaOre;
+  el('te-kind').closest('.fg').style.display = isAd() ? '' : 'none';   /* parcelle degli esterni: solo amministrazione (063) */
 
   el('te-quick').innerHTML = [1,2,4,8].map(h => '<button class="btn btn-xs" data-h="' + h + '">' + h + ' h</button>').join('')
     + '<button class="btn btn-xs" data-d="-1">ieri</button>';
@@ -21162,6 +21371,9 @@ document.addEventListener('DOMContentLoaded', () => {
       try { localStorage.setItem('scs.ordineFasi', S.ordineFasi); } catch (x) {} return render(); }
     if (f('data-discresp') || f('data-discfatt')) return;            /* menu a tendina: rispondono al cambio */
     if ((n = f('data-dividi'))) { e.stopPropagation(); return apriDividi(n.dataset.dividi); }
+    if ((n = f('data-page2'))) return go(n.dataset.page2);
+    if ((n = f('data-rdpid'))) return goProject(n.dataset.rdpid, 'ore');
+    if ((n = f('data-rdchi'))) { RD.chi = RD.chi === n.dataset.rdchi ? '' : n.dataset.rdchi; return render(); }
     if ((n = f('data-disc'))) { e.stopPropagation(); return apriDisciplina(S.projId, n.dataset.disc); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }

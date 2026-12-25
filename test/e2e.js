@@ -4002,6 +4002,55 @@ function launchOpts(){
     must(g.chiuso&&g.costo===7000&&g.ric===20000&&g.resta===13000,'conto della disciplina: '+JSON.stringify(g));
     must(g.riga===4500&&g.mesi===1.5&&/Studio Esterno 2500/.test(g.est),'costo della commessa: '+JSON.stringify(g));
   });
+  await t('squadra: da soli niente percentuale; senza il tempo avvisa e chiede conferma',async()=>{
+    const g=await p.evaluate(async pid=>{ const u=S.me.id; const {data}=await SB.from('commessa_discipline').insert({project_id:pid,disciplina:'acustica',ruolo:'responsabile',profile_id:u}).select().single();
+      await loadAll(true); apriDisciplina(pid,'acustica'); const b=el('mdi-body'), r={};
+      r.solo=!b.querySelector('[data-k="percentuale"]')&&!!b.querySelector('[data-k="mesi"]'); r.avv=/manca il tempo/.test(el('mdi-tot').textContent);
+      b.querySelector('[data-dsadd]').click(); r.due=b.querySelectorAll('[data-k="percentuale"]').length;
+      b.querySelector('[data-dsdel]').click(); r.uno=b.querySelectorAll('[data-k="percentuale"]').length;
+      const c=window.confirm; let msg=''; window.confirm=m=>{msg=m;return false;}; await salvaDisciplina(); r.msg=msg; r.aperta=!!document.querySelector('#m-disc.show'); window.confirm=c;
+      closeM('m-disc'); await SB.from('commessa_discipline').delete().eq('id',data.id); await loadAll(true); return r; },DPID);
+    must(g.solo&&g.avv&&g.due===2&&g.uno===0,'finestra: '+JSON.stringify(g));
+    must(/Manca il tempo/.test(g.msg)&&g.aperta,'salva senza chiedere il tempo');
+  });
+  await t('50% e 50%: chi ci mette un mese rende il doppio di chi ne mette due',async()=>{
+    const g=await p.evaluate(async()=>{
+      const {data:pr}=await SB.from('projects').insert({codice:'REN_01',name:'REN_01_PROVA',status:'attivo',client:'Rossi'}).select().single(), pid=pr.id;
+      const [a,b]=activeProfs().filter(u=>u.role!=='viewer').slice(0,2).map(u=>u.id);
+      window.__REN={pid,a,b,costi:JSON.parse(JSON.stringify(__DB.profili_costi))};
+      for(const u of [a,b]){ await SB.from('profili_costi').delete().eq('profile_id',u); await SB.from('profili_costi').insert({profile_id:u,stipendio_mensile:2000,valido_dal:'2025-01-01'}); }
+      await SB.from('commessa_fatture').insert([{project_id:pid,descrizione:'Arch',imponibile:12000,stato:'da_emettere',ordine:1,disciplina:'architettonica'},{project_id:pid,descrizione:'Strutt',imponibile:5000,stato:'da_emettere',ordine:2,disciplina:'strutture'}]);
+      await SB.from('commessa_fasi').insert([{project_id:pid,fase_key:'x1',nome:'Arch',disciplina:'architettonica',ordine:1,stato:'completata',data_completamento:'2025-06-30'},{project_id:pid,fase_key:'x2',nome:'Strutt',disciplina:'strutture',ordine:2,stato:'in_corso'}]);
+      const {data:dd}=await SB.from('commessa_discipline').insert([{project_id:pid,disciplina:'architettonica',ruolo:'responsabile',profile_id:a},{project_id:pid,disciplina:'architettonica',ruolo:'collaboratore',profile_id:b},{project_id:pid,disciplina:'strutture',ruolo:'responsabile',profile_id:a}]).select();
+      await SB.from('commessa_discipline_costi').insert([{assegnazione_id:dd[0].id,percentuale:50,mesi:1},{assegnazione_id:dd[1].id,percentuale:50,mesi:2},{assegnazione_id:dd[2].id,percentuale:10,mesi:1}]);
+      await loadAll(true); const rr=righeSquadre(pid), q=(f,u)=>rendimento(f).persone.find(x=>x.u.id===u);
+      const solo=(f,u)=>q(f,u).righe.filter(x=>x.pid===pid).map(x=>x.quota), y25=q({anno:'2025'},a).studio;
+      return {rr:rr.map(x=>[x.quota,x.mesi,x.costo,x.alMese]), fin:solo({},a), tutte:solo({stato:'tutte'},a), y26:solo({anno:'2026'},a), y25, anno:solo({anno:'2025'},a)}; });
+    must(JSON.stringify(g.rr)==='[[6000,1,2000,6000],[6000,2,4000,3000],[5000,1,2000,5000]]','righe: '+JSON.stringify(g.rr));
+    must(g.fin.join()==='6000'&&g.tutte.join()==='6000,5000'&&!g.y26.length&&g.anno.join()==='6000','terminate/anno: '+JSON.stringify(g));
+    must(Math.abs(g.y25.costo-24000)<60,'costo di un anno di stipendio: '+g.y25.costo);
+  });
+  await t('pagina Rendimento: riepilogo, filtro per persona, dalla riga alla commessa',async()=>{
+    await p.evaluate(()=>go('rendimento')); await p.waitForTimeout(300);
+    must(/REN_01/.test(await p.textContent('#page')),'manca la commessa');
+    const a=await p.evaluate(()=>__REN.a); await p.selectOption('#rd-chi',a); await p.waitForTimeout(200);
+    must(await p.locator('[data-rdscheda]').count()===1,'il filtro non lascia una persona sola');
+    await p.click('[data-rdscheda] [data-rdpid="'+await p.evaluate(()=>__REN.pid)+'"]'); await p.waitForTimeout(300);
+    must(await p.evaluate(()=>S.projId===__REN.pid&&S.tab==='ore'&&/la resa più alta/.test(el('conto-squadre').textContent)),'non apre Costi - redditività');
+  });
+  await t('un collaboratore non vede Rendimento, Costi - redditività, fatturazione né parcelle degli esterni',async()=>{
+    const g=await p.evaluate(async()=>{ const pid=__REN.pid, r=S.prof.role, v=S.prof.vede_tutto; const {data:e}=await SB.from('time_entries').insert({project_id:pid,entry_date:todayISO(),hours:0,esterno:'Geologo Segreto',costo_totale:777}).select().single();
+      S.prof.role='collaboratore'; S.prof.vede_tutto=false; const x={};
+      go('rendimento'); x.pag=S.page; goProject(pid,'ore'); x.tab=S.tab; x.tabs=[...document.querySelectorAll('.tab')].map(t=>t.dataset.tab).join();
+      x.menu=[...document.querySelectorAll('.sn')].filter(n=>getComputedStyle(n).display!=='none').map(n=>n.dataset.page).join();
+      go('time'); await new Promise(z=>setTimeout(z,500)); x.ore=el('page').textContent; openOre(pid); x.kind=getComputedStyle(el('te-kind').closest('.fg')).display; closeM('m-time');
+      S.prof.role=r; S.prof.vede_tutto=v; await SB.from('time_entries').delete().eq('id',e.id);
+      await SB.from('commessa_discipline').delete().eq('project_id',pid); await SB.from('commessa_fatture').delete().eq('project_id',pid); await SB.from('commessa_fasi').delete().eq('project_id',pid); await SB.from('projects').delete().eq('id',pid);
+      __DB.profili_costi.length=0; __REN.costi.forEach(c=>__DB.profili_costi.push(c)); RD.chi=''; await loadAll(true); return x; });
+    must(g.pag==='oggi'&&g.tab==='avanzamento'&&!/ore|fatture|contabilita/.test(g.tabs),'pagine: '+JSON.stringify([g.pag,g.tab,g.tabs]));
+    must(!/rendimento|fatturare|proforme|fattureemesse/.test(g.menu),'menu: '+g.menu);
+    must(!/Geologo Segreto|777|esterni/i.test(g.ore)&&g.kind==='none','vede le parcelle');
+  });
   await t('conto per disciplina: lo scaglione senza disciplina si assegna da lì',async()=>{
     await p.evaluate(pid=>goProject(pid,'ore'),DPID); await p.waitForTimeout(300);
     must(/Scaglioni senza disciplina/.test(await p.textContent('#conto-disc')),'non elenca lo scaglione da assegnare');

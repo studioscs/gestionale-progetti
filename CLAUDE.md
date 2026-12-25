@@ -163,6 +163,12 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   compare sugli scaglioni agganciati. Commesse avviate: «🧩 Copia nelle fasi»
   (`apriCopiaFasi`, solo admin). Eliminare una fase: solo admin (RLS), ⚙ →
   «Elimina fase» (`eliminaFase`).
+- **Costi e rendimento** (063): il **tempo** (mesi) fa il costo e si chiede
+  sempre; la **percentuale** solo se nella disciplina si è in più d'uno e divide
+  solo il guadagno (`partiSquadra`, `righeSquadre`). Pagina «Rendimento»
+  (`rendimento`, `rRendimento`): prodotto = quote delle discipline terminate.
+  I collaboratori non vedono Rendimento, la scheda «Costi - redditività», la
+  fatturazione né le parcelle degli esterni (righe `time_entries.esterno`).
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.

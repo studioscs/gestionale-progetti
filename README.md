@@ -80,6 +80,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 59. [`sql/060_discipline.sql`](sql/060_discipline.sql) — discipline delle commesse: disciplina su fasi, scaglioni e voci, responsabile e collaboratori interni ed esterni, percentuali, mesi e costi (solo amministrazione), stipendio mensile delle persone
 60. [`sql/061_riparto_discipline.sql`](sql/061_riparto_discipline.sql) — `commessa_fatture.riparto_discipline`: quanto di uno scaglione è di ogni disciplina, quando la fattura resta una sola
 61. [`sql/062_esecuzione_fasi.sql`](sql/062_esecuzione_fasi.sql) — `commessa_fasi.percentuale_esecuzione`: quanto è eseguita la fase, scritto dal responsabile; compare sugli scaglioni agganciati
+62. [`sql/063_parcelle_solo_amministrazione.sql`](sql/063_parcelle_solo_amministrazione.sql) — le parcelle degli esterni (righe di `time_entries` con un nome in `esterno`) le legge solo chi vede l'economia e le scrive solo l'amministratore
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -774,13 +775,37 @@ Utenti); ogni disciplina ha il suo responsabile, scelto dalla sua riga, e con
 vede la commessa; le attività non assegnate sono del responsabile di fase o,
 se manca, di quello di disciplina.
 
-**Quanto** (solo amministrazione): percentuale del lavoro di ciascuno; per gli
-interni i **mesi pieni** lavorati × lo **stipendio mensile** (Utenti ›
+**Quanto** (solo amministrazione): il **tempo** di ciascuno, chiesto sempre
+perché è quello che fa il costo; la **percentuale del lavoro** solo quando c'è
+una squadra, e serve solo a dividere il guadagno (da soli è 100%). Per gli
+interni il costo è i **mesi pieni** lavorati × lo **stipendio mensile** (Utenti ›
 Modifica; se manca, costo orario × ore del giorno × 21); per gli esterni il
-costo da contratto. In «Ore» la tabella «Quanto rende e quanto costa ogni
+costo da contratto. In «Costi - redditività» la tabella «Quanto rende e quanto costa ogni
 disciplina» confronta il costo con gli scaglioni di quella disciplina. Se per
 una persona sono scritti i mesi, nel costo della commessa sostituiscono le sue
 ore, per non contarla due volte.
+Sotto, «Chi ci ha lavorato e quanto rende» dice per ogni persona quota di
+guadagno, tempo, costo e **resa al mese** (quota ÷ mesi): metà e metà della
+stessa disciplina, uno in un mese e l'altro in due, il primo rende il doppio.
+Se in una squadra mancano le percentuali il guadagno si divide in base al tempo
+(o in parti uguali) ed è segnato «da indicare».
+
+### Rendimento dei collaboratori
+
+*Amministrazione → Rendimento* (amministratori e commercialista), con i filtri
+per collaboratore, anno di fine lavoro e lavori terminati / anche in corso:
+
+- **Ha prodotto**: la sua parte del ricavo (imponibile) delle discipline
+  **terminate**, cioè con tutte le fasi completate (o la commessa completata, se
+  la disciplina non ha fasi);
+- **Costo dei lavori**: tempo indicato × stipendio; **Rapporto** = prodotto ÷
+  costo, solo sui lavori di cui si conosce il tempo;
+- **Costo totale studio**: gli stipendi mensili del periodo, da «In vigore dal»;
+  chi non ha uno stipendio mensile costa solo il lavoro svolto;
+- **Differenza**: prodotto − costo totale.
+
+Una scheda per persona elenca ogni commessa e disciplina. In fondo i lavori
+terminati **di nessuno**: manca la disciplina dello scaglione o la squadra.
 
 **Opere pubbliche già avviate**: in Avanzamento c'è «Dividi per disciplina».
 Sposta le attività nella disciplina giusta con stato, assegnatario e messaggi;
@@ -3173,7 +3198,10 @@ segnala e si sistemano una alla volta.
 
 ## Ore e collaborazioni
 
-Nella scheda **Ore** di ogni commessa si registrano due cose diverse.
+Nella scheda **Costi - redditività** di ogni commessa si registrano due cose
+diverse. La scheda la vedono solo amministratori e commercialista: i
+collaboratori registrano le loro ore da *Oggi* o da *Ore registrate*, e le
+parcelle degli esterni non le vedono (063).
 
 **Ore di una persona dello studio.** Si sceglie **chi** ha fatto il lavoro —
 prima venivano attribuite d'ufficio a chi stava compilando, che è il modo più
@@ -3191,7 +3219,7 @@ trovi come voce a sé, distinta dalla *quota dei soci* e dal *costo interno*,
 perché non sono né l'una né l'altro: sono una spesa in più.
 
 **Ogni registrazione si riapre e si corregge**, o si elimina. Basta cliccarci
-sopra, nella scheda Ore della commessa o nella pagina *Ore*.
+sopra, nella scheda *Costi - redditività* della commessa o in *Ore registrate*.
 
 ## Da dove vengono le ore
 
@@ -3506,7 +3534,7 @@ In uno studio associato la stessa persona può essere due cose insieme: chi
 lavora e chi emette parcella allo studio. **Le ore di un socio non sono un costo
 del personale come le altre: sono una fattura che arriverà.**
 
-La sezione *Redditività* — riservata agli amministratori — fa questo conto per
+La sezione *Costi - redditività* del menu — riservata agli amministratori — fa questo conto per
 ogni commessa:
 
 | | |

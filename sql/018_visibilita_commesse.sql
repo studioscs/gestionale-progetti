@@ -256,6 +256,27 @@ begin
 
     raise notice 'Visibilita'' per commessa attivata su %', t;
   end loop;
+
+  -- LE PARCELLE DEGLI ESTERNI (migrazione 063): stanno in time_entries ma sono
+  -- costi della commessa. Le legge solo chi vede l'economia, le scrive solo
+  -- l'amministratore; le ore di chi lavora in studio restano come sopra.
+  if to_regprocedure('private.vede_economia()') is not null
+     and exists (select 1 from information_schema.columns where table_schema='public'
+                  and table_name='time_entries' and column_name='esterno') then
+    drop policy if exists "vis_read_time_entries" on public.time_entries;
+    create policy "vis_read_time_entries" on public.time_entries for select to authenticated
+      using (project_id in (select private.commesse_visibili())
+             and (coalesce(btrim(esterno), '') = '' or private.vede_economia()));
+    drop policy if exists "vis_insert_time_entries" on public.time_entries;
+    create policy "vis_insert_time_entries" on public.time_entries for insert to authenticated
+      with check (private.is_staff() and project_id in (select private.commesse_visibili())
+                  and (coalesce(btrim(esterno), '') = '' or private.is_admin()));
+    drop policy if exists "vis_update_time_entries" on public.time_entries;
+    create policy "vis_update_time_entries" on public.time_entries for update to authenticated
+      using (private.is_staff() and project_id in (select private.commesse_visibili())
+             and (coalesce(btrim(esterno), '') = '' or private.is_admin()))
+      with check (private.is_staff() and (coalesce(btrim(esterno), '') = '' or private.is_admin()));
+  end if;
 end $$;
 
 -- -----------------------------------------------------------------------------
