@@ -3777,7 +3777,13 @@ Regola del database (migrazione 048), in tutte e due le direzioni:
   ogni fase chiusa, gli scaglioni agganciati diventano richieste di
   fatturazione;
 - se una fase **si riapre** mentre la commessa è completata, la commessa
-  torna **Attivo**.
+  torna **Attivo**;
+- quando si segna **incassata l'ultima fattura** (tutti gli scaglioni non
+  annullati sono incassati) l'applicazione chiude da sola attività, fasi e
+  commessa. Se gli scaglioni non arrivano all'importo della commessa quella
+  non era la fattura finale: la commessa resta aperta e un avviso dice quanto
+  manca. Le pratiche verso gli enti non si toccano, salvo quelle che la loro
+  attività conclusiva chiude già di suo.
 
 Riaprire la commessa non riapre le fasi: quali riaprire lo decide chi ci
 lavora. Le commesse che erano già incoerenti prima di questa regola non

@@ -1985,7 +1985,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.28.1';
+const VERSIONE = '2026.12.28.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -12307,6 +12307,7 @@ async function saveFatt() {
   if (gruppi.length) pay.anno_competenza = annoPrincipale(anniDelleVoci());
   setLoading('fa-save2', true);
   let fid = id;
+  const statoPrima = id ? (byId(S.fatture, id) || {}).stato : null;
   if (id) {
     const { error } = await SB.from('commessa_fatture').update(pay).eq('id', id);
     if (error) { setLoading('fa-save2', false); return sbErr(error, 'scaglione'); }
@@ -12324,8 +12325,33 @@ async function saveFatt() {
   const eRighe = await salvaRigheFatt(fid, restano, spostate);
   setLoading('fa-save2', false);
   if (eRighe) return sbErr(eRighe, 'servizi della fattura');
-  closeM('m-fatt'); await loadAll(true); render();
+  closeM('m-fatt'); await loadAll(true);
+  const fine = pay.stato === 'incassata' && statoPrima !== 'incassata' ? await chiudiSeTuttoIncassato(pay.project_id) : null;
+  render();
+  if (fine) return toast(fine.testo, fine.tipo);
   toast(gruppi.length ? 'Scaglione salvato e diviso: ' + gruppi.map(g => 'competenza ' + g.anno + ' a sé').join(', ') : 'Scaglione salvato', 'success');
+}
+/* INCASSATA L'ULTIMA FATTURA, LA COMMESSA E' FINITA
+   Quando si segna incassata una fattura e non resta altro da incassare ne' da
+   fatturare, si chiude tutto: le attivita' qui, la commessa subito dopo, e le
+   fasi le chiude il database (migrazione 048).
+   Un acconto non e' la fattura finale: se gli scaglioni non arrivano
+   all'importo della commessa manca ancora il saldo, e la commessa resta
+   aperta - dicendolo. Le pratiche verso gli enti non si toccano: il rilascio
+   e' un fatto dell'ente.
+   Vale solo nel momento dell'incasso: una commessa riaperta dopo resta aperta. */
+async function chiudiSeTuttoIncassato(pid) {
+  const p = byId(S.projects, pid), vive = fattureOf(pid).filter(f => f.stato !== 'annullata');
+  if (!p || p.status === 'completato' || !vive.length || vive.some(f => f.stato !== 'incassata')) return null;
+  const c = controlloFatturazione(p);
+  if (c.imp > 0 && c.scoperto > 1) return { tipo: 'info', testo: 'Fattura incassata. La commessa resta aperta: mancano ancora '
+    + feuro(c.scoperto) + ' da mettere in fatturazione' };
+  const { error: eT } = await SB.from('tasks').update({ status: 'completato' }).eq('project_id', pid).neq('status', 'completato');
+  if (eT) { sbErr(eT, 'chiusura delle attività'); return null; }
+  const { error } = await SB.from('projects').update({ status: 'completato' }).eq('id', pid);
+  if (error) { sbErr(error, 'chiusura della commessa'); return null; }
+  await loadAll(true);
+  return { tipo: 'success', testo: 'Tutto incassato: commessa «' + p.name + '» completata, con le sue fasi e attività' };
 }
 /* Uno scaglione nuovo per ogni anno da separare, con le sue voci */
 async function dividiScaglione(fid, pay, gruppi) {

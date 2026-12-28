@@ -128,7 +128,8 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   adesso.
 - **Fasi e commessa** (048): tutte le fasi completate → commessa
   «completato»; commessa completata → fasi completate; fase riaperta →
-  commessa di nuovo «attivo».
+  commessa di nuovo «attivo». Incassata l'ultima fattura (e scaglioni che
+  coprono l'importo) → tutto completato (`chiudiSeTuttoIncassato`).
 - **Anno**: l'**anno di competenza** (ISA, Anno fiscale, report) è diverso
   dall'anno della **data prevista** (sezioni «Matureranno») e dall'anno della
   **data fattura** (fatturato per anno). Decide la data prevista; senza data

@@ -5349,6 +5349,23 @@ function launchOpts(){
     const txt=await testoPdf(await dl.path());
     must(/BL-1\/PA/.test(txt)&&/PROFORMA BL7/.test(txt)&&/Fornitore BL/.test(txt)&&/6\.295,24/.test(txt),'PDF incompleto: '+txt.slice(0,400));
   });
+  await t('incassata la fattura finale, attività fasi e commessa si completano; un acconto no',async()=>{
+    const pid=await p.evaluate(async()=>{ S.prof.role='admin';
+      const {data}=await SB.from('projects').insert({codice:'FIN_01',name:'FIN_01_PROVA',status:'attivo',client:'Rossi',amount:3000}).select().single(), pid=data.id;
+      const {data:f}=await SB.from('commessa_fasi').insert({project_id:pid,fase_key:'z1',nome:'Unica',ordine:1,stato:'in_corso'}).select().single();
+      await SB.from('tasks').insert([{project_id:pid,title:'In fase',status:'da_fare',commessa_fase_id:f.id},{project_id:pid,title:'Fuori fase',status:'in_corso'}]);
+      const b={project_id:pid,imponibile:1000,stato:'emessa',data_fattura:'2026-05-01',isa_tipo:'C02',anno_competenza:2026};
+      await SB.from('commessa_fatture').insert([Object.assign({},b,{descrizione:'FIN primo',numero_fattura:'FIN-1',ordine:1}),Object.assign({},b,{descrizione:'FIN secondo',numero_fattura:'FIN-2',ordine:2})]);
+      await loadAll(true); goProject(pid,'fatture'); return pid; });
+    const incassa=async d=>{ await p.evaluate(([pid,d])=>openFatt(S.fatture.find(f=>f.project_id===pid&&f.descrizione===d).id),[pid,d]); await p.waitForSelector('#m-fatt.show',{timeout:4000});
+      await p.selectOption('#fa-stato2','incassata'); await p.click('#fa-save2'); await p.waitForFunction(()=>!document.querySelector('#m-fatt.show'),null,{timeout:5000}); await p.waitForTimeout(600);
+      return p.evaluate(pid=>({s:byId(S.projects,pid).status,f:fasiOf(pid).map(f=>f.stato).join(),t:S.tasks.filter(t=>t.project_id===pid).map(t=>t.status).join(),msg:document.body.textContent}),pid); };
+    let g=await incassa('FIN primo'); must(g.s==='attivo'&&g.f==='in_corso','chiusa con una fattura ancora da incassare');
+    g=await incassa('FIN secondo'); must(g.s==='attivo'&&/mancano ancora 1\.000,00/.test(g.msg),'chiusa senza il saldo: '+g.s);
+    await p.evaluate(async pid=>{ await SB.from('commessa_fatture').insert({project_id:pid,imponibile:1000,stato:'emessa',numero_fattura:'FIN-3',data_fattura:'2026-06-01',isa_tipo:'C02',anno_competenza:2026,descrizione:'FIN saldo',ordine:3}); await loadAll(true); },pid);
+    g=await incassa('FIN saldo'); must(g.s==='completato'&&g.f==='completata'&&g.t==='completato,completato','non chiude tutto: '+JSON.stringify([g.s,g.f,g.t]));
+    await p.evaluate(async pid=>{ for(const t of ['commessa_fatture','tasks','commessa_fasi']) await SB.from(t).delete().eq('project_id',pid); await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
+  });
   await t('si segnano i solleciti di una fattura emessa, in ordine',async()=>{
     const fid=await p.evaluate(()=>{ S.prof.role='admin'; go('fatturare'); return S.fatture.find(f=>f.numero_fattura==='BL-1/PA').id; });
     await p.waitForTimeout(300);
