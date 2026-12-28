@@ -396,6 +396,7 @@ tbody tr:hover td { background:#f0f4f9; }
 .ds-r { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
 .ds-u { font-size:11.5px; color:var(--grn); }
 .fs-sq { color:var(--text); }
+#rc-esiti td[style*="right"] { white-space:nowrap; }
 .ds-r select.fc { width:auto; max-width:190px; padding:5px 8px; font-size:12.5px; }
 .ds > .card { border-radius:0 0 8px 8px; border-top:none; }
 .ds-p { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px 0; border-bottom:1px solid var(--bord); }
@@ -828,6 +829,15 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mb" id="mdi-body"></div>
     <div class="mf"><button class="btn" data-close="m-disc">Chiudi</button>
       <button class="btn btn-p" id="mdi-ok">Salva</button></div>
+  </div>
+</div>
+<!-- Verifica dei costi a fine commessa -->
+<div class="ov" id="m-verc">
+  <div class="modal modal-lg">
+    <div class="mh"><h3 id="mvc-t">Verifica dei costi finali</h3><button class="mx" data-close="m-verc">&#10005;</button></div>
+    <div class="mb" id="mvc-body"></div>
+    <div class="mf"><button class="btn" data-close="m-verc">Più tardi</button>
+      <button class="btn btn-p" id="mvc-ok">Conferma i costi finali</button></div>
   </div>
 </div>
 <!-- Scaglione diviso fra le discipline -->
@@ -1779,7 +1789,8 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         </select>
       </div>
       <div class="fg"><label class="fl">Disciplina</label><select class="fc" id="fs-disc"></select></div>
-      <div class="fg"><label class="fl">Responsabile di fase <span style="font-weight:400;color:var(--mut)">(vuoto = quello scelto accanto a Squadra)</span></label><select class="fc" id="fa-resp"></select></div>
+      <div class="fg"><label class="fl">Responsabile di fase</label><select class="fc" id="fa-resp"></select>
+        <div class="hint" id="fa-sq"></div></div>
       <div class="fg"><label class="fl">Percentuale di esecuzione</label><input type="number" step="5" min="0" max="100" class="fc" id="fa-pct" placeholder="vuoto = calcolata dalle attività">
         <div class="hint">La scrive il responsabile: quanto della fase è fatto. Passa da sola agli <b>scaglioni di fatturazione agganciati</b> alla fase. Fase completata = 100%.</div></div>
       <div class="fg2">
@@ -2008,7 +2019,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.28.5';
+const VERSIONE = '2026.12.28.7';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2044,6 +2055,8 @@ const ERR_SOLA_LETTURA = { message: 'Il tuo account è in sola lettura: puoi con
   });
   SB.from = tabella => {
     const q = from(tabella);
+    /* quando questa persona ha appena cambiato qualcosa: serve a commesseFinite */
+    if (['projects', 'tasks', 'commessa_fasi', 'commessa_fatture'].indexOf(tabella) >= 0) { const u = q.update; q.update = function () { S.ultimaScrittura = Date.now(); return u.apply(q, arguments); }; }
     if (!S.prof || canW() || TABELLE_PERSONALI.indexOf(tabella) >= 0) return q;
     ['insert', 'update', 'upsert', 'delete'].forEach(m => { q[m] = () => bloccato; });
     return q;
@@ -2064,7 +2077,7 @@ const S = {
      chiave nuova, e il filtro semplicemente smette di funzionare senza che
      nulla lo segnali. */
   selFasi: [],                   // fasi spuntate per il cambio di stato in blocco
-  disc: [], discCosti: [], tempi: [],
+  disc: [], discCosti: [], tempi: [], verifiche: [],
   ordineFasi: (() => { try { return localStorage.getItem('scs.ordineFasi') || 'disciplina'; } catch (e) { return 'disciplina'; } })(),
   vistaFasi: (() => { try { return localStorage.getItem('scs.vistaFasi') || 'semplice'; } catch (e) { return 'semplice'; } })(),
   pq:'',  pst:'', par:'',        // commesse: ricerca, stato, archiviate
@@ -2288,7 +2301,8 @@ const MIGRAZIONI = {
   '061_riparto_discipline':  ['riparto_discipline'],
   '062_esecuzione_fasi':     ['percentuale_esecuzione'],
   '060_discipline':          ['commessa_discipline','commessa_discipline_costi','disciplina','stipendio_mensile'],
-  '064_tempi_fasi':          ['commessa_tempi']
+  '064_tempi_fasi':          ['commessa_tempi'],
+  '067_verifica_costi':      ['commessa_verifiche']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -3551,7 +3565,7 @@ async function loadAll(silent) {
   const btn = el('refresh');
   if (!silent && btn) btn.innerHTML = '<span class="spin dk"></span>';
   try {
-    let [rp, rj, rt, rf, rr, rn, re, rc, rfa, rcl, rco, ren, rsa, rva, rms, rct, rfr, rsp, rcg, rpv, rpm, rpc, rsi, rdi, rdc, rte] = await Promise.all([
+    let [rp, rj, rt, rf, rr, rn, re, rc, rfa, rcl, rco, ren, rsa, rva, rms, rct, rfr, rsp, rcg, rpv, rpm, rpc, rsi, rdi, rdc, rte, rve] = await Promise.all([
       SB.from('profiles').select('*').order('full_name'),
       SB.from('projects').select('*').order('created_at', {ascending:false}),
       SB.from('tasks').select(TASK_COLS + TASK_COLS_PRATICA).order('sort_order'),
@@ -3579,7 +3593,8 @@ async function loadAll(silent) {
       SB.from('studio_impostazioni').select('*').eq('id', 1),
       SB.from('commessa_discipline').select('*').order('created_at'),
       SB.from('commessa_discipline_costi').select('*'),
-      SB.from('commessa_tempi').select('*')
+      SB.from('commessa_tempi').select('*'),
+      SB.from('commessa_verifiche').select('*')
     ]);
     /* Migrazione 033 non eseguita: le attivita' si ricaricano senza il collegamento */
     let rtPrat = { error: null };
@@ -3625,6 +3640,7 @@ async function loadAll(silent) {
     /* percentuali e costi: solo amministrazione (RLS), per gli altri vuoto */
     S.discCosti = rdc.error ? [] : (rdc.data || []);
     S.tempi     = rte.error ? [] : (rte.data || []);
+    S.verifiche = rve.error ? [] : (rve.data || []);
     S.msgRecenti = rms.error ? [] : (rms.data || []);
     S.chatTask = {};
     S.msgRecenti.forEach(m => S.chatTask[m.task_id] = (S.chatTask[m.task_id] || 0) + 1);
@@ -3638,12 +3654,12 @@ async function loadAll(silent) {
                      [rsp, 'commessa_spese'],
                      [rcg, 'costi_generali'],
                      [rpv, 'preventivi'],      [rpm, 'preventivo_modelli'],
-                     [rpc, 'pratiche_catalogo'], [rsi, 'studio_impostazioni'], [rdi, 'commessa_discipline'], [rte, 'commessa_tempi'], [rtPrat, 'pratica_ruolo']]);
+                     [rpc, 'pratiche_catalogo'], [rsi, 'studio_impostazioni'], [rdi, 'commessa_discipline'], [rte, 'commessa_tempi'], [rve, 'commessa_verifiche'], [rtPrat, 'pratica_ruolo']]);
     S.loaded = true;
     /* i costi ricorrenti dell'anno dopo, se e' il momento (una volta per caricamento) */
     if (!S.inRicorrenti) { S.inRicorrenti = true;
       try { await preparaRicorrenti(); } catch (e) { console.warn('costi ricorrenti', e); } finally { S.inRicorrenti = false; } }
-    updBadges(); paintBell();
+    updBadges(); paintBell(); commesseFinite();
     return true;
   } finally {
     if (!silent && btn) btn.innerHTML = '&#8635;';
@@ -5218,7 +5234,8 @@ function projCard(p) {
     + '<div class="pb"><div class="pbf" style="width:' + pr.pct + '%"></div></div>'
     + '<div class="spread" style="margin-top:6px;font-size:11px;color:var(--mut)">'
       + '<span>' + pr.done + '/' + pr.tot + ' attività · ' + pr.pct + '%</span>'
-      + '<span>' + (p.owner_id ? esc(un(p.owner_id)) : '') + '</span></div>'
+      + '<span>' + (p.owner_id ? esc(un(p.owner_id)) : 'senza responsabile') + '</span></div>'
+    + '<div style="margin-top:4px;font-size:11px;color:var(--mut)">Responsabili di fase: ' + segnoRespFasi(p) + '</div>'
     + (late || pl ? '<div style="margin-top:8px">'
         + (late ? '<span class="chip chip-a">' + late + ' attività in ritardo</span> ' : '')
         + (pl ? '<span class="chip chip-a">' + pl + ' pratiche scadute</span>' : '') + '</div>' : '')
@@ -9124,6 +9141,19 @@ const squadraVale = (pid, k) => { const ff = fasiOf(pid).filter(f => (discFase(f
    sulla fase, altrimenti quello della disciplina */
 const respFase = f => { if (!f) return null; const a = S.disc.find(x => x.fase_id === f.id && x.ruolo === 'responsabile');
   return (a && a.profile_id) || f.responsabile_id || respDisciplina(f.project_id, discFase(f)); };
+/* Una fase ha un responsabile se e' scritto sulla fase, nella sua squadra
+   (anche esterno) o nella squadra della sua disciplina */
+const haRespFase = f => squadraFase(f.id).some(a => a.ruolo === 'responsabile') || !!f.responsabile_id || !!respDisciplinaRiga(f.project_id, discFase(f));
+function respFasiCommessa(pid) {
+  const ff = fasiOf(pid).filter(f => f.stato !== 'non_applicabile'), n = ff.filter(haRespFase).length;
+  return { n, tot: ff.length, stato: !n ? 'nessuna' : n === ff.length ? 'tutte' : 'parte', mancano: ff.filter(f => !haRespFase(f)).map(f => f.nome) };
+}
+/* Il segno nelle schede e nell'elenco: verde se ci sono tutti */
+function segnoRespFasi(p) {
+  const x = respFasiCommessa(p.id);
+  const t = !x.tot ? 'La commessa non ha fasi' : x.stato === 'tutte' ? 'Ogni fase ha il suo responsabile' : 'Senza responsabile: ' + x.mancano.slice(0, 6).join(', ') + (x.mancano.length > 6 ? ' e altre ' + (x.mancano.length - 6) : '');
+  return '<span class="rfase" title="' + esc(t) + '" style="white-space:nowrap;color:var(--' + (x.stato === 'tutte' ? 'grn' : x.stato === 'parte' ? 'ora' : 'mut') + ')">' + (x.stato === 'tutte' ? '✓ ' : '') + (x.tot ? x.n + '/' + x.tot : '—') + '</span>';
+}
 /* Quanto e' eseguita una fase (062): la percentuale scritta dal responsabile;
    se manca, le attivita' obbligatorie fatte; completata = 100. E' quella che
    compare sugli scaglioni di fatturazione agganciati alla fase. */
@@ -9505,6 +9535,179 @@ function anniPanel(pid) {
     + righe.map(x => '<tr data-annoeco="' + x.a + '" style="cursor:pointer' + (sel === x.a ? ';background:var(--bluelt)' : '') + '"><td><b>' + (x.a || daDire('anno da indicare')) + '</b></td>' + celle(x) + '</tr>').join('')
     + '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + celle({ ricavo: tot('ricavo'), fatturato: tot('fatturato'), incassato: tot('incassato'), costo: tot('costo'), est: tot('est') }) + '</tr></tbody></table></div>'
     + '<div class="hint" style="margin-top:8px">L’anno è sempre quello di <b>competenza</b> scritto in Fatturazione, anche per tempi e parcelle. Se gli scaglioni di una fase sono di anni diversi, il costo si divide in proporzione agli importi. Importi imponibili.</div></div>';
+}
+/* ===========================================================================
+   COME E' ANDATA: COSTO PREVISTO, COSTO FINALE, GUADAGNO O PERDITA (067)
+   I mesi e i contratti scritti all'inizio sono una previsione. A commessa
+   completata si chiede di metterli a posto: il valore di prima resta come
+   «previsto», quello nuovo e' il costo finale. Il conto e' sempre lo stesso
+   della tabella «Anno per anno»: scaglioni meno costo delle discipline meno
+   parcelle degli esterni. Ore e stime automatiche qui non entrano.
+   =========================================================================== */
+const verificaDi = pid => (S.verifiche || []).find(v => v.project_id === pid) || null;
+const verificata = pid => { const v = verificaDi(pid); return !!(v && v.verificato_at); };
+/* Ogni voce che fa il costo della commessa, con il valore scritto adesso */
+function vociCosto(pid) {
+  const out = [], dove = (k, f, t) => (k ? discNome(k) : 'Fasi generali') + (f ? ' · ' + f.nome : '') + (t ? ' · ' + t.title : '');
+  S.disc.filter(a => a.project_id === pid && (a.profile_id || a.esterno)).forEach(a => {
+    const f = a.fase_id ? byId(S.fasi, a.fase_id) : null; if (a.fase_id && !f) return;
+    const k = f ? discFase(f) || '' : a.disciplina, c = costiAssegnato(a); if (!f && !squadraVale(pid, k)) return;
+    if (a.esterno) return out.push({ tipo: 'contratto', id: a.id, chi: nomeAssegnato(a), dove: dove(k, f), val: Number(c.costo_contratto) || 0 });
+    /* se la persona ha i tempi scritti sulle fasi o sulle attivita' valgono quelli */
+    if (tempiPersona(pid, k, a.profile_id).some(x => f ? x.t && x.f.id === f.id : !x.propria)) return;
+    out.push({ tipo: 'mesi', id: a.id, chi: nomeAssegnato(a), uid: a.profile_id, k, f, dove: dove(k, f), val: f ? mesiInFase(f, a) : Number(c.mesi) || 0 });
+  });
+  const conAttivita = new Set(S.tempi.filter(x => x.task_id && Number(x.mesi) > 0).map(x => (byId(S.tasks, x.task_id) || {}).commessa_fase_id));
+  S.tempi.filter(x => x.project_id === pid && Number(x.mesi) > 0).forEach(x => {
+    const t = x.task_id ? byId(S.tasks, x.task_id) : null, f = byId(S.fasi, t ? t.commessa_fase_id : x.fase_id); if (!f) return;
+    if (!t && (squadraFase(f.id).length || conAttivita.has(f.id))) return;
+    const uid = (t && t.assignee_id) || respFase(f);
+    out.push({ tipo: 'tempo', id: x.id, chi: uid ? un(uid) : 'da indicare', uid, k: discFase(f) || '', f, dove: dove(discFase(f), f, t), val: Number(x.mesi) }); });
+  esterniDi(pid).forEach(e => out.push({ tipo: 'parcella', id: e.id, chi: e.esterno + ' (esterno)', dove: 'Parcella del ' + fdate(e.entry_date) + (e.description ? ' · ' + e.description : ''), val: Number(e.costo_totale) || 0 }));
+  return out;
+}
+const voceInMesi = v => v.tipo === 'mesi' || v.tipo === 'tempo';
+function costoVoce(v, val) {
+  if (!voceInMesi(v)) return r2(val);
+  if (!val || !v.uid) return 0;
+  if (v.f) return costoTempi([{ f: v.f, k: v.k, uid: v.uid, mesi: val }]).costo;
+  const m = costoMensile(v.uid, dataDisciplina(S.verPid, v.k)); return m ? r2(val * m.importo) : 0;
+}
+/* Il risultato di una commessa. «mancano»: quello che serve perche' il costo
+   sia completo; se si e' gia' in perdita lo si dice comunque. */
+function esitoCommessa(pid, anno) {
+  const cc = contoDiscipline(pid, anno), tutti = anno === undefined ? cc : contoDiscipline(pid), som = q => r2(cc.reduce((t, x) => t + x[q], 0)), squadra = squadraDi(pid);
+  const ricavo = som('ricavo'), est = totEsterni(esterniAnno(pid, anno)), costo = r2(som('costo') + est), margine = r2(ricavo - costo), mancano = [];
+  const senza = Array.from(new Set(tutti.reduce((a, x) => a.concat(x.senzaTempo), []))); if (senza.length) mancano.push('il tempo di ' + senza.join(', '));
+  if (tutti.some(x => x.manca)) mancano.push('uno stipendio in Utenti');
+  const ctr = squadra.filter(a => a.esterno && !Number(costiAssegnato(a).costo_contratto)).map(nomeAssegnato); if (ctr.length) mancano.push('il contratto di ' + ctr.join(', '));
+  const vuote = tutti.filter(x => x.k && x.ricavo && !squadra.some(a => a.disciplina === x.k)).map(x => discNome(x.k)); if (vuote.length) mancano.push('chi ha lavorato a ' + vuote.join(', '));
+  if (!mancano.length && !tutti.some(x => x.costo) && !esterniDi(pid).length) mancano.push('chi ci ha lavorato e per quanto tempo');
+  if (!scaglioniConto(pid).length) mancano.push('gli scaglioni in Fatturazione');
+  const ver = verificata(pid), v = verificaDi(pid);
+  return { pid, ricavo, costo, est, margine, mancano, verificata: ver, previsto: v && v.costo_previsto !== null && v.costo_previsto !== undefined ? Number(v.costo_previsto) : null,
+    pct: ricavo ? Math.round(margine / ricavo * 100) : null,
+    esito: margine < 0 ? 'perdita' : !mancano.length || (ver && ricavo) ? 'guadagno' : 'incompleta' };
+}
+const ESITI = { guadagno: ['In guadagno', 'var(--grn)', '▲'], perdita: ['In perdita', 'var(--red)', '▼'], incompleta: ['Costi da completare', 'var(--ora)', '…'] };
+const bdgEsito = x => { const e = ESITI[x.esito]; return '<b style="color:' + e[1] + ';white-space:nowrap">' + e[2] + ' ' + e[0] + '</b>'; };
+/* In cima a «Costi - redditività» della commessa */
+function esitoPanel(pid) {
+  if (!vedeEco()) return '';
+  const p = byId(S.projects, pid) || {}, x = esitoCommessa(pid), v = verificaDi(pid), finita = p.status === 'completato';
+  if (!x.ricavo && !x.costo) return '';
+  const cella = (l, val, sotto, col) => '<div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)">' + l + '</div><div style="font-size:19px;font-weight:700;color:' + (col || 'var(--text)') + ';white-space:nowrap">' + val + '</div><div style="font-size:11.5px;color:var(--mut)">' + sotto + '</div></div>';
+  const diff = x.previsto === null ? null : r2(x.costo - x.previsto);
+  return '<div class="card mb16" id="conto-esito"><div class="card-h"><span class="card-t">' + (finita ? 'Com’è andata' : 'Come sta andando') + ' ' + bdgEsito(x) + '</span><span class="row" style="flex-wrap:wrap">'
+      + (isAd() && !x.verificata && !finita && x.costo ? '<button class="btn btn-xs" data-fissaprevisto="' + pid + '" title="Il costo di adesso resta come previsione, da confrontare con quello finale">📌 ' + (x.previsto === null ? 'Fissa come costo previsto' : 'Aggiorna il costo previsto') + '</button>' : '')
+      + (isAd() ? '<button class="btn btn-xs' + (finita && !x.verificata ? ' btn-p' : '') + '" data-verificacosti="' + pid + '">' + (x.verificata ? 'Rivedi i costi finali' : '✅ Verifica i costi finali') + '</button>' : '') + '</span></div>'
+    + (finita && !x.verificata ? '<div class="wbox av-ver" style="margin-bottom:12px"><b>La commessa è completata: i costi sono quelli definitivi?</b> Mesi e contratti sono ancora quelli scritti come previsione' + (isAd() ? ': controllali con «Verifica i costi finali»' : '') + '.</div>' : '')
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px">'
+      + cella('Ricavo', feuro(x.ricavo), 'scaglioni, imponibile')
+      + cella('Costo previsto', x.previsto === null ? '—' : feuro(x.previsto), v && v.previsto_at ? 'fissato il ' + fdate(String(v.previsto_at).slice(0, 10)) : x.previsto === null ? 'non ancora fissato' : 'prima della verifica')
+      + cella(x.verificata ? 'Costo finale' : 'Costo di adesso', feuro(x.costo), diff === null || !diff ? (x.verificata ? 'come previsto' : 'interni ed esterni') : (diff > 0 ? feuro(diff) + ' più del previsto' : feuro(-diff) + ' meno del previsto'))
+      + cella(x.margine < 0 ? 'Perdita' : 'Guadagno', feuro(x.margine), x.pct === null ? '' : x.pct + '% del ricavo', ESITI[x.esito][1]) + '</div>'
+    + (x.mancano.length && !x.verificata ? '<div class="hint" style="margin-top:10px">Il costo non è completo: manca ' + esc(x.mancano.join('; ')) + '.</div>' : '')
+    + (x.verificata ? '<div class="hint" style="margin-top:10px">Costi verificati il ' + fdate(String(v.verificato_at).slice(0, 10)) + (v.verificato_da ? ' da ' + esc(un(v.verificato_da)) : '') + (v.note ? ': ' + esc(v.note) : '.') + '</div>' : '') + '</div>';
+}
+async function scriviVerifica(pid, pay) {
+  const v = verificaDi(pid);
+  const r = v ? await SB.from('commessa_verifiche').update(pay).eq('id', v.id) : await SB.from('commessa_verifiche').insert(Object.assign({ project_id: pid }, pay));
+  return r.error || null;
+}
+async function fissaPrevisto(pid) {
+  if (!isAd()) return;
+  const x = esitoCommessa(pid);
+  if (x.previsto !== null && !confirm('Il costo previsto era ' + feuro(x.previsto) + '. Lo sostituisco con quello di adesso, ' + feuro(x.costo) + '?')) return;
+  const e = await scriviVerifica(pid, { costo_previsto: x.costo, previsto_at: new Date().toISOString() }); if (e) return sbErr(e, 'costo previsto');
+  await loadAll(true); render(); toast('Costo previsto fissato: ' + feuro(x.costo), 'success');
+}
+/* --- La verifica di fine commessa ----------------------------------------- */
+let VC = null;
+function apriVerificaCosti(pid) {
+  const p = byId(S.projects, pid); if (!p || !isAd()) return;
+  S.verPid = pid; const vecchie = ((verificaDi(pid) || {}).righe || []);
+  VC = { pid, costo: esitoCommessa(pid).costo, voci: vociCosto(pid).map(v => { const w = vecchie.find(y => y.id === v.id); return Object.assign(v, { prima: w ? Number(w.prima) || 0 : v.val, nuovo: v.val ? numIt(v.val) : '' }); }) };
+  el('mvc-t').textContent = 'Verifica dei costi finali — ' + p.name;
+  el('mvc-body').innerHTML = '<div class="ibox" style="margin-bottom:12px">Il lavoro è finito: per ognuno scrivi <b>quanto è costato davvero</b>, i mesi lavorati per gli interni (una settimana = 0,25; un giorno = 0,05) e la cifra finale per gli esterni. Quello che c’era prima resta come previsione.</div>'
+    + (VC.voci.length ? VC.voci.map((v, i) => '<div class="cf"><div style="flex:1;min-width:0;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0"><b>' + esc(v.chi) + '</b><div style="font-size:12px;color:var(--mut)">' + esc(v.dove) + '</div>'
+          + '<div style="font-size:12px;color:var(--mut)">previsto: ' + (v.prima ? voceInMesi(v) ? mesiTesto(v.prima) : feuro(v.prima) : 'non indicato') + '</div></div>'
+        + '<div class="fg" style="margin:0;width:130px"><label class="fl" for="mvc-' + i + '">' + (voceInMesi(v) ? 'Mesi finali' : v.tipo === 'parcella' ? 'Parcella finale €' : 'Costo finale €') + '</label><input class="fc" type="text" inputmode="decimal" id="mvc-' + i + '" data-vci="' + i + '" value="' + v.nuovo + '" placeholder="' + (voceInMesi(v) ? 'es. 0,5' : '€') + '"></div>'
+        + '<div id="mvc-c-' + i + '" style="width:130px;text-align:right;font-size:13px;padding-bottom:9px"></div></div></div>').join('')
+      : '<div class="wbox">Non è indicato nessuno che abbia lavorato a questa commessa. Scegli prima le persone in <b>Avanzamento</b>, con «👥 Squadra», poi torna qui.</div>')
+    + '<div class="hint" style="margin:10px 0">Manca qualcuno? Aggiungilo con «👥 Squadra» in Avanzamento. Se un esterno ha sia il contratto sia la parcella per lo stesso lavoro, lasciane uno solo: si sommano.</div>'
+    + '<div class="fg"><label class="fl" for="mvc-note">Com’è andata (facoltativo)</label><textarea class="fc" id="mvc-note" rows="2" placeholder="es. più sopralluoghi del previsto">' + esc((verificaDi(pid) || {}).note || '') + '</textarea></div><div id="mvc-tot"></div>';
+  el('mvc-ok').style.display = VC.voci.length ? '' : 'none';
+  totaliVerifica(); openM('m-verc');
+}
+const numeroVoce = v => { const t = String(v.nuovo).trim(), n = t === '' ? 0 : Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : t); return isNaN(n) || n < 0 || (voceInMesi(v) && n > 999) ? null : r2(n); };
+function totaliVerifica() {
+  let tot = 0; VC.voci.forEach((v, i) => { const n = numeroVoce(v), c = n === null ? 0 : costoVoce(v, n); tot = r2(tot + c); const s = el('mvc-c-' + i);
+    s.innerHTML = n === null ? daDire('numero non valido') : voceInMesi(v) && n && !c ? daDire('manca lo stipendio') : 'costo <b>' + feuro(c) + '</b>'; });
+  VC.tot = tot; const ric = esitoCommessa(VC.pid).ricavo, m = r2(ric - tot), v = verificaDi(VC.pid), prev = v && v.costo_previsto != null ? Number(v.costo_previsto) : VC.costo;
+  el('mvc-tot').innerHTML = '<div class="kgrid" style="margin:0">' + kpi('Ricavo', feuro(ric), 'scaglioni', 100, 'var(--navy)') + kpi('Costo previsto', feuro(prev), 'prima della verifica', ric ? Math.min(100, prev / ric * 100) : 0, 'var(--mut2)')
+    + kpi('Costo finale', feuro(tot), tot === prev ? 'come previsto' : tot > prev ? feuro(r2(tot - prev)) + ' in più' : feuro(r2(prev - tot)) + ' in meno', ric ? Math.min(100, tot / ric * 100) : 0, 'var(--blue)')
+    + kpi(m < 0 ? 'Perdita' : 'Guadagno', feuro(m), ric ? Math.round(m / ric * 100) + '% del ricavo' : '', ric ? Math.max(0, m / ric * 100) : 0, m < 0 ? 'var(--red)' : 'var(--grn)') + '</div>';
+}
+async function salvaVerifica() {
+  if (!VC || !isAd()) return;
+  if (VC.voci.some(v => numeroVoce(v) === null)) return toast('C’è un numero non valido: controlla le voci segnate.', 'error');
+  const zero = VC.voci.filter(v => !numeroVoce(v));
+  if (zero.length && !confirm('Restano senza costo:\n' + zero.map(v => '• ' + v.chi + ' — ' + v.dove).join('\n') + '\n\nConfermo che non sono costati niente?')) return;
+  setLoading('mvc-ok', true);
+  try {
+    for (const v of VC.voci) { const n = numeroVoce(v); if (n === r2(v.val)) continue;
+      let r;
+      if (v.tipo === 'parcella') r = await SB.from('time_entries').update({ costo_totale: n }).eq('id', v.id);
+      else if (v.tipo === 'tempo') r = n ? await SB.from('commessa_tempi').update({ mesi: n }).eq('id', v.id) : await SB.from('commessa_tempi').delete().eq('id', v.id);
+      else { const pay = v.tipo === 'mesi' ? { mesi: n || null } : { costo_contratto: n || null }, gia = S.discCosti.find(c => c.assegnazione_id === v.id);
+        r = gia ? await SB.from('commessa_discipline_costi').update(pay).eq('id', gia.id) : await SB.from('commessa_discipline_costi').insert(Object.assign({ assegnazione_id: v.id, created_by: S.me.id }, pay)); 
+        /* il tempo accanto alla fase vale solo finche' la squadra non ha il suo */
+        const t = !r.error && v.tipo === 'mesi' && v.f && tempoRiga('f', v.f.id); if (t && respFase(v.f) === v.uid) r = await SB.from('commessa_tempi').delete().eq('id', t.id); }
+      if (r.error) { await loadAll(true); return sbErr(r.error, 'costi finali'); } }
+    const g = verificaDi(VC.pid);
+    const e = await scriviVerifica(VC.pid, { costo_previsto: g && g.costo_previsto != null ? g.costo_previsto : VC.costo, costo_finale: VC.tot, note: el('mvc-note').value.trim() || null,
+      righe: VC.voci.map(v => ({ id: v.id, chi: v.chi, dove: v.dove, tipo: v.tipo, prima: v.prima, dopo: numeroVoce(v) })), verificato_at: new Date().toISOString(), verificato_da: S.me.id });
+    if (e) { await loadAll(true); return sbErr(e, 'verifica dei costi'); }
+    closeM('m-verc'); await loadAll(true); render();
+    const x = esitoCommessa(VC.pid); toast('Costi verificati: ' + (x.margine < 0 ? 'perdita di ' + feuro(-x.margine) : 'guadagno di ' + feuro(x.margine)), x.margine < 0 ? 'info' : 'success');
+  } finally { setLoading('mvc-ok', false); }
+}
+/* Appena una commessa diventa completata: a un amministratore si chiede di
+   verificare i costi; se l'ha chiusa un collaboratore, lo si dice a loro */
+function commesseFinite() {
+  const prima = S.statiCommesse; S.statiCommesse = {}; S.projects.forEach(p => S.statiCommesse[p.id] = p.status);
+  if (!prima) return;
+  S.projects.filter(p => p.status === 'completato' && prima[p.id] && prima[p.id] !== 'completato' && !verificata(p.id) && Date.now() - (S.ultimaScrittura || 0) < 30000).forEach(p => {
+    if (isAd()) { S.verificaDopo = p.id; setTimeout(chiediVerifica, 700); }
+    else if (canW()) notifica(S.profs.filter(u => u.role === 'admin' && u.attivo !== false).map(u => u.id), 'Verifica i costi: ' + p.name, 'La commessa è completata: controlla mesi e contratti in Costi - redditività.', p.id); });
+}
+/* Aspetta che si chiudano le altre finestre (informativa al cliente, incasso) */
+function chiediVerifica() {
+  const pid = S.verificaDopo, p = byId(S.projects, pid); if (!p || p.status !== 'completato' || verificata(pid)) return S.verificaDopo = null;
+  if (document.querySelector('.ov.show')) return setTimeout(chiediVerifica, 1500);
+  S.verificaDopo = null; const x = esitoCommessa(pid); if (x.ricavo || x.costo) apriVerificaCosti(pid);
+}
+/* --- Il resoconto: dove si e' guadagnato e dove si e' perso --------------- */
+const RC = { anno: '', stato: 'finite' };
+function resocontoCommesse() {
+  const anno = RC.anno || undefined, anni = Array.from(new Set(S.projects.reduce((a, p) => a.concat(anniCommessa(p.id)), []))).sort().reverse();
+  const tutte = S.projects.filter(p => !(p.status !== 'completato' && (RC.stato === 'finite' || p.archiviato))).map(p => Object.assign(esitoCommessa(p.id, anno), { p })).filter(x => x.ricavo || x.costo);
+  const di = e => tutte.filter(x => x.esito === e).sort((a, b) => a.margine - b.margine), som = (a, q) => r2(a.reduce((t, x) => t + x[q], 0)), per = di('perdita'), gua = di('guadagno').reverse(), inc = di('incompleta').sort((a, b) => b.ricavo - a.ricavo);
+  const sel = (id, l, v, oo) => '<label style="font-size:12px;color:var(--mut)">' + l + ' <select class="fc" id="' + id + '" style="width:auto;display:inline-block;padding:4px 8px;font-size:12.5px">' + oo.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>';
+  const riga = x => '<tr data-rdpid="' + x.pid + '" style="cursor:pointer"><td><b>' + esc(x.p.name) + '</b><div style="font-size:11px;color:var(--mut)">' + esc(x.p.codice || '') + (x.p.status === 'completato' ? '' : ' · in corso') + '</div></td>'
+    + (x.esito === 'incompleta' ? tdE('—') + tdE('—') : tdMargine(x.margine) + tdE(x.pct === null ? '—' : x.pct + '%')) + tdE(feuro(x.ricavo)) + (anno ? '' : tdE(x.previsto === null ? '—' : feuro(x.previsto))) + tdE(x.costo ? feuro(x.costo) : '—')
+    + '<td style="font-size:12px">' + bdgEsito(x) + (x.mancano.length && !x.verificata ? '<div style="font-size:11px;color:var(--mut)">manca ' + esc(x.mancano.join('; ')) + '</div>' : x.p.status === 'completato' ? '<div style="font-size:11px;color:var(--mut)">' + (x.verificata ? '✓ costi verificati' : 'costi da verificare') + '</div>' : '') + '</td></tr>';
+  const tab = (rr, tot) => '<div class="tw"><table class="tsm"><thead><tr><th>Commessa</th><th style="text-align:right">Guadagno / perdita</th><th style="text-align:right">%</th><th style="text-align:right">Ricavo</th>' + (anno ? '' : '<th style="text-align:right">Costo previsto</th>') + '<th style="text-align:right">Costo</th><th>Esito</th></tr></thead><tbody>' + rr.map(riga).join('')
+    + (tot ? '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + tdMargine(som(rr, 'margine')) + tdE(som(rr, 'ricavo') ? Math.round(som(rr, 'margine') / som(rr, 'ricavo') * 100) + '%' : '—') + tdE(feuro(som(rr, 'ricavo'))) + (anno ? '' : '<td></td>') + tdE(feuro(som(rr, 'costo'))) + '<td></td></tr>' : '') + '</tbody></table></div>';
+  const noti = per.concat(gua), n = a => a.length + (a.length === 1 ? ' commessa' : ' commesse');
+  return '<div class="card mb16" id="rc-esiti"><div class="card-h"><span class="card-t">Dove si è guadagnato e dove si è perso</span><span class="row" style="flex-wrap:wrap">'
+      + sel('rc-stato', 'Commesse', RC.stato, [['finite', 'Completate'], ['tutte', 'Anche in corso']]) + sel('rc-anno', 'Anno di competenza', RC.anno, [['', 'Tutti']].concat(anni.map(a => [a, a]))) + '</span></div>'
+    + '<div class="kgrid mb16">' + kpi('In guadagno', feuro(som(gua, 'margine')), n(gua), 100, 'var(--grn)') + kpi('In perdita', feuro(som(per, 'margine')), n(per), per.length ? 100 : 0, 'var(--red)')
+      + kpi('Risultato', feuro(som(noti, 'margine')), 'guadagni meno perdite', 100, som(noti, 'margine') < 0 ? 'var(--red)' : 'var(--navy)') + kpi('Costi da completare', String(inc.length), 'ricavo ' + feuro(som(inc, 'ricavo')), inc.length ? 100 : 0, 'var(--ora)') + '</div>'
+    + (noti.length ? tab(noti, true) : '<div class="hint">Ancora nessuna commessa ' + (RC.stato === 'finite' ? 'completata ' : '') + 'con i costi completi: scrivi mesi e contratti e comparirà qui.</div>')
+    + (inc.length ? '<details style="margin-top:12px" id="rc-inc"><summary style="cursor:pointer;font-size:13px"><b>Costi da completare: ' + n(inc) + '</b> — non si può ancora dire se hanno reso</summary>' + tab(inc, false) + '</details>' : '')
+    + '<div class="hint" style="margin-top:10px">Ricavo: scaglioni, imponibile. Costo: mesi × stipendio, contratti e parcelle degli esterni; non comprende i costi generali dello studio (affitto, utenze…). Tocca una commessa per aprirla.</div></div>';
 }
 const RD = { chi: '', anno: '', stato: 'finite' };
 function rendimento(filtri) {
@@ -10292,10 +10495,12 @@ const sceltaPersona = (attr, id, uid, vuoto) => '<select class="fc" ' + attr + '
   + activeProfs().concat(S.profs.filter(u => u.id === uid && !activeProfs().some(y => y.id === uid)))
     .map(u => '<option value="' + u.id + '"' + (u.id === uid ? ' selected' : '') + '>' + esc(u.full_name) + '</option>').join('') + '</select>';
 const tastoSquadra = f => '<button class="btn btn-xs" data-squadrafase="' + f.id + '" title="Chi lavora a questa fase: come la disciplina, o una squadra propria con collaboratori ed esterni">👥 Squadra' + (squadraFase(f.id).length ? ' propria' : '') + '</button>';
+/* La squadra propria di una fase in una riga: chi, mesi o contratto */
+const testoSquadra = f => squadraFase(f.id).map(a => { const c = costiAssegnato(a), m = tempiPersona(f.project_id, discFase(f) || '', a.profile_id || undefined).filter(x => x.f.id === f.id).reduce((n, x) => n + x.mesi, 0);
+  return '<b>' + esc(nomeAssegnato(a)) + '</b>' + (a.ruolo === 'responsabile' ? ' (resp.)' : '') + (!vedeEco() ? '' : a.esterno ? ' ' + (Number(c.costo_contratto) ? feuro(c.costo_contratto) : daDire('contratto da indicare')) : ' ' + (m ? mesiTesto(m) : daDire('tempo da indicare'))); }).join(' · ');
 function lineaFase(f, list) {
   const mie = squadraFase(f.id);
-  if (mie.length) return '<div class="fs-l"><span class="fs-sq">' + mie.map(a => { const c = costiAssegnato(a), tt = tempiPersona(f.project_id, discFase(f) || '', a.profile_id || undefined).filter(x => x.f.id === f.id), m = tt.reduce((n, x) => n + x.mesi, 0);
-      return '<b>' + esc(nomeAssegnato(a)) + '</b>' + (a.ruolo === 'responsabile' ? ' (resp.)' : '') + (!vedeEco() ? '' : a.esterno ? ' ' + (Number(c.costo_contratto) ? feuro(c.costo_contratto) : daDire('contratto da indicare')) : ' ' + (m ? mesiTesto(m) : daDire('tempo da indicare'))); }).join(' · ')
+  if (mie.length) return '<div class="fs-l"><span class="fs-sq">' + testoSquadra(f)
     + '</span>' + (vedeEco() ? etichettaCompetenza(f) : '') + tastoSquadra(f) + '</div>';
   const rd = respDisciplina(f.project_id, discFase(f)), nelle = list.map(t => tempoRiga('t', t.id)).filter(Boolean);
   const mesi = nelle.reduce((a, x) => a + Number(x.mesi), 0);
@@ -13677,6 +13882,12 @@ function filaSezioni(base) {
     + b('', 'Tutte', base.length)
     + SEZIONI.map(x => b(x[0], x[2] + ' ' + x[1], n(x[0]))).join('') + '</div>';
 }
+/* Il filtro sui responsabili di fase: sta nella pagina, la barra in alto e' piena */
+function filaRespFasi() {
+  const o = [['', 'tutte le commesse'], ['tutte', '✓ in tutte le fasi'], ['parte', 'solo in alcune fasi'], ['nessuna', 'in nessuna fase'], ['manca', 'ne manca almeno uno']];
+  return '<div class="mb16" style="font-size:12.5px;color:var(--mut)"><label>🧩 Responsabili di fase <select class="sel" id="p-rfasi" style="margin-left:6px">'
+    + o.map(x => '<option value="' + x[0] + '"' + ((S.prfasi || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>';
+}
 /* LAVORI PUBBLICI E PRIVATI (dentro «Progetti · DL · consulenze»)
    Pubblico = la commessa ha la spunta «ente pubblico», la stessa che decide
    serie della fattura e CIG: niente da compilare in piu'. */
@@ -13691,6 +13902,7 @@ function filaTipi(lista) {
     + TIPI_LAVORO.map(x => b(x[0], x[2] + ' ' + x[1], lista.filter(p => tipoLavoro(p) === x[0]).length)).join('') + '</div>';
 }
 function legaFilaSezioni() {
+  if (el('p-rfasi')) el('p-rfasi').onchange = e => { S.prfasi = e.target.value; drawProjects(); };
   qsa('[data-ptipo]').forEach(b => b.onclick = () => {
     S.ptipo = b.dataset.ptipo || '';
     try { localStorage.setItem('scs-tipo-progetti', S.ptipo); } catch (e) {}
@@ -13710,9 +13922,10 @@ function drawProjects() {
     .filter(p => !S.pst || p.status === S.pst)
     .filter(p => !q || (p.name + ' ' + (p.client || '') + ' ' + (p.comune || '') + ' ' + (p.codice || '')).toLowerCase().includes(q))
     .filter(p => { const r = S.presp || ''; return !r || r === '_gruppi' ? true
-      : r === '_nessuno' ? !p.owner_id : p.owner_id === r; });
+      : r === '_nessuno' ? !p.owner_id : p.owner_id === r; })
+    .filter(p => { const r = S.prfasi || '', x = r && respFasiCommessa(p.id).stato; return !r || (r === 'manca' ? x !== 'tutte' : x === r); });
   const inSezione = base.filter(p => !S.psez || sezioneDi(p) === S.psez);
-  const fila = filaSezioni(base) + filaTipi(inSezione), tipo = tipoScelto();
+  const fila = filaSezioni(base) + filaTipi(inSezione) + filaRespFasi(), tipo = tipoScelto();
   const list = inSezione.filter(p => !tipo || tipoLavoro(p) === tipo);
 
   /* Perche' l'elenco e' corto: non e' un filtro dimenticato, e' la visibilita'. */
@@ -13754,7 +13967,7 @@ function selRespProgetti() {
   const ids = Array.from(new Set(S.projects.filter(p => p.owner_id).map(p => p.owner_id).concat(v && v[0] !== '_' ? [v] : [])))
     .sort((a, b) => nomeResp(a).localeCompare(nomeResp(b), 'it'));
   const o = (val, l) => '<option value="' + esc(val) + '"' + (v === val ? ' selected' : '') + '>' + esc(l) + '</option>';
-  return '<select class="sel" id="p-resp" title="Filtra o raggruppa per il responsabile della commessa">'
+  return '<select class="sel" id="p-resp" style="max-width:175px" title="Filtra o raggruppa per il responsabile della commessa">'
     + o('', '👤 Tutti i responsabili') + o('_gruppi', '👤 Raggruppa per responsabile')
     + ids.map(id => o(id, 'Solo ' + nomeResp(id))).join('') + o('_nessuno', 'Solo senza responsabile') + '</select>';
 }
@@ -13819,6 +14032,7 @@ const COL_PROG = [
   { k:'status',  l:'Stato',      v:p => p.status || '' },
   { k:'pct',     l:'Avanz.',     v:p => progressOf(p.id).pct,  num:1 },
   { k:'owner',   l:'Responsabile', v:p => p.owner_id ? un(p.owner_id) : '' },
+  { k:'rfasi',   l:'Resp. di fase', v:p => { const x = respFasiCommessa(p.id); return x.tot ? x.n / x.tot : -1; }, num:1 },
   { k:'amount',  l:'Importo',    v:p => Number(p.amount || 0),  num:1 },
   { k:'end',     l:'Fine prevista', v:p => p.end_date || '' },
   { k:'late',    l:'In ritardo', v:p => tasksOf(p.id).filter(t => scadenzaViva(t) && isLate(t.due_date)).length
@@ -13863,6 +14077,7 @@ function elencoProgetti(list) {
             + '<div class="pb" style="width:60px"><div class="pbf" style="width:' + pr.pct + '%"></div></div>'
             + '<span style="font-size:11px;color:var(--mut)">' + pr.pct + '%</span></div></td>'
           + '<td style="font-size:12px">' + (p.owner_id ? esc(un(p.owner_id)) : '-') + '</td>'
+          + '<td style="text-align:right;font-size:12px">' + segnoRespFasi(p) + '</td>'
           + '<td class="eco" style="text-align:right;white-space:nowrap">' + (p.amount ? feuro(p.amount) : '-') + '</td>'
           + '<td style="white-space:nowrap' + (isLate(p.end_date) && p.status !== 'completato'
               ? ';color:var(--red);font-weight:600' : '') + '">' + fdate(p.end_date) + '</td>'
@@ -14366,7 +14581,7 @@ function rProject() {
     body += testatinePanel(p);
   } else if (S.tab === 'ore') {
     const anno = annoEco(p.id);
-    body += anniPanel(p.id) + disciplinePanel(p.id, anno) + squadrePanel(p.id, anno)
+    body += esitoPanel(p.id) + anniPanel(p.id) + disciplinePanel(p.id, anno) + squadrePanel(p.id, anno)
           + (isAd() && anno === undefined ? costoPanel(p.id) + '<div style="height:16px"></div>' : '')
           + esterniPanel(p.id, anno) + (anno === undefined ? orePanel(p.id) : '');
   }
@@ -18892,8 +19107,8 @@ function rRedditivita() {
     .filter(x => x.r.importo > 0 || x.r.ore > 0 || x.r.daEsterni > 0)
     .sort((a, b) => (b.r.importo || 0) - (a.r.importo || 0));
 
-  if (!attive.length) return el('page').innerHTML =
-    '<div class="card"><div class="empty"><i>📈</i><p>Nessuna commessa con importo od ore registrate.</p></div></div>';
+  const resoconto = resocontoCommesse(), filtri = () => [['rc-anno', 'anno'], ['rc-stato', 'stato']].forEach(x => el(x[0]).onchange = e => { RC[x[1]] = e.target.value; render(); });
+  if (!attive.length) { el('page').innerHTML = resoconto; return filtri(); }
 
   const tot = attive.reduce((a, x) => ({
     importo: a.importo + x.r.importo,
@@ -18905,9 +19120,9 @@ function rRedditivita() {
 
   const senza = attive.some(x => x.r.senzaCosto);
 
-  el('page').innerHTML =
-      '<div class="kgrid mb16">'
-      + kpi('Guadagno totale', feuro(r2(tot.importo)), attive.length + ' commesse', 100, 'var(--navy)')
+  el('page').innerHTML = resoconto
+      + '<h3 style="font-size:15px;margin:22px 0 10px">Ore, soci e residuo da fatturare</h3><div class="kgrid mb16">'
+      + kpi('Importo delle commesse', feuro(r2(tot.importo)), attive.length + ' commesse', 100, 'var(--navy)')
       + kpi('Da fatturare dai soci', feuro(r2(tot.soci)),
             'parcelle che arriveranno allo studio',
             tot.importo ? tot.soci / tot.importo * 100 : 0, 'var(--vio)')
@@ -18943,6 +19158,7 @@ function rRedditivita() {
     + (senza ? avvisoCostiScoperti(attive) : '')
 
     + attive.map(x => schedaRedditivita(x.p, x.r)).join('');
+  filtri();
 }
 
 /* «Ma il costo orario gliel'ho messo.» Quasi sempre è vero, e il messaggio
@@ -19008,7 +19224,7 @@ function schedaRedditivita(p, r) {
     + '<div class="g2">'
       + '<div>'
         + '<div class="spread" style="font-size:13px;margin-bottom:10px">'
-          + '<span>Guadagno totale</span><b>' + (r.importo ? feuro(r.importo)
+          + '<span>Importo della commessa</span><b>' + (r.importo ? feuro(r.importo)
             : '<span style="color:var(--ora)">importo non inserito</span>') + '</b></div>'
         + barra('Quota dei soci', r.daSoci, 'var(--vio)')
         + barra('Costo interno', r.daInterni, 'var(--red)')
@@ -19275,7 +19491,7 @@ const TABELLE_COPIA = ['profiles', 'clienti', 'enti_pa', 'projects', 'commessa_f
   'commessa_sal', 'commessa_varianti', 'commessa_spese', 'commessa_pratiche', 'pratica_eventi',
   'pratiche_catalogo', 'preventivi', 'preventivo_modelli', 'costi_generali', 'profili_costi',
   'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf',
-  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi'];
+  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche'];
 const CHIAVE_COPIA = 'scs-ultima-copia';
 const TIPO_COPIA = 'SCS Gestionale Progetti - copia di sicurezza';
 const GIORNI_COPIA = 7;
@@ -19413,8 +19629,8 @@ const ORDINE_RIPRISTINO = ['enti_pa', 'clienti', 'projects', 'preventivi', 'comm
   'commessa_pratiche', 'tasks', 'task_messaggi', 'task_comments', 'pratica_eventi',
   'commessa_fatture', 'commessa_fattura_righe', 'commessa_spese', 'time_entries', 'files',
   'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf',
-  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi'];
-const NOMI_TABELLE = { commessa_tempi:'Tempi lavorati nelle fasi', commessa_discipline:'Discipline: responsabili e collaboratori', commessa_discipline_costi:'Discipline: percentuali e costi', moduli_pdf:'Moduli PDF (abbinamenti)', commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
+  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche'];
+const NOMI_TABELLE = { commessa_verifiche:'Costi previsti e verifiche finali', commessa_tempi:'Tempi lavorati nelle fasi', commessa_discipline:'Discipline: responsabili e collaboratori', commessa_discipline_costi:'Discipline: percentuali e costi', moduli_pdf:'Moduli PDF (abbinamenti)', commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
   preventivi:'Preventivi', commessa_contratti:'Contratti', commessa_fasi:'Fasi', commessa_sal:'SAL',
   commessa_varianti:'Varianti', project_fasi:'Fasi (vecchio schema)', project_sottofasi:'Sottofasi (vecchio schema)',
   commessa_pratiche:'Pratiche', tasks:'Attività', task_messaggi:'Messaggi delle attività',
@@ -20994,6 +21210,16 @@ async function eliminaFase(id) {
   if (byId(S.fasi, id)) return toast('La fase non è stata eliminata: può farlo solo un amministratore.', 'error');
   toast('Fase eliminata', 'success');
 }
+/* Nella scheda della fase, quello che si legge fuori accanto a «Squadra»: il
+   responsabile (suo o della disciplina scelta), i colleghi, i mesi */
+function squadraInScheda(f, uid) {
+  const k = el('fs-disc').value, mie = squadraFase(f.id), dd = discDi(f.project_id, k), rd = respDisciplinaRiga(f.project_id, k), sr = mie.find(a => a.ruolo === 'responsabile');
+  fillSel('fa-resp', userItems(), mie.length ? (sr && sr.profile_id) || '' : uid || '', mie.length ? (sr ? esc(nomeAssegnato(sr)) : '- Nessuno -') : rd ? esc(nomeAssegnato(rd)) + ' (dalla disciplina)' : '- Nessuno -');
+  el('fa-resp').disabled = mie.length > 0;      /* con una squadra propria si cambia da «Squadra» */
+  const altri = dd.filter(a => a.ruolo !== 'responsabile').map(a => '<b>' + esc(nomeAssegnato(a)) + '</b>'), t = vedeEco() && Number((tempoRiga('f', f.id) || {}).mesi);
+  el('fa-sq').innerHTML = (mie.length ? 'Squadra propria: ' + testoSquadra(f) : (altri.length ? 'Con ' + altri.join(', ') + ', dalla squadra della disciplina' : 'Nessun altro nella squadra') + (t ? ' · tempo <b>' + mesiTesto(t) + '</b>' : ''))
+    + '. Si cambia con <b>👥 Squadra</b>, nella riga della fase.';
+}
 function openFase(id) {
   const f = byId(S.fasi, id); if (!f) return;
   el('mf-t').textContent = f.nome;
@@ -21004,9 +21230,9 @@ function openFase(id) {
   el('fa-note').value = f.note || '';
   el('fa-os').value = f.ore_stimate   != null ? f.ore_stimate   : '';
   el('fa-oe').value = f.ore_effettive != null ? f.ore_effettive : '';
-  fillSel('fa-resp', userItems(), f.responsabile_id, '- Nessuno -');
-  el('fa-resp').disabled = squadraFase(id).length > 0;      /* con una squadra propria si cambia da «Squadra» */
   el('fs-disc').innerHTML = discOpzioni(discFase(f));
+  el('fa-resp').value = ''; squadraInScheda(f, f.responsabile_id);
+  el('fs-disc').onchange = () => squadraInScheda(f, el('fa-resp').value);
   el('fa-pct').value = f.percentuale_esecuzione != null ? f.percentuale_esecuzione : '';
   el('fa-del').style.display = isAd() ? '' : 'none';
   openM('m-fase');
@@ -21479,6 +21705,8 @@ document.addEventListener('DOMContentLoaded', () => {
     disegnaDividi(); });
   el('nf-ok').onclick = creaFaseLibera;
   el('mdi-ok').onclick = salvaDisciplina;
+  el('mvc-ok').onclick = salvaVerifica;
+  el('mvc-body').addEventListener('input', e => { const v = VC && VC.voci[Number(e.target.dataset.vci)]; if (!v || e.target.dataset.vci === undefined) return; v.nuovo = e.target.value; totaliVerifica(); });
   ['input', 'change'].forEach(ev => el('mdi-body').addEventListener(ev, e => {
     const x = DS && DS.righe[Number(e.target.dataset.dsi)]; if (!x || e.target.dataset.dsi === undefined) return;
     x[e.target.dataset.k] = e.target.value;
@@ -21836,6 +22064,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((n = f('data-rdpid'))) return goProject(n.dataset.rdpid, 'ore');
     if ((n = f('data-rdchi'))) { RD.chi = RD.chi === n.dataset.rdchi ? '' : n.dataset.rdchi; return render(); }
     if ((n = f('data-squadrafase'))) { e.stopPropagation(); return apriSquadraFase(n.dataset.squadrafase); }
+    if ((n = f('data-fissaprevisto'))) return fissaPrevisto(n.dataset.fissaprevisto);
+    if ((n = f('data-verificacosti'))) return apriVerificaCosti(n.dataset.verificacosti);
     if ((n = f('data-uniforma'))) { e.stopPropagation(); return uniformaFasi(S.projId, n.dataset.uniforma); }
     if ((n = f('data-disc'))) { e.stopPropagation(); return apriDisciplina(S.projId, n.dataset.disc); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }

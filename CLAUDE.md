@@ -180,6 +180,11 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   per le fasi che la seguono (`squadraVale`) e si **sommano** a quelli delle fasi
   con squadra propria, che hanno anche il loro ricavo (`ricavoFase`). Chi esegue
   una fase si chiede sempre a `respFase`. «Applica a tutte» = `uniformaFasi`.
+- **Verifica dei costi** (067): `commessa_verifiche`, previsto e finale, solo
+  amministrazione. Commessa completata → `commesseFinite` apre
+  `apriVerificaCosti`; le voci (`vociCosto`) devono sempre sommare al costo di
+  `esitoCommessa`. Resoconto guadagni/perdite: `resocontoCommesse`; con costi
+  mancanti non si dice «in guadagno» ma «da completare».
 - **Anno di costi e redditività** (065): sempre e solo l'anno di competenza
   scritto in Fatturazione, anche per tempi, squadra, parcelle e Rendimento
   (`partiAnni`, in proporzione agli importi se gli anni sono più d'uno). Mai

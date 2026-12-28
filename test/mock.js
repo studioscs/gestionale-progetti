@@ -11,7 +11,7 @@
     commessa_contratti:[], commessa_fattura_righe:[], commessa_spese:[], costi_generali:[],
     preventivi:[], preventivo_modelli:[], pratiche_catalogo:[],
     studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[],
-    commessa_discipline:[], commessa_discipline_costi:[], commessa_tempi:[]
+    commessa_discipline:[], commessa_discipline_costi:[], commessa_tempi:[], commessa_verifiche:[]
   };
   window.__DB=DB;
   /* Colonne che il database NON ha: simula una migrazione non eseguita, come fa
@@ -45,6 +45,7 @@
     commessa_discipline:['project_id','disciplina','ruolo'],
     commessa_discipline_costi:['assegnazione_id'],
     commessa_tempi:['project_id','mesi'],
+    commessa_verifiche:['project_id'],
     profili_costi:['profile_id','valido_dal']
   };
   /* VINCOLI DI COERENZA, come li dichiara il database vero. Senza, in

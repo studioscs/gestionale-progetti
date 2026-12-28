@@ -84,6 +84,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 63. [`sql/064_tempi_fasi.sql`](sql/064_tempi_fasi.sql) — `commessa_tempi`: i mesi lavorati di ogni fase o attività; li legge solo chi vede l'economia e li scrive solo l'amministratore
 64. [`sql/065_tempi_anno_di_competenza.sql`](sql/065_tempi_anno_di_competenza.sql) — l'anno dei tempi non si scrive più: vale quello di competenza degli scaglioni
 65. [`sql/066_squadra_fasi.sql`](sql/066_squadra_fasi.sql) — `commessa_discipline.fase_id`: la squadra propria di una fase, diversa da quella della disciplina
+66. [`sql/067_verifica_costi.sql`](sql/067_verifica_costi.sql) — `commessa_verifiche`: costo previsto e costo finale verificato di ogni commessa
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -787,8 +788,27 @@ squadra; mesi e contratti della disciplina valgono per le altre fasi e i due si
 sommano (se tutte le fasi hanno una squadra propria, quelli della disciplina non
 contano). «⇊ Applica a tutte le fasi» riporta tutte alla squadra della
 disciplina, cancellando quelle proprie (solo amministratore, con conferma).
+La scheda ⚙ della fase mostra da sola responsabile, squadra e mesi che si
+leggono in quella riga («… (dalla disciplina)» se la fase la segue).
 Cambiando il responsabile della disciplina lo seguono anche le fasi su cui era
 scritto lo stesso nome.
+
+**Costo previsto e costo finale** (067). All'inizio mesi e contratti sono una
+previsione: in *Costi - redditività* della commessa «📌 Fissa come costo
+previsto» la conserva. Quando la commessa diventa completata si apre da sola la
+**Verifica dei costi finali**: una riga per ogni persona, contratto e parcella,
+con quanto era previsto e quanto è costato davvero. Confermando, i nuovi valori
+prendono il posto dei vecchi e la previsione resta salvata (`commessa_verifiche`).
+Con «Più tardi» resta l'avviso nella scheda. Se la commessa la completa un
+collaboratore, gli amministratori ricevono una notifica.
+
+**Dove si è guadagnato e dove si è perso**: in cima a *Costi - redditività*
+generale, una riga per commessa con guadagno o perdita, ricavo, costo previsto e
+costo, prima quelle in perdita; filtri per completate/in corso e anno di
+competenza. Ricavo = scaglioni; costo = mesi × stipendio, contratti e parcelle
+(senza ore stimate né costi generali). Se manca un tempo o un contratto la
+commessa sta in «Costi da completare», con scritto che cosa manca, a meno che
+non sia già in perdita.
 
 **Quanto** (solo amministrazione): il **tempo** di ciascuno, chiesto sempre
 perché è quello che fa il costo; la **percentuale del lavoro** solo quando c'è
@@ -1737,6 +1757,13 @@ commesse sono divise in due blocchi, prima i lavori pubblici e poi i privati; un
 seconda fila di pulsanti ne mostra uno solo. È pubblica la commessa con la spunta
 **«ente pubblico»** (Modifica, passo 1), la stessa che decide serie della fattura
 e CIG. Funziona con le schede, con l'elenco e con «Raggruppa per responsabile».
+
+**Responsabili di fase in Progetti**: ogni commessa mostra quante fasi hanno un
+responsabile (verde con «✓» se tutte; passandoci sopra, i nomi di quelle che
+mancano) e una tendina filtra: in tutte le fasi, solo in alcune, in nessuna, ne
+manca almeno uno. Vale il nome scritto sulla fase, nella sua squadra (anche
+esterno) o nella squadra della sua disciplina. Si combina con il filtro del
+responsabile di commessa.
 
 ## Clienti stranieri (migrazione 052)
 
@@ -3580,7 +3607,7 @@ ogni commessa:
 
 | | |
 |---|---|
-| **Guadagno totale** | l'importo della commessa |
+| **Importo della commessa** | quello scritto in Anagrafica |
 | − **Quota dei soci** | quanto ciascun socio dovrà fatturare per le ore fatte |
 | − **Costo interno** | le ore di chi socio non è: stipendi e oneri |
 | = **Residuo** | quello che gli altri soci possono ancora fatturare |
