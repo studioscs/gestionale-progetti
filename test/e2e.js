@@ -3958,7 +3958,7 @@ function launchOpts(){
     await p.selectOption('[data-dvq="1"][data-k="k"]','acustica'); await p.fill('[data-dvq="1"][data-k="imp"]','400');
     await p.click('#mdv-conti'); await p.waitForTimeout(600);
     const r=await p.evaluate(([pid,id])=>{ const a=_prima,b=ricaviDiscipline(pid),v=(x,k)=>(x[k]||{fatturato:0}).fatturato,f=byId(S.fatture,id);
-      return {n:fattureOf(pid).length===_n,num:f.numero_fattura,imp:impFattura(f),s:v(b,'strutture')-v(a,'strutture'),ac:v(b,'acustica')-v(a,'acustica'),chip:document.querySelector('[data-fatt="'+id+'"]').textContent}; },[DPID,id]);
+      return {n:fattureOf(pid).length===_n,num:f.numero_fattura,imp:impFattura(f),s:v(b,'strutture')-v(a,'strutture'),ac:v(b,'acustica')-v(a,'acustica'),chip:document.querySelector('tr[data-fatt="'+id+'"]').textContent}; },[DPID,id]);
     must(r.n&&r.num==='FE 77/2026'&&r.imp===1000&&r.s===600&&r.ac===400&&/Acustica/.test(r.chip),'conti: '+JSON.stringify(r));
     await p.evaluate(async pid=>{ await SB.from('commessa_fatture').delete().eq('project_id',pid); await loadAll(true); goProject(pid,'avanzamento'); },DPID); await p.waitForTimeout(200);
   });
@@ -4007,11 +4007,11 @@ function launchOpts(){
     const id=await p.evaluate(async()=>{ const ff=fasiOf(__TF.id); await SB.from('tasks').insert({project_id:__TF.id,commessa_fase_id:ff[1].id,title:'Relazione',status:'da_fare'}); await loadAll(true);
       const a=S.disc.find(x=>x.project_id===__TF.id); await SB.from('commessa_discipline_costi').insert({assegnazione_id:a.id,mesi:9}); await loadAll(true); S.openGrp.add(ff[1].id); render();
       return {f:ff.map(x=>x.id),t:S.tasks.find(x=>x.commessa_fase_id===ff[1].id).id}; });
-    must(await p.evaluate(()=>{ const x=anniCommessa(__TF.id).join(), c=contoDiscipline(__TF.id,'').map(y=>y.costo).join(); return x==='2024,2025'&&c==='18000'; }),'il tempo della squadra non resta «anno da indicare»');
-    const scrivi=async(k,v)=>{ await p.fill(`[data-tk="${k}"][data-tq="mesi"]`,v); await p.press(`[data-tk="${k}"][data-tq="mesi"]`,'Tab'); await p.waitForTimeout(350); };
-    must(await p.inputValue(`[data-tk="f:${id.f[0]}"][data-tq="anno"]`)==='2024','anno proposto dallo scaglione');
+    must(await p.evaluate(()=>{ const x=anniCommessa(__TF.id).join(), c=['2024','2025',''].map(a=>contoDiscipline(__TF.id,a).map(y=>y.costo).join()).join('|'); return x==='2024,2025'&&c==='3000|15000|'; }),'il tempo della squadra non segue la competenza degli scaglioni');
+    const scrivi=async(k,v)=>{ await p.fill(`[data-tk="${k}"]`,v); await p.press(`[data-tk="${k}"]`,'Tab'); await p.waitForTimeout(350); };
+    must((await p.locator('.fs-comp').allTextContents()).join('|')==='competenza 2024|competenza 2025|competenza 2025','anno di competenza sulla fase');
     await scrivi('f:'+id.f[0],'0,5');
-    must(await p.evaluate(()=>(document.activeElement.dataset||{}).tq)==='anno','il cursore si perde dopo il salvataggio');
+    must(await p.evaluate(()=>document.activeElement&&document.activeElement!==document.body),'il cursore si perde dopo il salvataggio');
     await scrivi('f:'+id.f[1],'4');
     await p.selectOption(`[data-taskresp="${id.t}"]`,await p.evaluate(()=>__TF.u[1])); await p.waitForTimeout(300);
     await scrivi('t:'+id.t,'1');
@@ -4022,6 +4022,15 @@ function launchOpts(){
     await p.evaluate(()=>goProject(__TF.id,'ore')); await p.waitForTimeout(200);
     await p.click('#conto-anni button[data-annoeco="2024"]'); await p.waitForTimeout(200);
     must(/— 2024/.test(await p.textContent('#conto-disc'))&&!/6\.000/.test(await p.textContent('#conto-disc')),'il filtro per anno non vale sui riquadri');
+    /* comanda solo la competenza: ne' data fattura ne' data prevista; se manca, avviso; su piu' anni si divide */
+    const k=await p.evaluate(async()=>{ const f=fattureOf(__TF.id)[0], q=a=>contoDiscipline(__TF.id,a).map(x=>[x.ricavo,x.costo]).flat().join(), o={};
+      o.prima=!document.querySelector('.av-comp'); S.annoEco=null; f.anno_competenza=null; render(); o.anni=anniCommessa(__TF.id).join(); o.senza=q('');
+      o.avv=(document.querySelector('.av-comp')||{}).textContent; o.link=!!document.querySelector('.av-comp [data-fatt="'+f.id+'"]');
+      S.vistaFasi='semplice'; goProject(__TF.id,'avanzamento'); o.fase=document.querySelector('.fs-comp').textContent; goProject(__TF.id,'fatture'); o.fatt=!!document.querySelector('.av-comp'); go('rendimento'); o.rend=!!document.querySelector('.av-comp [data-fatt="'+f.id+'"]');
+      const g=fattureOf(__TF.id)[1], ga=g.fase_id; f.anno_competenza=2023; g.fase_id=f.fase_id; o.div=JSON.stringify(costoTempi([{f:byId(S.fasi,f.fase_id),k:'architettonica',uid:__TF.u[0],mesi:3}]).anni);
+      g.fase_id=ga; f.anno_competenza=2024; goProject(__TF.id,'ore'); return o; });
+    must(k.prima&&k.anni==='2025'&&k.senza==='1000,1000'&&/Uno scaglione non ha l’anno di competenza/.test(k.avv||'')&&k.link&&/da indicare in Fatturazione/.test(k.fase)&&k.fatt&&k.rend,'competenza mancante: '+JSON.stringify(k));
+    must(k.div==='{"2023":{"mesi":1,"costo":2000},"2025":{"mesi":2,"costo":4000}}','divisione fra gli anni: '+k.div);
     await p.evaluate(()=>{ apriDisciplina(__TF.id,'architettonica'); });
     must(await p.evaluate(()=>DS.righe.length===2&&document.querySelectorAll('[data-dsfasi]').length===2),'la squadra non mostra i tempi delle fasi');
     await p.evaluate(()=>closeM('m-disc'));
@@ -4082,7 +4091,7 @@ function launchOpts(){
       const [a,b]=activeProfs().filter(u=>u.role!=='viewer').slice(0,2).map(u=>u.id);
       window.__REN={pid,a,b,costi:JSON.parse(JSON.stringify(__DB.profili_costi))};
       for(const u of [a,b]){ await SB.from('profili_costi').delete().eq('profile_id',u); await SB.from('profili_costi').insert({profile_id:u,stipendio_mensile:2000,valido_dal:'2025-01-01'}); }
-      await SB.from('commessa_fatture').insert([{project_id:pid,descrizione:'Arch',imponibile:12000,stato:'da_emettere',ordine:1,disciplina:'architettonica'},{project_id:pid,descrizione:'Strutt',imponibile:5000,stato:'da_emettere',ordine:2,disciplina:'strutture'}]);
+      await SB.from('commessa_fatture').insert([{project_id:pid,descrizione:'Arch',imponibile:12000,stato:'da_emettere',anno_competenza:2025,ordine:1,disciplina:'architettonica'},{project_id:pid,descrizione:'Strutt',imponibile:5000,stato:'da_emettere',ordine:2,disciplina:'strutture'}]);
       await SB.from('commessa_fasi').insert([{project_id:pid,fase_key:'x1',nome:'Arch',disciplina:'architettonica',ordine:1,stato:'completata',data_completamento:'2025-06-30'},{project_id:pid,fase_key:'x2',nome:'Strutt',disciplina:'strutture',ordine:2,stato:'in_corso'}]);
       const {data:dd}=await SB.from('commessa_discipline').insert([{project_id:pid,disciplina:'architettonica',ruolo:'responsabile',profile_id:a},{project_id:pid,disciplina:'architettonica',ruolo:'collaboratore',profile_id:b},{project_id:pid,disciplina:'strutture',ruolo:'responsabile',profile_id:a}]).select();
       await SB.from('commessa_discipline_costi').insert([{assegnazione_id:dd[0].id,percentuale:50,mesi:1},{assegnazione_id:dd[1].id,percentuale:50,mesi:2},{assegnazione_id:dd[2].id,percentuale:10,mesi:1}]);

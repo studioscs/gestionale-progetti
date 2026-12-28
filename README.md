@@ -81,7 +81,8 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 60. [`sql/061_riparto_discipline.sql`](sql/061_riparto_discipline.sql) — `commessa_fatture.riparto_discipline`: quanto di uno scaglione è di ogni disciplina, quando la fattura resta una sola
 61. [`sql/062_esecuzione_fasi.sql`](sql/062_esecuzione_fasi.sql) — `commessa_fasi.percentuale_esecuzione`: quanto è eseguita la fase, scritto dal responsabile; compare sugli scaglioni agganciati
 62. [`sql/063_parcelle_solo_amministrazione.sql`](sql/063_parcelle_solo_amministrazione.sql) — le parcelle degli esterni (righe di `time_entries` con un nome in `esterno`) le legge solo chi vede l'economia e le scrive solo l'amministratore
-63. [`sql/064_tempi_fasi.sql`](sql/064_tempi_fasi.sql) — `commessa_tempi`: i mesi lavorati e l'anno di ogni fase o attività; li legge solo chi vede l'economia e li scrive solo l'amministratore
+63. [`sql/064_tempi_fasi.sql`](sql/064_tempi_fasi.sql) — `commessa_tempi`: i mesi lavorati di ogni fase o attività; li legge solo chi vede l'economia e li scrive solo l'amministratore
+64. [`sql/065_tempi_anno_di_competenza.sql`](sql/065_tempi_anno_di_competenza.sql) — l'anno dei tempi non si scrive più: vale quello di competenza degli scaglioni
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -793,23 +794,28 @@ Se in una squadra mancano le percentuali il guadagno si divide in base al tempo
 
 **Tempo su ogni fase e attività** (064). In Avanzamento › Semplice ogni fase e
 ogni sua attività ha il **collaboratore responsabile** (lo sceglie lo staff) e,
-per l'amministratore, i **mesi** lavorati con il loro **anno**. Il costo è mesi ×
+per l'amministratore, i **mesi** lavorati; accanto si legge l'anno di
+**competenza** dei suoi scaglioni. Il costo è mesi ×
 stipendio di quel collaboratore. Se le attività hanno un tempo valgono quelle e
 non anche quello della fase; per quella persona e disciplina questi tempi
 prendono il posto dei mesi scritti in «Squadra», dove si leggono «dalle fasi».
 Chi ha un tempo ma non è nella squadra entra lo stesso nei conti.
 
 **Anno per anno.** In «Costi - redditività» della commessa la prima tabella
-divide ricavi, costi e parcelle per anno: scaglioni per anno di **competenza**
-(poi data fattura, poi data prevista), tempi per l'anno scritto accanto,
-parcelle per data. Toccando un anno i riquadri sotto mostrano solo quello. I
-costi scritti nella squadra non hanno un anno: vanno nell'unico anno della
-commessa, o restano «anno da indicare» se ne ha più d'uno.
+divide ricavi, costi e parcelle per anno. L'anno è **sempre e solo quello di
+competenza scritto in Fatturazione** (scaglione o sua voce), mai la data della
+fattura o quella prevista. I tempi di una fase vanno negli anni dei suoi
+scaglioni, i mesi e i contratti scritti nella squadra in quelli della
+disciplina, le parcelle in quelli della commessa: se gli anni sono più d'uno, in
+proporzione agli importi. Toccando un anno i riquadri sotto mostrano solo
+quello. Se a uno scaglione **manca la competenza** compare un avviso (qui, in
+Fatturazione, in Avanzamento e in Rendimento) e i suoi importi restano «anno da
+indicare».
 
 ### Rendimento dei collaboratori
 
 *Amministrazione → Rendimento* (amministratori e commercialista), con i filtri
-per collaboratore, anno di fine lavoro e lavori terminati / anche in corso:
+per collaboratore, anno di competenza e lavori terminati / anche in corso:
 
 - **Ha prodotto**: la sua parte del ricavo (imponibile) delle discipline
   **terminate**, cioè con tutte le fasi completate (o la commessa completata, se

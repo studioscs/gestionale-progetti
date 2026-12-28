@@ -2006,7 +2006,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.28.3';
+const VERSIONE = '2026.12.28.4';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9142,7 +9142,8 @@ function costoMensile(uid, data) {
 /* Il giorno a cui si guarda il costo: l'inizio della prima fase della disciplina */
 const dataDisciplina = (pid, k) => fasiOf(pid).filter(f => discFase(f) === k).map(f => f.data_inizio).filter(Boolean).sort()[0] || todayISO();
 /* --- IL TEMPO SCRITTO NELLE FASI (064) -------------------------------------
-   Ogni fase, o ogni sua attivita', ha i mesi lavorati e l'anno; chi ha lavorato
+   Ogni fase, o ogni sua attivita', ha i mesi lavorati (l'anno e' quello di
+   competenza dei suoi scaglioni); chi ha lavorato
    e' il responsabile della fase o l'assegnatario dell'attivita'. Se in una fase
    ci sono i tempi delle attivita' valgono quelli, non anche quello della fase.
    Per quella persona e disciplina prendono il posto dei mesi della squadra. */
@@ -9151,7 +9152,7 @@ function tempiCommessa(pid) {
   const righe = S.tempi.filter(x => x.project_id === pid && Number(x.mesi) > 0).map(x => {
     const t = x.task_id ? byId(S.tasks, x.task_id) : null, f = byId(S.fasi, t ? t.commessa_fase_id : x.fase_id);
     if (!f) return null;
-    return { f, t, k: discFase(f) || '', uid: (t && t.assignee_id) || respFase(f) || null, mesi: Number(x.mesi), anno: String(x.anno) };
+    return { f, t, k: discFase(f) || '', uid: (t && t.assignee_id) || respFase(f) || null, mesi: Number(x.mesi) };
   }).filter(Boolean);
   const conAttivita = new Set(righe.filter(x => x.t).map(x => x.f.id));
   return righe.filter(x => x.t || !conAttivita.has(x.f.id));
@@ -9167,39 +9168,65 @@ function squadraDi(pid, k) {
   return out;
 }
 const tempiPersona = (pid, k, uid) => uid === undefined ? [] : tempiCommessa(pid).filter(x => x.k === k && x.uid === uid);
-/* Costo di un tempo: lo stipendio in vigore quando si e' lavorato */
-function costoTempi(tt) {
-  let costo = 0, mesi = 0, manca = false; const anni = {};
-  tt.forEach(x => { const ini = String(x.f.data_inizio || ''), m = x.uid ? costoMensile(x.uid, ini.slice(0, 4) === x.anno ? ini : x.anno + '-07-01') : null;
-    const c = m ? r2(x.mesi * m.importo) : 0, y = anni[x.anno] = anni[x.anno] || { mesi: 0, costo: 0 };
-    if (!m) manca = true;
-    y.mesi = r2(y.mesi + x.mesi); y.costo = r2(y.costo + c); mesi = r2(mesi + x.mesi); costo = r2(costo + c); });
-  return { costo, mesi, manca, anni, daFasi: true };
-}
-/* L'anno di uno scaglione e delle sue voci: competenza, poi data della fattura,
-   poi data prevista. Senza niente non si indovina: '' = da indicare. */
-const annoScaglione = f => String(Number(f.anno_competenza) || Number(annoDiData(f.data_fattura)) || Number(annoDiData(f.data_prevista)) || '');
+/* --- DI CHE ANNO E': SEMPRE LA COMPETENZA SCRITTA IN FATTURAZIONE ----------
+   Una regola sola, voluta dallo studio: l'anno e' quello di competenza dello
+   scaglione (o della sua voce). Mai la data della fattura, la data prevista o
+   una scelta a mano. Se manca, l'anno e' '' = da indicare, e si avvisa. */
+const annoScaglione = f => String(Number(f.anno_competenza) || '');
 function anniScaglione(f) {
   const rr = righeFattura(f.id).filter(r => !r.art15), a = annoScaglione(f);
   return rr.length ? Array.from(new Set(rr.map(r => String(Number(r.anno_competenza) || a)))) : [a];
 }
-/* Gli anni di una commessa: quelli degli scaglioni, dei tempi e delle parcelle */
+const scaglioniConto = pid => fattureOf(pid).filter(f => f.stato !== 'annullata' && impFattura(f));
 function anniCommessa(pid) {
-  const s = new Set(tempiCommessa(pid).map(x => x.anno));
-  fattureOf(pid).filter(f => f.stato !== 'annullata' && impFattura(f)).forEach(f => anniScaglione(f).forEach(a => s.add(a)));
-  esterniDi(pid).forEach(e => s.add(annoDiData(e.entry_date)));
-  s.delete('');
-  return Array.from(s).sort();
+  const s = new Set(); scaglioniConto(pid).forEach(f => anniScaglione(f).forEach(a => s.add(a)));
+  s.delete(''); return Array.from(s).sort();
 }
-/* I costi scritti nella squadra non hanno un anno: se la commessa ne ha uno
-   solo e' quello, altrimenti restano «anno da indicare» */
-const annoUnico = pid => { const a = anniCommessa(pid); return a.length === 1 ? a[0] : ''; };
+/* In che anni cade un costo, e per quanta parte (somma 1): gli anni di
+   competenza degli scaglioni della fase, in proporzione agli importi. Una fase
+   senza scaglioni suoi segue quelli della disciplina, poi della commessa. */
+function partiAnni(pid, k, f) {
+  const tutti = scaglioniConto(pid), peso = (ss, kk) => { const p = {}; let t = 0;
+    ss.forEach(x => anniScaglione(x).forEach(a => { const q = quoteDiscipline(x, a);
+      const v = Math.max(0, kk === undefined ? Object.keys(q).reduce((n, y) => n + q[y], 0) : q[kk] || 0); if (v) { p[a] = (p[a] || 0) + v; t += v; } }));
+    if (!t) return null;
+    Object.keys(p).forEach(a => p[a] /= t); return p; };
+  return (f && peso(tutti.filter(x => x.fase_id === f.id))) || (k !== undefined && peso(tutti, k)) || peso(tutti) || { '': 1 };
+}
+/* Divide un numero fra gli anni senza perdere un centesimo */
+function dividiAnni(v, parti) {
+  const aa = Object.keys(parti), out = {}; let resto = r2(v);
+  aa.forEach((a, i) => { out[a] = i === aa.length - 1 ? resto : r2(v * parti[a]); resto = r2(resto - out[a]); });
+  return out;
+}
+/* Costo di un tempo: lo stipendio in vigore nell'anno di competenza */
+function costoTempi(tt) {
+  let costo = 0, mesi = 0, manca = false; const anni = {};
+  tt.forEach(x => { const ini = String(x.f.data_inizio || ''), parti = partiAnni(x.f.project_id, x.k, x.f), mm = dividiAnni(x.mesi, parti);
+    Object.keys(parti).forEach(a => {
+      const m = x.uid ? costoMensile(x.uid, !a ? ini || todayISO() : ini.slice(0, 4) === a ? ini : a + '-07-01') : null;
+      const c = m ? r2(x.mesi * parti[a] * m.importo) : 0, y = anni[a] = anni[a] || { mesi: 0, costo: 0 };
+      if (!m) manca = true;
+      y.mesi = r2(y.mesi + mm[a]); y.costo = r2(y.costo + c); costo = r2(costo + c); });
+    mesi = r2(mesi + x.mesi); });
+  return { costo, mesi, manca, anni, daFasi: true };
+}
+/* L'avviso: gli scaglioni senza anno di competenza, da aprire e completare */
+const senzaCompetenza = ff => ff.filter(f => anniScaglione(f).indexOf('') >= 0);
+function avvisoCompetenza(ff, conCommessa) {
+  const ss = vedeEco() ? senzaCompetenza(ff) : []; if (!ss.length) return '';
+  return '<div class="ibox mb16 av-comp" style="border-color:var(--ora);font-size:12.5px"><b>⚠ ' + (ss.length === 1 ? 'Uno scaglione non ha' : ss.length + ' scaglioni non hanno') + ' l’anno di competenza</b>: '
+    + 'finché manca, importo e costi non si possono mettere in nessun anno.' + (isAd() ? ' Tocca lo scaglione e scrivilo.' : '')
+    + ss.slice(0, 20).map(f => '<div data-fatt="' + f.id + '" style="cursor:pointer;margin-top:5px;text-decoration:underline">' + (conCommessa ? '<b>' + esc(pn(f.project_id)) + '</b> · ' : '')
+        + esc(f.descrizione) + ' · <b>' + feuro(impFattura(f)) + '</b></div>').join('') + (ss.length > 20 ? '<div style="margin-top:5px">… e altri ' + (ss.length - 20) + '</div>' : '') + '</div>';
+}
 /* Con «anno» solo la parte di quell'anno ('' = senza anno) */
 function costoAssegnato(a, anno) {
   const c = costoAssegnatoTutto(a);
   if (anno === undefined) return c;
-  const y = c.anni ? c.anni[anno] : (c.costo || c.mesi) && annoUnico(a.project_id) === anno ? c : null;
-  return { costo: y ? y.costo : 0, mesi: y ? y.mesi : 0, manca: !!y && c.manca, senzaTempo: false, daFasi: c.daFasi };
+  const parti = c.anni || !(c.costo || c.mesi) ? {} : partiAnni(a.project_id, a.disciplina);
+  const y = c.anni ? c.anni[anno] : parti[anno] ? { costo: dividiAnni(c.costo, parti)[anno], mesi: dividiAnni(c.mesi, parti)[anno] } : null;
+  return { costo: y ? y.costo : 0, mesi: y ? y.mesi : 0, manca: !!y && c.manca, senzaTempo: c.senzaTempo, daFasi: c.daFasi };
 }
 function costoAssegnatoTutto(a) {
   const c = costiAssegnato(a);
@@ -9287,7 +9314,7 @@ function disciplinePanel(pid, anno) {
           + mar(x.margine) + '</tr>'; }).join('')
     + '<tr style="background:var(--bg)"><td colspan="2"><b>Totale</b></td>' + d(somma('ricavo')) + d(somma('fatturato')) + d(somma('incassato'))
     + d(somma('costo')) + mar(somma('margine')) + '</tr></tbody></table></div>'
-    + '<div class="hint" style="margin-top:8px">Il costo è il <b>tempo lavorato</b> × lo stipendio per gli interni, il contratto per gli esterni. Il tempo si scrive in <b>Avanzamento</b>, su ogni fase o attività con il suo anno; per la disciplina intera, tocca la sua riga.</div>'
+    + '<div class="hint" style="margin-top:8px">Il costo è il <b>tempo lavorato</b> × lo stipendio per gli interni, il contratto per gli esterni. Il tempo si scrive in <b>Avanzamento</b>, su ogni fase o attività; per la disciplina intera, tocca la sua riga.</div>'
     + (senza && isAd() ? '<div class="ibox" style="margin-top:10px;font-size:12.5px"><b>Scaglioni senza disciplina</b>: indicala qui e il conto si completa.'
         + senza.scaglioni.map(f => '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><span style="flex:1;min-width:180px">' + esc(f.descrizione)
             + ' · <b>' + feuro(impFattura(f)) + '</b></span><select class="fc" style="width:auto;max-width:260px" data-discfatt="' + f.id + '">'
@@ -9400,43 +9427,51 @@ function costoStudio(uid, dal, al) {
   return { costo: r2(costo), mesi: r2(mesi), dal: da };
 }
 /* --- COSTI E REDDITIVITA' ANNO PER ANNO ------------------------------------
-   Ogni euro nel suo anno: gli scaglioni per competenza, il tempo per l'anno
-   scritto accanto, le parcelle per la loro data. Toccando un anno i riquadri
-   sotto mostrano solo quello. */
+   Ogni euro nell'anno di competenza scritto in Fatturazione: gli scaglioni, e
+   con loro il tempo e le parcelle. Toccando un anno i riquadri sotto mostrano
+   solo quello. */
+/* Le parcelle degli esterni di un anno, ognuna per la sua parte */
+function esterniAnno(pid, anno) {
+  const ee = esterniDi(pid); if (anno === undefined || !ee.length) return ee;
+  const parti = partiAnni(pid); if (!parti[anno]) return [];
+  return ee.map(e => Object.assign({}, e, { costo_totale: dividiAnni(Number(e.costo_totale || 0), parti)[anno], parziale: parti[anno] < 1 ? Number(e.costo_totale || 0) : 0 }));
+}
 const annoEco = pid => S.annoEco && S.annoEco.pid === pid ? S.annoEco.anno : undefined;
 function anniPanel(pid) {
   if (!vedeEco()) return '';
   const sel = annoEco(pid);
   const righe = anniCommessa(pid).concat(['']).map(a => { const cc = contoDiscipline(pid, a), som = q => r2(cc.reduce((t, x) => t + x[q], 0));
-    const est = totEsterni(esterniDi(pid).filter(e => annoDiData(e.entry_date) === a));
+    const est = totEsterni(esterniAnno(pid, a));
     return { a, ricavo: som('ricavo'), fatturato: som('fatturato'), incassato: som('incassato'), costo: som('costo'), est }; })
     .filter(x => x.a || x.ricavo || x.costo || x.est);
   if (!righe.length) return '';
+  const senza = avvisoCompetenza(scaglioniConto(pid)) || (scaglioniConto(pid).length ? '' : '<div class="ibox mb16 av-comp" style="border-color:var(--ora);font-size:12.5px"><b>⚠ Nessuno scaglione in Fatturazione</b>: '
+    + 'l’anno dei costi è quello di competenza degli scaglioni, quindi per ora non si può indicare.</div>');
   const tot = q => r2(righe.reduce((t, x) => t + x[q], 0)), e = v => tdE(v ? feuro(v) : '<span style="color:var(--mut2)">—</span>');
   const celle = x => e(x.ricavo) + e(x.fatturato) + e(x.incassato) + e(x.costo) + e(x.est) + tdMargine(r2(x.ricavo - x.costo - x.est));
   const b = (v, l) => '<button class="' + (sel === v ? 'on' : '') + '" data-annoeco="' + (v === undefined ? 'tutti' : v) + '">' + l + '</button>';
-  return '<div class="card mb16" id="conto-anni"><div class="card-h"><span class="card-t">Anno per anno</span>'
+  return senza + '<div class="card mb16" id="conto-anni"><div class="card-h"><span class="card-t">Anno per anno</span>'
     + '<div class="seg" style="flex-wrap:wrap">' + b(undefined, 'Tutti gli anni') + righe.map(x => b(x.a, x.a || 'Da indicare')).join('') + '</div></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Anno</th><th style="text-align:right">Ricavo</th><th style="text-align:right">Fatturato</th><th style="text-align:right">Incassato</th>'
     + '<th style="text-align:right">Costo discipline</th><th style="text-align:right">Parcelle esterni</th><th style="text-align:right">Resta</th></tr></thead><tbody>'
     + righe.map(x => '<tr data-annoeco="' + x.a + '" style="cursor:pointer' + (sel === x.a ? ';background:var(--bluelt)' : '') + '"><td><b>' + (x.a || daDire('anno da indicare')) + '</b></td>' + celle(x) + '</tr>').join('')
     + '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + celle({ ricavo: tot('ricavo'), fatturato: tot('fatturato'), incassato: tot('incassato'), costo: tot('costo'), est: tot('est') }) + '</tr></tbody></table></div>'
-    + '<div class="hint" style="margin-top:8px">Ricavi per <b>anno di competenza</b>, tempi per l’anno scritto sulla fase, parcelle per data. Importi imponibili.'
-    + (righe.some(x => !x.a && x.costo) ? ' I costi <b>da indicare</b> sono scritti nella squadra, che non ha un anno: scrivi il tempo sulle fasi, in Avanzamento, e vanno al loro posto.' : '') + '</div></div>';
+    + '<div class="hint" style="margin-top:8px">L’anno è sempre quello di <b>competenza</b> scritto in Fatturazione, anche per tempi e parcelle. Se gli scaglioni di una fase sono di anni diversi, il costo si divide in proporzione agli importi. Importi imponibili.</div></div>';
 }
 const RD = { chi: '', anno: '', stato: 'finite' };
 function rendimento(filtri) {
   const F = Object.assign({ chi: '', anno: '', stato: 'finite' }, filtri || {}), oggi = todayISO();
   const righe = [], senzaSquadra = [], anni = {};
   S.projects.forEach(p => {
-    const ric = ricaviDiscipline(p.id);
-    righeSquadre(p.id, ric).forEach(x => { if (x.data) anni[x.data.slice(0, 4)] = 1; righe.push(x); });
+    const y = F.anno || undefined, ric = ricaviDiscipline(p.id, y);
+    anniCommessa(p.id).forEach(a => anni[a] = 1);
+    righeSquadre(p.id, ric, y).forEach(x => { if (!y || x.quota || x.costo || x.mesi) righe.push(x); });
     Object.keys(ric).forEach(k => { if (!ric[k].ricavo || (k && squadraDi(p.id, k).length)) return;
       const fin = k ? finitaDisciplina(p.id, k) : { finita: p.status === 'completato' };
       if (fin.finita) senzaSquadra.push({ pid: p.id, k, ricavo: ric[k].ricavo }); });
   });
   const mie = righe.filter(x => x.uid && (!F.chi || x.uid === F.chi)
-    && (F.anno ? x.finita ? (x.data || '').slice(0, 4) === F.anno : F.stato === 'tutte' && F.anno === oggi.slice(0, 4) : F.stato === 'tutte' || x.finita));
+    && (F.stato === 'tutte' || x.finita));
   const inCorso = righe.filter(x => x.uid && !x.finita);
   const dal = F.anno ? F.anno + '-01-01' : null, al = F.anno && F.anno + '-12-31' < oggi ? F.anno + '-12-31' : oggi;
   const persone = S.profs.filter(u => u.role !== 'viewer' && (!F.chi || u.id === F.chi)).map(u => {
@@ -9486,8 +9521,9 @@ function rRendimento() {
   const ss = R.senzaSquadra.slice().sort((a, b) => b.ricavo - a.ricavo);
   el('page').innerHTML = '<div class="card mb16"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end">'
       + sel('rd-chi', 'Collaboratore', RD.chi, [['', 'Tutti']].concat(S.profs.filter(u => u.role !== 'viewer').map(u => [u.id, u.full_name || u.email || '-']).sort((a, b) => a[1].localeCompare(b[1], 'it'))))
-      + sel('rd-anno', 'Anno di fine lavoro', RD.anno, [['', 'Tutti']].concat(R.anni.map(a => [a, a])))
+      + sel('rd-anno', 'Anno di competenza', RD.anno, [['', 'Tutti']].concat(R.anni.map(a => [a, a])))
       + sel('rd-stato', 'Lavori', RD.stato, [['finite', 'Solo terminati'], ['tutte', 'Anche in corso']]) + '</div></div>'
+    + avvisoCompetenza(S.fatture.filter(f => f.stato !== 'annullata' && impFattura(f)), true)
     + '<div class="kgrid mb16">'
       + kpi('Hanno prodotto', feuro(prodotto), 'quote dei lavori ' + (RD.stato === 'finite' ? 'terminati' : 'terminati e in corso'), 100, 'var(--navy)')
       + kpi('Costo di quei lavori', feuro(costo), costo ? 'ogni euro speso ne ha reso ' + (noti / costo).toFixed(2).replace('.', ',') : 'tempo da indicare', noti ? costo / noti * 100 : 0, 'var(--blue)')
@@ -10101,20 +10137,18 @@ async function riorganizzaPerDisciplina(pid) {
    e descrizioni stanno nella vista «Dettagliata». La scelta resta ricordata
    sul dispositivo.
    =========================================================================== */
-/* Chi, quanto tempo e in che anno. Il nome lo sceglie lo staff; il tempo lo
+/* Chi e quanto tempo; l'anno e' la competenza degli scaglioni. Il nome lo sceglie lo staff; il tempo lo
    vede l'amministrazione e lo scrive l'amministratore. */
-const annoTempoProposto = f => { const aa = Array.from(new Set(S.fatture.filter(x => x.fase_id === f.id && x.stato !== 'annullata').map(annoScaglione).filter(Boolean)));
-  return aa.length === 1 ? aa[0] : annoDiData(f.data_inizio) || String(today().getFullYear()); };
+function etichettaCompetenza(f) {
+  const p = partiAnni(f.project_id, discFase(f) || '', f), aa = Object.keys(p).filter(Boolean).sort();
+  return '<span class="fs-comp">' + (aa.length ? 'competenza <b>' + aa.join(', ') + '</b>' : '') + (p[''] ? (aa.length ? ' · ' : '') + daDire('⚠ competenza da indicare in Fatturazione') : '') + '</span>';
+}
 const numIt = v => String(r2(v)).replace('.', ',');
-function campiTempo(tipo, id, f) {
+function campiTempo(tipo, id) {
   if (!vedeEco()) return '';
   const x = tempoRiga(tipo, id), k = tipo + ':' + id;
-  if (!isAd()) return x ? '<span>' + mesiTesto(x.mesi) + ' nel ' + x.anno + '</span>' : '';
-  const a = String(x ? x.anno : annoTempoProposto(f)), ora = today().getFullYear(), anni = [];
-  for (let y = ora + 1; y >= ora - 12; y--) anni.push(String(y));
-  if (anni.indexOf(a) < 0) anni.push(a);
-  return '<label>Mesi <input class="fc" type="text" inputmode="decimal" data-tk="' + k + '" data-tq="mesi" value="' + (x ? numIt(x.mesi) : '') + '" placeholder="es. 0,5" title="Mesi pieni lavorati: una settimana = 0,25, un giorno = 0,05"></label>'
-    + '<label>Anno <select class="fc" data-tk="' + k + '" data-tq="anno">' + anni.map(y => '<option' + (y === a ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>';
+  if (!isAd()) return x ? '<span>' + mesiTesto(x.mesi) + '</span>' : '';
+  return '<label>Mesi <input class="fc" type="text" inputmode="decimal" data-tk="' + k + '" value="' + (x ? numIt(x.mesi) : '') + '" placeholder="es. 0,5" title="Mesi pieni lavorati: una settimana = 0,25, un giorno = 0,05"></label>';
 }
 const sceltaPersona = (attr, id, uid, vuoto) => '<select class="fc" ' + attr + '="' + id + '" title="Collaboratore responsabile"><option value="">' + esc(vuoto) + '</option>'
   + activeProfs().concat(S.profs.filter(u => u.id === uid && !activeProfs().some(y => y.id === uid)))
@@ -10122,9 +10156,9 @@ const sceltaPersona = (attr, id, uid, vuoto) => '<select class="fc" ' + attr + '
 function lineaFase(f, list) {
   const rd = respDisciplina(f.project_id, discFase(f)), nelle = list.map(t => tempoRiga('t', t.id)).filter(Boolean);
   const mesi = nelle.reduce((a, x) => a + Number(x.mesi), 0);
-  const tempo = !vedeEco() ? '' : nelle.length ? '<span>Tempo dalle attività: <b>' + mesiTesto(mesi) + '</b></span>' : campiTempo('f', f.id, f);
+  const tempo = !vedeEco() ? '' : nelle.length ? '<span>Tempo dalle attività: <b>' + mesiTesto(mesi) + '</b></span>' : campiTempo('f', f.id);
   const chi = canW() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>' : '';
-  return chi || tempo ? '<div class="fs-l">' + chi + tempo + '</div>' : '';
+  return chi || tempo ? '<div class="fs-l">' + chi + tempo + (vedeEco() ? etichettaCompetenza(f) : '') + '</div>' : '';
 }
 async function setResponsabileFase(id, uid) {
   const f = byId(S.fasi, id); if (!f || !canW()) return;
@@ -10137,27 +10171,28 @@ async function setResponsabileFase(id, uid) {
    casella in cui si e' appena passati */
 async function ridisegnaFermo() {
   await new Promise(ok => setTimeout(ok, 0));      /* il cursore arriva sulla casella nuova dopo il cambio */
-  const a = document.activeElement, d = a && a.dataset ? a.dataset : {};
-  const q = d.tk ? '[data-tk="' + d.tk + '"][data-tq="' + d.tq + '"]' : d.taskresp ? '[data-taskresp="' + d.taskresp + '"]' : d.faseresp ? '[data-faseresp="' + d.faseresp + '"]' : '';
-  const v = q ? a.value : ''; render();
-  const n = q && document.querySelector(q); if (n) { n.value = v; n.focus(); }
+  const tutti = () => Array.from(el('page').querySelectorAll('input,select,button,textarea,a[href]'));
+  const a = document.activeElement, i = tutti().indexOf(a), v = i >= 0 ? a.value : ''; render();
+  const n = i >= 0 && tutti()[i]; if (!n || n.tagName !== a.tagName) return;
+  if (n.dataset.tk) n.value = v;
+  n.focus();
 }
 async function salvaTempo(campo) {
   if (!isAd()) return;
-  const [tipo, id] = campo.dataset.tk.split(':'), di = q => document.querySelector('[data-tk="' + campo.dataset.tk + '"][data-tq="' + q + '"]').value.trim();
+  const [tipo, id] = campo.dataset.tk.split(':');
   const t = tipo === 't' ? byId(S.tasks, id) : null, f = byId(S.fasi, t ? t.commessa_fase_id : id), gia = tempoRiga(tipo, id); if (!f) return;
-  const s = di('mesi').replace(',', '.'), mesi = s === '' ? 0 : r2(Number(s)), anno = Number(di('anno'));
+  const s = campo.value.trim().replace(',', '.'), mesi = s === '' ? 0 : r2(Number(s));
   if (isNaN(mesi) || mesi < 0 || mesi > 999 || (s !== '' && Number(s) > 0 && !mesi)) return toast('Scrivi il tempo in mesi, per esempio 0,5.', 'error');
   if (!mesi && !gia) return;
-  if (mesi && !((t && t.assignee_id) || respFase(f))) { campo.value = campo.dataset.tq === 'mesi' ? (gia ? numIt(gia.mesi) : '') : campo.value;
+  if (mesi && !((t && t.assignee_id) || respFase(f))) { campo.value = gia ? numIt(gia.mesi) : '';
     return toast('Scegli prima il collaboratore: il costo si calcola sul suo stipendio.', 'error'); }
   const r = !mesi ? await SB.from('commessa_tempi').delete().eq('id', gia.id)
-    : gia ? await SB.from('commessa_tempi').update({ mesi, anno }).eq('id', gia.id)
-    : await SB.from('commessa_tempi').insert({ project_id: f.project_id, [tipo === 'f' ? 'fase_id' : 'task_id']: id, mesi, anno, created_by: S.me.id }).select().single();
+    : gia ? await SB.from('commessa_tempi').update({ mesi }).eq('id', gia.id)
+    : await SB.from('commessa_tempi').insert({ project_id: f.project_id, [tipo === 'f' ? 'fase_id' : 'task_id']: id, mesi, created_by: S.me.id }).select().single();
   if (r.error) return sbErr(r.error, 'tempo della fase');
-  if (!mesi) S.tempi = S.tempi.filter(x => x.id !== gia.id); else if (gia) Object.assign(gia, { mesi, anno }); else S.tempi.push(r.data);
+  if (!mesi) S.tempi = S.tempi.filter(x => x.id !== gia.id); else if (gia) Object.assign(gia, { mesi }); else S.tempi.push(r.data);
   scordaImpegno(); await ridisegnaFermo();
-  toast(mesi ? 'Tempo salvato: ' + mesiTesto(mesi) + ' nel ' + anno : 'Tempo tolto', 'success');
+  toast(mesi ? 'Tempo salvato: ' + mesiTesto(mesi) : 'Tempo tolto', 'success');
 }
 /* Quanto vale la fase in fatturazione: gli scaglioni agganciati */
 function importoFase(f) {
@@ -10193,13 +10228,13 @@ function fasiSemplici(pid) {
             + '<span class="ck ' + (t.status === 'completato' ? 'on' : '') + '" data-ck="' + t.id + '" title="Spunta / riapri">&#10003;</span>'
             + '<span class="fs-it-t" data-ed="' + t.id + '">' + esc(t.title) + (t.opzionale ? ' <span style="color:var(--mut2)">(facoltativa)</span>' : '') + '</span>'
             + (t.due_date && t.status !== 'completato' ? '<span class="fs-it-d' + (isLate(t.due_date) ? ' late' : '') + '">' + fdate(t.due_date) + '</span>' : '')
-            + (na ? '' : '<span class="fs-l">' + (canW() ? sceltaPersona('data-taskresp', t.id, t.assignee_id, respFase(f) ? un(respFase(f)) + ' (fase)' : '— chi? —') : '') + campiTempo('t', t.id, f) + '</span>')
+            + (na ? '' : '<span class="fs-l">' + (canW() ? sceltaPersona('data-taskresp', t.id, t.assignee_id, respFase(f) ? un(respFase(f)) + ' (fase)' : '— chi? —') : '') + campiTempo('t', t.id) + '</span>')
             + '</div>').join('') : '<div class="fs-it" style="color:var(--mut)">Nessuna attività.</div>')
           + (canW() ? '<div class="fs-it"><button class="btn btn-xs" data-newt="' + f.id + '">＋ attività</button></div>' : '') + '</div>')
       + '</div>'; }, righe => '<div class="card" style="padding:0">' + righe + '</div>')
     + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività; con ⚙ ne cambi disciplina, date e percentuale di esecuzione (passa agli scaglioni agganciati). '
     + 'Per ore e pratiche usa la vista <b>Dettagliata</b>.'
-    + (vedeEco() ? ' I <b>mesi</b> sono quelli pieni lavorati dal collaboratore e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. Li vede solo l’amministrazione.' : '') + '</div>';
+    + (vedeEco() ? ' I <b>mesi</b> sono quelli pieni lavorati dal collaboratore e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. L’<b>anno</b> è quello di competenza degli scaglioni agganciati, scritto in Fatturazione. Li vede solo l’amministrazione.' : '') + '</div>';
 }
 /* Completare una fase: si chiudono anche le sue attivita' aperte (come per
    la selezione in blocco), poi si propone l'informativa al cliente. */
@@ -14177,7 +14212,7 @@ function rProject() {
   } else if (S.tab === 'pratiche') {
     body += pratichePanel(p.id);
   } else if (S.tab === 'fatture') {
-    body += fatturePanel(p.id);
+    body += avvisoCompetenza(scaglioniConto(p.id)) + fatturePanel(p.id);
   } else if (S.tab === 'contabilita') {
     body += contabilitaPanel(p);
   } else if (S.tab === 'anagrafica') {
@@ -14188,7 +14223,7 @@ function rProject() {
     const anno = annoEco(p.id);
     body += anniPanel(p.id) + disciplinePanel(p.id, anno) + squadrePanel(p.id, anno)
           + (isAd() && anno === undefined ? costoPanel(p.id) + '<div style="height:16px"></div>' : '')
-          + esterniPanel(p.id, anno) + orePanel(p.id, anno);
+          + esterniPanel(p.id, anno) + (anno === undefined ? orePanel(p.id) : '');
   }
   el('page').innerHTML = body;
   if (S.tab === 'testatine') legaTestatine();
@@ -17485,7 +17520,7 @@ function mailtoAmministrazione(fid) {
    aveva risposta - quali sono gia' state pagate e quali no.
    --------------------------------------------------------------------------- */
 function esterniPanel(pid, anno) {
-  const list = esterniDi(pid).filter(e => anno === undefined || annoDiData(e.entry_date) === anno)
+  const list = esterniAnno(pid, anno).slice()
     .sort((a, b) => String(b.entry_date).localeCompare(String(a.entry_date)));
   const aperte = daPagare(list), chiuse = giaPagate(list);
 
@@ -17494,7 +17529,7 @@ function esterniPanel(pid, anno) {
     + '<td><b>' + esc(e.esterno) + '</b>'
       + (e.description ? '<div style="font-size:11px;color:var(--mut)">' + esc(e.description) + '</div>' : '')
       + '</td>'
-    + '<td style="text-align:right;white-space:nowrap"><b>' + feuro(e.costo_totale) + '</b></td>'
+    + '<td style="text-align:right;white-space:nowrap"><b>' + feuro(e.costo_totale) + '</b>' + (e.parziale ? '<div style="font-size:11px;color:var(--mut)">parte di ' + feuro(e.parziale) + '</div>' : '') + '</td>'
     + '<td style="font-size:11.5px;white-space:nowrap">' + (e.pagato
         ? '<span style="color:var(--grn)">✓ pagata'
           + (e.data_pagamento ? ' il ' + fdate(e.data_pagamento) : '') + '</span>'
@@ -17541,8 +17576,8 @@ async function segnaPagata(id, si) {
   toast(si ? 'Parcella di ' + e.esterno + ' segnata come pagata' : 'Segnata come da pagare', 'success');
 }
 
-function orePanel(pid, anno) {
-  const list = S.time.filter(e => e.project_id === pid && (anno === undefined || annoDiData(e.entry_date) === anno));
+function orePanel(pid) {
+  const list = S.time.filter(e => e.project_id === pid);
   const interne = list.filter(e => !eEsterna(e));
   const tot  = interne.reduce((a, e) => a + Number(e.hours || 0), 0);
   const per  = {};
@@ -17561,7 +17596,7 @@ function orePanel(pid, anno) {
   const totEst = r2(nomiEst.reduce((a, n) => a + est[n], 0));
 
   return '<div class="g2">'
-    + '<div class="card"><div class="card-h"><span class="card-t">Ore e collaborazioni' + delAnno(anno) + '</span>'
+    + '<div class="card"><div class="card-h"><span class="card-t">Ore e collaborazioni</span>'
       + (canW() ? '<button class="btn btn-sm" data-act="ore">＋ Registra</button>' : '') + '</div>'
       + (rows || '<div class="empty" style="padding:14px"><p>Nessuna ora registrata.</p></div>')
       + '<div class="spread" style="padding-top:9px"><b>Ore dello studio</b><b>' + tot.toFixed(1) + ' h</b></div>'

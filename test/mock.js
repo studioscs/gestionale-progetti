@@ -44,7 +44,7 @@
     pratiche_catalogo:['chiave','tipo','ordine','procura','attivo'],
     commessa_discipline:['project_id','disciplina','ruolo'],
     commessa_discipline_costi:['assegnazione_id'],
-    commessa_tempi:['project_id','mesi','anno'],
+    commessa_tempi:['project_id','mesi'],
     profili_costi:['profile_id','valido_dal']
   };
   /* VINCOLI DI COERENZA, come li dichiara il database vero. Senza, in

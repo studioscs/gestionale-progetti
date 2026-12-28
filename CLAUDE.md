@@ -170,11 +170,15 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   (`rendimento`, `rRendimento`): prodotto = quote delle discipline terminate.
   I collaboratori non vedono Rendimento, la scheda «Costi - redditività», la
   fatturazione né le parcelle degli esterni (righe `time_entries.esterno`).
-- **Tempi sulle fasi** (064): `commessa_tempi`, mesi e anno per fase o attività
+- **Tempi sulle fasi** (064): `commessa_tempi`, mesi per fase o attività
   (solo amministrazione); chi = responsabile della fase / assegnatario. I tempi
   delle attività prevalgono su quello della fase, e quelli delle fasi sui mesi
   della squadra: mai sommarli (`tempiCommessa`, `squadraDi`, `costoAssegnato`).
-  «Anno per anno» (`anniPanel`): senza anno resta «da indicare», non si indovina.
+- **Anno di costi e redditività** (065): sempre e solo l'anno di competenza
+  scritto in Fatturazione, anche per tempi, squadra, parcelle e Rendimento
+  (`partiAnni`, in proporzione agli importi se gli anni sono più d'uno). Mai
+  data fattura, data prevista o anno scritto a mano; se manca, avviso
+  (`avvisoCompetenza`) e «da indicare».
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.
