@@ -3973,6 +3973,7 @@ function launchOpts(){
     await p.click('[data-vistafasi="semplice"]'); await p.waitForTimeout(200);
   });
   await t('responsabile di disciplina dalla vista semplice: risponde delle sue fasi',async()=>{
+    must(/Responsabile di fase/.test(await p.locator('.ds-r:has([data-discresp="strutture"])').textContent()),'non dice «Responsabile di fase»');
     const u=await p.evaluate(()=>activeProfs().find(x=>x.id!==S.me.id).id);
     await p.selectOption('[data-discresp="strutture"]',u); await p.waitForTimeout(500);
     const g=await p.evaluate(([pid,u])=>{ const f=fasiOf(pid).find(x=>x.fase_key==='es_strutture'), t=tasksFase(f.id).find(x=>!x.assignee_id);

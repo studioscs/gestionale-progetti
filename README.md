@@ -770,7 +770,7 @@ seguite dal responsabile di commessa. Le fasi nate prima prendono la disciplina 
 disciplina» e «In ordine di tempo».
 
 **Chi**: il responsabile di commessa è uno dei soci (chi ha «Socio tecnico» in
-Utenti); ogni disciplina ha il suo responsabile, scelto dalla sua riga, e con
+Utenti); ogni disciplina ha il suo **responsabile di fase**, scelto dalla sua riga, e con
 «👥 Squadra» i collaboratori, dello studio o esterni. Chi ha una disciplina
 vede la commessa; le attività non assegnate sono del responsabile di fase o,
 se manca, di quello di disciplina.

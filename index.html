@@ -1756,7 +1756,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         </select>
       </div>
       <div class="fg"><label class="fl">Disciplina</label><select class="fc" id="fs-disc"></select></div>
-      <div class="fg"><label class="fl">Responsabile di fase <span style="font-weight:400;color:var(--mut)">(vuoto = quello della disciplina)</span></label><select class="fc" id="fa-resp"></select></div>
+      <div class="fg"><label class="fl">Responsabile di fase <span style="font-weight:400;color:var(--mut)">(vuoto = quello scelto accanto a Squadra)</span></label><select class="fc" id="fa-resp"></select></div>
       <div class="fg"><label class="fl">Percentuale di esecuzione</label><input type="number" step="5" min="0" max="100" class="fc" id="fa-pct" placeholder="vuoto = calcolata dalle attività">
         <div class="hint">La scrive il responsabile: quanto della fase è fatto. Passa da sola agli <b>scaglioni di fatturazione agganciati</b> alla fase. Fase completata = 100%.</div></div>
       <div class="fg2">
@@ -1985,7 +1985,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.25.1';
+const VERSIONE = '2026.12.28.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9144,7 +9144,7 @@ function disciplinePanel(pid) {
   const senza = cc.find(x => !x.k && x.scaglioni.length);
   return '<div class="card mb16" id="conto-disc"><div class="card-h"><span class="card-t">Quanto rende e quanto costa ogni disciplina</span>'
     + '<span style="font-size:12px;color:var(--mut)">imponibili, senza cassa e IVA</span></div>'
-    + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Responsabile</th><th style="text-align:right">Ricavo previsto</th>'
+    + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Responsabile di fase</th><th style="text-align:right">Ricavo previsto</th>'
     + '<th style="text-align:right">Fatturato</th><th style="text-align:right">Incassato</th><th style="text-align:right">Costo</th>'
     + '<th style="text-align:right">Resta</th></tr></thead><tbody>'
     + cc.map(x => { const rr = respDisciplinaRiga(pid, x.k), i = discInfo(x.k);
@@ -9531,8 +9531,8 @@ function testataDisciplina(pid, k, fasi) {
       + (coll.length ? ' · con ' + coll.map(a => esc(nomeAssegnato(a))).join(', ') : '')
       + (conto && (conto.ricavo || conto.costo) ? ' · <span class="eco">ricavo ' + feuro(conto.ricavo) + ' · costo ' + feuro(conto.costo) + '</span>' : '')
       + '</span></span>'
-    + '<span class="ds-r">Responsabile ' + (canW() && !(rr && rr.esterno)
-        ? '<select class="fc" data-discresp="' + k + '" title="Responsabile di disciplina"><option value="">— da indicare —</option>'
+    + '<span class="ds-r">Responsabile di fase ' + (canW() && !(rr && rr.esterno)
+        ? '<select class="fc" data-discresp="' + k + '" title="Responsabile di fase"><option value="">— da indicare —</option>'
           + activeProfs().concat(rr && rr.profile_id && !activeProfs().some(u => u.id === rr.profile_id) ? S.profs.filter(u => u.id === rr.profile_id) : [])
             .map(u => '<option value="' + u.id + '"' + (rr && rr.profile_id === u.id ? ' selected' : '') + '>' + esc(u.full_name) + '</option>').join('') + '</select>'
         : '<b>' + (rr ? esc(nomeAssegnato(rr)) : 'da indicare') + '</b>') + '</span>'
@@ -9620,7 +9620,7 @@ function disegnaDisciplina() {
         + (squadra ? ' La <b>percentuale</b> dice solo quanta parte del guadagno viene da ciascuno.' : '')
         + ' Tempi, percentuali e costi li vede solo l’amministrazione.' : '') + '</div>'
     + DS.righe.map((x, i) => '<div class="ds-p"><div><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:6px">'
-        + '<span class="chip ' + (x.ruolo === 'responsabile' ? 'chip-a' : 'chip-n') + '">' + (x.ruolo === 'responsabile' ? 'Responsabile' : 'Collaboratore') + '</span>'
+        + '<span class="chip ' + (x.ruolo === 'responsabile' ? 'chip-a' : 'chip-n') + '">' + (x.ruolo === 'responsabile' ? 'Responsabile di fase' : 'Collaboratore') + '</span>'
         + '<select class="fc" style="width:auto" data-dsi="' + i + '" data-k="tipo"' + w + '><option value="interno">dello studio</option>'
           + '<option value="esterno"' + (x.tipo === 'esterno' ? ' selected' : '') + '>esterno</option></select>'
         + (x.tipo === 'esterno'
