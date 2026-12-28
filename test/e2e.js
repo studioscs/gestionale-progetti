@@ -4076,6 +4076,9 @@ function launchOpts(){
       openFase(__SQ.f[1]); o.nome=un(__TF.u[0]); o.altro=un(__TF.u[1]); o.eredita=leggi(); o.sq=el('fa-sq').textContent; el('fs-disc').value='strutture'; el('fs-disc').onchange(); o.cambio=leggi(); el('fs-disc').value='architettonica'; el('fs-disc').onchange(); await saveFase();
       o.salvata=byId(S.fasi,__SQ.f[1]).responsabile_id; openFase(__SQ.f[2]); o.propria=leggi(); o.sq2=el('fa-sq').textContent; closeM('m-fase'); return o; });
     must(sk.eredita===sk.nome+' (dalla disciplina)||false'&&sk.sq.includes('Con '+sk.altro)&&/^- Nessuno -/.test(sk.cambio)&&!sk.salvata,'scheda: '+JSON.stringify(sk));
+    /* le ore stanno solo nella vista Dettagliata, e la scheda non le cancella */
+    const so=await p.evaluate(async()=>{ const id=__SQ.f[1]; await SB.from('commessa_fasi').update({ore_stimate:12,ore_effettive:9}).eq('id',id); await loadAll(true); openFase(id); const campi=/ore (stimate|effettive)/i.test(el('m-fase').textContent); await saveFase(); const f=__DB.commessa_fasi.find(x=>x.id===id), o=[campi,f.ore_stimate,f.ore_effettive]; await SB.from('commessa_fasi').update({ore_stimate:null,ore_effettive:null}).eq('id',id); await loadAll(true); render(); return o.join(); });
+    must(so==='false,12,9','ore nella scheda: '+so);
     must(/\|true$/.test(sk.propria)&&sk.propria.startsWith(sk.nome)&&/Studio Lotto \(esterno\) 800,00/.test(sk.sq2),'scheda con squadra propria: '+JSON.stringify(sk));
     /* un collaboratore vede i nomi, non mesi e contratti */
     const h=await p.evaluate(()=>{ const r=S.prof.role,v=S.prof.vede_tutto; S.prof.role='collaboratore'; S.prof.vede_tutto=false; goProject(__SQ.pid,'avanzamento'); const t=el('page').textContent, u=!!document.querySelector('[data-uniforma]'); apriSquadraFase(__SQ.f[2]);
@@ -4094,7 +4097,7 @@ function launchOpts(){
   await t('commessa completata: chiede i costi finali, tiene il previsto e il resoconto dice guadagno o perdita',async()=>{
     const id=await p.evaluate(async()=>{ const u=__TF.u, {data}=await SB.from('projects').insert({codice:'VC_01',name:'VC_01_VERIFICA',status:'attivo',client:'Rossi',template_key:'vuoto'}).select().single(), pid=data.id;
       const {data:ff}=await SB.from('commessa_fasi').insert([{project_id:pid,fase_key:'vc1',nome:'Progetto',disciplina:'architettonica',ordine:1,stato:'non_avviata'}]).select();
-      await SB.from('commessa_fatture').insert({project_id:pid,fase_id:ff[0].id,disciplina:'architettonica',descrizione:'Progetto',imponibile:5000,stato:'da_emettere',anno_competenza:2025,ordine:1});
+      await SB.from('commessa_fatture').insert({project_id:pid,fase_id:ff[0].id,disciplina:'architettonica',descrizione:'Progetto',imponibile:5000,stato:'da_emettere',anno_competenza:2030,ordine:1});
       const {data:dd}=await SB.from('commessa_discipline').insert([{project_id:pid,disciplina:'architettonica',ruolo:'responsabile',profile_id:u[0]},{project_id:pid,disciplina:'architettonica',ruolo:'collaboratore',esterno:'Studio Verifica'}]).select();
       await SB.from('commessa_discipline_costi').insert([{assegnazione_id:dd[0].id,percentuale:50,mesi:1},{assegnazione_id:dd[1].id,percentuale:50,costo_contratto:800}]);
       await SB.from('time_entries').insert({project_id:pid,esterno:'Geologo Prova',costo_totale:200,entry_date:'2025-05-01',minutes:0}); await loadAll(true); goProject(pid,'ore'); window.__VC=pid; return pid; });
@@ -4121,6 +4124,14 @@ function launchOpts(){
     must(!(await p.$(`#rc-esiti [data-rdpid="${await p.evaluate(()=>__TF.id)}"]`)),'una commessa in corso fra le completate');
     await p.selectOption('#rc-stato','tutte'); must(await p.$(`#rc-esiti [data-rdpid="${await p.evaluate(()=>__TF.id)}"]`),'manca quella in corso');
     await p.selectOption('#rc-anno','2024'); must(!(await p.$(`#rc-esiti [data-rdpid="${id}"]`)),'filtro per anno'); await p.selectOption('#rc-anno',''); await p.selectOption('#rc-stato','finite');
+    /* costi generali: il totale dell'anno diviso secondo il valore delle commesse */
+    const gg=await p.evaluate(async()=>{ const o={}, f=fattureOf(__VC)[0]; o.senza=esitoCommessa(__VC).gen.senza.join(); o.m0=esitoCommessa(__VC).margine;
+      await SB.from('commessa_fatture').update({anno_competenza:2031}).eq('id',f.id); await SB.from('commessa_fatture').insert({project_id:__TF.id,descrizione:'Peso generali',imponibile:15000,stato:'da_emettere',anno_competenza:2031,ordine:99});
+      await SB.from('costi_generali').insert([{categoria:'affitto',descrizione:'Peso A',importo:1500,data_spesa:'2031-02-01',pagato:true},{categoria:'utenze',descrizione:'Peso B',importo:500,data_spesa:'2032-01-05',anno_competenza:2031,pagato:false}]); await loadAll(true);
+      const e=esitoCommessa(__VC); o.q=e.generali; o.m=e.margine; o.tot=r2(S.projects.reduce((t,x)=>t+quotaGenerali(x.id,'2031').tot,0)); goProject(__VC,'ore'); o.box=el('conto-esito').textContent; o.anni=el('conto-anni').textContent;
+      go('redditivita'); o.riga=document.querySelector('#rc-esiti [data-rdpid="'+__VC+'"]').textContent;
+      for(const d of ['Peso A','Peso B']) await SB.from('costi_generali').delete().eq('descrizione',d); await SB.from('commessa_fatture').delete().eq('descrizione','Peso generali'); await SB.from('commessa_fatture').update({anno_competenza:2030}).eq('id',f.id); await loadAll(true); return o; });
+    must(gg.senza==='2030'&&gg.q===500&&gg.tot===2000&&gg.m===gg.m0-500&&/25,00%/.test(gg.box)&&/500,00/.test(gg.anni)&&/500,00/.test(gg.riga),'costi generali: '+JSON.stringify(gg));
     /* commercialista vede ma non tocca; il collaboratore niente */
     const ru=await p.evaluate(()=>{ const r=S.prof.role,v=S.prof.vede_tutto,o={}; S.prof.role='viewer'; S.prof.vede_tutto=true; goProject(__VC,'ore'); o.comm=!!document.querySelector('#conto-esito')&&!document.querySelector('[data-verificacosti],[data-fissaprevisto]');
       S.prof.role='collaboratore'; S.prof.vede_tutto=false; o.coll=esitoPanel(__VC)===''; apriVerificaCosti(__VC); o.fin=!document.querySelector('#m-verc.show'); S.prof.role=r; S.prof.vede_tutto=v; render(); return o; });
@@ -5522,6 +5533,8 @@ function launchOpts(){
     g=await incassa('FIN secondo'); must(g.s==='attivo'&&/mancano ancora 1\.000,00/.test(g.msg),'chiusa senza il saldo: '+g.s);
     await p.evaluate(async pid=>{ await SB.from('commessa_fatture').insert({project_id:pid,imponibile:1000,stato:'emessa',numero_fattura:'FIN-3',data_fattura:'2026-06-01',isa_tipo:'C02',anno_competenza:2026,descrizione:'FIN saldo',ordine:3}); await loadAll(true); },pid);
     g=await incassa('FIN saldo'); must(g.s==='completato'&&g.f==='completata'&&g.t==='completato,completato','non chiude tutto: '+JSON.stringify([g.s,g.f,g.t]));
+    /* anche chiusa dall'incasso, chiede i costi finali */
+    await p.waitForSelector('#m-verc.show',{timeout:5000}); await p.click('#m-verc [data-close="m-verc"] >> nth=0'); await p.waitForTimeout(300);
     await p.evaluate(async pid=>{ for(const t of ['commessa_fatture','tasks','commessa_fasi']) await SB.from(t).delete().eq('project_id',pid); await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
   });
   await t('si segnano i solleciti di una fattura emessa, in ordine',async()=>{

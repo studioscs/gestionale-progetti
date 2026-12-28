@@ -1797,11 +1797,6 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         <div class="fg"><label class="fl">Data inizio</label><input type="date" class="fc" id="fa-di"></div>
         <div class="fg"><label class="fl">Fine prevista</label><input type="date" class="fc" id="fa-df"></div>
       </div>
-      <div class="fg2">
-        <div class="fg"><label class="fl">Ore stimate</label><input type="number" step="0.5" min="0" class="fc" id="fa-os" placeholder="previsione"></div>
-        <div class="fg"><label class="fl">Ore effettive</label><input type="number" step="0.5" min="0" class="fc" id="fa-oe" placeholder="vuoto = calcolo automatico"></div>
-      </div>
-      <div class="hint" style="margin:-8px 0 14px">Le <b>ore effettive</b> sostituiscono il calcolo automatico per questa fase e si dividono fra chi ha partecipato. Le <b>ore stimate</b> sono solo il confronto: non entrano nel costo.</div>
       <div class="fg"><label class="fl">Note</label><textarea class="fc" id="fa-note" rows="3"></textarea></div>
       <div class="hint">Impostando la fase su <b>Completata</b> vengono spuntate anche le attivit&agrave;
       ancora aperte che contiene: una fase chiusa non deve lasciare arretrati sullo scadenzario.
@@ -2019,7 +2014,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.28.7';
+const VERSIONE = '2026.12.28.8';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9364,7 +9359,7 @@ function disciplinePanel(pid, anno) {
   const mar = v => '<td style="text-align:right"><b style="color:' + (v < 0 ? 'var(--red)' : 'var(--grn)') + '">' + feuro(v) + '</b></td>';
   const senza = cc.find(x => !x.k && x.scaglioni.length);
   return '<div class="card mb16" id="conto-disc"><div class="card-h"><span class="card-t">Quanto rende e quanto costa ogni disciplina' + delAnno(anno) + '</span>'
-    + '<span style="font-size:12px;color:var(--mut)">imponibili, senza cassa e IVA</span></div>'
+    + '<span style="font-size:12px;color:var(--mut)">imponibili, prima dei costi generali</span></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Responsabile di fase</th><th style="text-align:right">Ricavo previsto</th>'
     + '<th style="text-align:right">Fatturato</th><th style="text-align:right">Incassato</th><th style="text-align:right">Costo</th>'
     + '<th style="text-align:right">Resta</th></tr></thead><tbody>'
@@ -9520,20 +9515,20 @@ function anniPanel(pid) {
   const sel = annoEco(pid);
   const righe = anniCommessa(pid).concat(['']).map(a => { const cc = contoDiscipline(pid, a), som = q => r2(cc.reduce((t, x) => t + x[q], 0));
     const est = totEsterni(esterniAnno(pid, a));
-    return { a, ricavo: som('ricavo'), fatturato: som('fatturato'), incassato: som('incassato'), costo: som('costo'), est }; })
+    return { a, ricavo: som('ricavo'), fatturato: som('fatturato'), incassato: som('incassato'), costo: som('costo'), est, gen: quotaGenerali(pid, a).tot }; })
     .filter(x => x.a || x.ricavo || x.costo || x.est);
   if (!righe.length) return '';
   const senza = avvisoCompetenza(scaglioniConto(pid)) || (scaglioniConto(pid).length ? '' : '<div class="ibox mb16 av-comp" style="border-color:var(--ora);font-size:12.5px"><b>⚠ Nessuno scaglione in Fatturazione</b>: '
     + 'l’anno dei costi è quello di competenza degli scaglioni, quindi per ora non si può indicare.</div>');
   const tot = q => r2(righe.reduce((t, x) => t + x[q], 0)), e = v => tdE(v ? feuro(v) : '<span style="color:var(--mut2)">—</span>');
-  const celle = x => e(x.ricavo) + e(x.fatturato) + e(x.incassato) + e(x.costo) + e(x.est) + tdMargine(r2(x.ricavo - x.costo - x.est));
+  const celle = x => e(x.ricavo) + e(x.fatturato) + e(x.incassato) + e(x.costo) + e(x.est) + e(x.gen) + tdMargine(r2(x.ricavo - x.costo - x.est - x.gen));
   const b = (v, l) => '<button class="' + (sel === v ? 'on' : '') + '" data-annoeco="' + (v === undefined ? 'tutti' : v) + '">' + l + '</button>';
   return senza + '<div class="card mb16" id="conto-anni"><div class="card-h"><span class="card-t">Anno per anno</span>'
     + '<div class="seg" style="flex-wrap:wrap">' + b(undefined, 'Tutti gli anni') + righe.map(x => b(x.a, x.a || 'Da indicare')).join('') + '</div></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Anno</th><th style="text-align:right">Ricavo</th><th style="text-align:right">Fatturato</th><th style="text-align:right">Incassato</th>'
-    + '<th style="text-align:right">Costo discipline</th><th style="text-align:right">Parcelle esterni</th><th style="text-align:right">Resta</th></tr></thead><tbody>'
+    + '<th style="text-align:right">Costo discipline</th><th style="text-align:right">Parcelle esterni</th><th style="text-align:right">Costi generali</th><th style="text-align:right">Resta</th></tr></thead><tbody>'
     + righe.map(x => '<tr data-annoeco="' + x.a + '" style="cursor:pointer' + (sel === x.a ? ';background:var(--bluelt)' : '') + '"><td><b>' + (x.a || daDire('anno da indicare')) + '</b></td>' + celle(x) + '</tr>').join('')
-    + '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + celle({ ricavo: tot('ricavo'), fatturato: tot('fatturato'), incassato: tot('incassato'), costo: tot('costo'), est: tot('est') }) + '</tr></tbody></table></div>'
+    + '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + celle({ ricavo: tot('ricavo'), fatturato: tot('fatturato'), incassato: tot('incassato'), costo: tot('costo'), est: tot('est'), gen: tot('gen') }) + '</tr></tbody></table></div>'
     + '<div class="hint" style="margin-top:8px">L’anno è sempre quello di <b>competenza</b> scritto in Fatturazione, anche per tempi e parcelle. Se gli scaglioni di una fase sono di anni diversi, il costo si divide in proporzione agli importi. Importi imponibili.</div></div>';
 }
 /* ===========================================================================
@@ -9575,9 +9570,33 @@ function costoVoce(v, val) {
 }
 /* Il risultato di una commessa. «mancano»: quello che serve perche' il costo
    sia completo; se si e' gia' in perdita lo si dice comunque. */
+/* COSTI GENERALI SU OGNI COMMESSA
+   Il totale dei costi generali di un anno si divide fra le commesse in
+   proporzione al loro valore: gli scaglioni di quell'anno di competenza sul
+   totale degli scaglioni di tutto lo studio. Un anno senza costi generali
+   scritti non da' quota, e si dice. */
+let _RSTUDIO = null;
+function ricavoStudio(anno) {
+  if (!_RSTUDIO) { _RSTUDIO = {}; Promise.resolve().then(() => { _RSTUDIO = null; }); }   /* vale solo per questo disegno */
+  if (_RSTUDIO[anno] === undefined) _RSTUDIO[anno] = r2(S.fatture.filter(f => f.stato !== 'annullata').reduce((t, f) => {
+    const q = quoteDiscipline(f, anno); return t + Object.keys(q).reduce((n, k) => n + q[k], 0); }, 0));
+  return _RSTUDIO[anno];
+}
+function quotaGenerali(pid, anno) {
+  const righe = (anno === undefined ? anniCommessa(pid) : anno ? [String(anno)] : []).map(a => { const q = ricaviDiscipline(pid, a), ricavo = r2(Object.keys(q).reduce((t, k) => t + q[k].ricavo, 0)), studio = ricavoStudio(a), gen = totCosti(costiAnno(a));
+    return { a, ricavo, studio, gen, quota: studio > 0 && ricavo > 0 ? r2(gen * ricavo / studio) : 0 }; }).filter(x => x.ricavo);
+  return { tot: r2(righe.reduce((t, x) => t + x.quota, 0)), righe, senza: righe.filter(x => !x.gen).map(x => x.a) };
+}
+const senzaGenerali = aa => aa.length ? 'Mancano i costi generali del ' + aa.join(', ') + ': per ' + (aa.length === 1 ? 'quell’anno' : 'quegli anni') + ' la quota è zero e il guadagno vero è più basso. Si scrivono in Amministrazione → Costi generali.' : '';
+function dettaglioGenerali(g) {
+  if (!g.righe.length) return '';
+  return '<details id="quota-gen" style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;color:var(--mut)">Come si calcola la quota dei costi generali</summary><div class="tw" style="margin-top:8px"><table class="tsm"><thead><tr><th>Anno</th><th style="text-align:right">Costi generali</th><th style="text-align:right">Valore della commessa</th><th style="text-align:right">Valore di tutte</th><th style="text-align:right">Peso</th><th style="text-align:right">Quota</th></tr></thead><tbody>'
+    + g.righe.map(x => '<tr><td><b>' + x.a + '</b></td>' + tdE(x.gen ? feuro(x.gen) : daDire('da inserire')) + tdE(feuro(x.ricavo)) + tdE(feuro(x.studio)) + tdE(x.studio ? String((x.ricavo / x.studio * 100).toFixed(2)).replace('.', ',') + '%' : '—') + tdE('<b>' + feuro(x.quota) + '</b>') + '</tr>').join('')
+    + '</tbody></table></div><div class="hint" style="margin-top:6px">Valore = scaglioni con quell’anno di competenza, imponibile. Finché l’anno è aperto la quota si aggiorna da sola quando aggiungi costi generali o commesse.</div></details>';
+}
 function esitoCommessa(pid, anno) {
   const cc = contoDiscipline(pid, anno), tutti = anno === undefined ? cc : contoDiscipline(pid), som = q => r2(cc.reduce((t, x) => t + x[q], 0)), squadra = squadraDi(pid);
-  const ricavo = som('ricavo'), est = totEsterni(esterniAnno(pid, anno)), costo = r2(som('costo') + est), margine = r2(ricavo - costo), mancano = [];
+  const ricavo = som('ricavo'), est = totEsterni(esterniAnno(pid, anno)), costo = r2(som('costo') + est), gen = quotaGenerali(pid, anno), margine = r2(ricavo - costo - gen.tot), mancano = [];
   const senza = Array.from(new Set(tutti.reduce((a, x) => a.concat(x.senzaTempo), []))); if (senza.length) mancano.push('il tempo di ' + senza.join(', '));
   if (tutti.some(x => x.manca)) mancano.push('uno stipendio in Utenti');
   const ctr = squadra.filter(a => a.esterno && !Number(costiAssegnato(a).costo_contratto)).map(nomeAssegnato); if (ctr.length) mancano.push('il contratto di ' + ctr.join(', '));
@@ -9585,7 +9604,7 @@ function esitoCommessa(pid, anno) {
   if (!mancano.length && !tutti.some(x => x.costo) && !esterniDi(pid).length) mancano.push('chi ci ha lavorato e per quanto tempo');
   if (!scaglioniConto(pid).length) mancano.push('gli scaglioni in Fatturazione');
   const ver = verificata(pid), v = verificaDi(pid);
-  return { pid, ricavo, costo, est, margine, mancano, verificata: ver, previsto: v && v.costo_previsto !== null && v.costo_previsto !== undefined ? Number(v.costo_previsto) : null,
+  return { pid, ricavo, costo, est, gen, generali: gen.tot, margine, mancano, verificata: ver, previsto: v && v.costo_previsto !== null && v.costo_previsto !== undefined ? Number(v.costo_previsto) : null,
     pct: ricavo ? Math.round(margine / ricavo * 100) : null,
     esito: margine < 0 ? 'perdita' : !mancano.length || (ver && ricavo) ? 'guadagno' : 'incompleta' };
 }
@@ -9606,7 +9625,9 @@ function esitoPanel(pid) {
       + cella('Ricavo', feuro(x.ricavo), 'scaglioni, imponibile')
       + cella('Costo previsto', x.previsto === null ? '—' : feuro(x.previsto), v && v.previsto_at ? 'fissato il ' + fdate(String(v.previsto_at).slice(0, 10)) : x.previsto === null ? 'non ancora fissato' : 'prima della verifica')
       + cella(x.verificata ? 'Costo finale' : 'Costo di adesso', feuro(x.costo), diff === null || !diff ? (x.verificata ? 'come previsto' : 'interni ed esterni') : (diff > 0 ? feuro(diff) + ' più del previsto' : feuro(-diff) + ' meno del previsto'))
+      + cella('Costi generali', feuro(x.generali), x.gen.senza.length ? daDire('manca il ' + x.gen.senza.join(', ')) : 'quota dello studio')
       + cella(x.margine < 0 ? 'Perdita' : 'Guadagno', feuro(x.margine), x.pct === null ? '' : x.pct + '% del ricavo', ESITI[x.esito][1]) + '</div>'
+    + (x.gen.senza.length ? '<div class="hint" style="margin-top:10px">' + senzaGenerali(x.gen.senza) + '</div>' : '') + dettaglioGenerali(x.gen)
     + (x.mancano.length && !x.verificata ? '<div class="hint" style="margin-top:10px">Il costo non è completo: manca ' + esc(x.mancano.join('; ')) + '.</div>' : '')
     + (x.verificata ? '<div class="hint" style="margin-top:10px">Costi verificati il ' + fdate(String(v.verificato_at).slice(0, 10)) + (v.verificato_da ? ' da ' + esc(un(v.verificato_da)) : '') + (v.note ? ': ' + esc(v.note) : '.') + '</div>' : '') + '</div>';
 }
@@ -9644,9 +9665,10 @@ const numeroVoce = v => { const t = String(v.nuovo).trim(), n = t === '' ? 0 : N
 function totaliVerifica() {
   let tot = 0; VC.voci.forEach((v, i) => { const n = numeroVoce(v), c = n === null ? 0 : costoVoce(v, n); tot = r2(tot + c); const s = el('mvc-c-' + i);
     s.innerHTML = n === null ? daDire('numero non valido') : voceInMesi(v) && n && !c ? daDire('manca lo stipendio') : 'costo <b>' + feuro(c) + '</b>'; });
-  VC.tot = tot; const ric = esitoCommessa(VC.pid).ricavo, m = r2(ric - tot), v = verificaDi(VC.pid), prev = v && v.costo_previsto != null ? Number(v.costo_previsto) : VC.costo;
+  VC.tot = tot; const es = esitoCommessa(VC.pid), ric = es.ricavo, m = r2(ric - tot - es.generali), v = verificaDi(VC.pid), prev = v && v.costo_previsto != null ? Number(v.costo_previsto) : VC.costo;
   el('mvc-tot').innerHTML = '<div class="kgrid" style="margin:0">' + kpi('Ricavo', feuro(ric), 'scaglioni', 100, 'var(--navy)') + kpi('Costo previsto', feuro(prev), 'prima della verifica', ric ? Math.min(100, prev / ric * 100) : 0, 'var(--mut2)')
     + kpi('Costo finale', feuro(tot), tot === prev ? 'come previsto' : tot > prev ? feuro(r2(tot - prev)) + ' in più' : feuro(r2(prev - tot)) + ' in meno', ric ? Math.min(100, tot / ric * 100) : 0, 'var(--blue)')
+    + kpi('Costi generali', feuro(es.generali), 'quota dello studio', ric ? Math.min(100, es.generali / ric * 100) : 0, 'var(--ora)')
     + kpi(m < 0 ? 'Perdita' : 'Guadagno', feuro(m), ric ? Math.round(m / ric * 100) + '% del ricavo' : '', ric ? Math.max(0, m / ric * 100) : 0, m < 0 ? 'var(--red)' : 'var(--grn)') + '</div>';
 }
 async function salvaVerifica() {
@@ -9696,18 +9718,18 @@ function resocontoCommesse() {
   const di = e => tutte.filter(x => x.esito === e).sort((a, b) => a.margine - b.margine), som = (a, q) => r2(a.reduce((t, x) => t + x[q], 0)), per = di('perdita'), gua = di('guadagno').reverse(), inc = di('incompleta').sort((a, b) => b.ricavo - a.ricavo);
   const sel = (id, l, v, oo) => '<label style="font-size:12px;color:var(--mut)">' + l + ' <select class="fc" id="' + id + '" style="width:auto;display:inline-block;padding:4px 8px;font-size:12.5px">' + oo.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>';
   const riga = x => '<tr data-rdpid="' + x.pid + '" style="cursor:pointer"><td><b>' + esc(x.p.name) + '</b><div style="font-size:11px;color:var(--mut)">' + esc(x.p.codice || '') + (x.p.status === 'completato' ? '' : ' · in corso') + '</div></td>'
-    + (x.esito === 'incompleta' ? tdE('—') + tdE('—') : tdMargine(x.margine) + tdE(x.pct === null ? '—' : x.pct + '%')) + tdE(feuro(x.ricavo)) + (anno ? '' : tdE(x.previsto === null ? '—' : feuro(x.previsto))) + tdE(x.costo ? feuro(x.costo) : '—')
+    + (x.esito === 'incompleta' ? tdE('—') + tdE('—') : tdMargine(x.margine) + tdE(x.pct === null ? '—' : x.pct + '%')) + tdE(feuro(x.ricavo)) + (anno ? '' : tdE(x.previsto === null ? '—' : feuro(x.previsto))) + tdE(x.costo ? feuro(x.costo) : '—') + tdE(x.generali ? feuro(x.generali) : '—')
     + '<td style="font-size:12px">' + bdgEsito(x) + (x.mancano.length && !x.verificata ? '<div style="font-size:11px;color:var(--mut)">manca ' + esc(x.mancano.join('; ')) + '</div>' : x.p.status === 'completato' ? '<div style="font-size:11px;color:var(--mut)">' + (x.verificata ? '✓ costi verificati' : 'costi da verificare') + '</div>' : '') + '</td></tr>';
-  const tab = (rr, tot) => '<div class="tw"><table class="tsm"><thead><tr><th>Commessa</th><th style="text-align:right">Guadagno / perdita</th><th style="text-align:right">%</th><th style="text-align:right">Ricavo</th>' + (anno ? '' : '<th style="text-align:right">Costo previsto</th>') + '<th style="text-align:right">Costo</th><th>Esito</th></tr></thead><tbody>' + rr.map(riga).join('')
-    + (tot ? '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + tdMargine(som(rr, 'margine')) + tdE(som(rr, 'ricavo') ? Math.round(som(rr, 'margine') / som(rr, 'ricavo') * 100) + '%' : '—') + tdE(feuro(som(rr, 'ricavo'))) + (anno ? '' : '<td></td>') + tdE(feuro(som(rr, 'costo'))) + '<td></td></tr>' : '') + '</tbody></table></div>';
-  const noti = per.concat(gua), n = a => a.length + (a.length === 1 ? ' commessa' : ' commesse');
+  const tab = (rr, tot) => '<div class="tw"><table class="tsm"><thead><tr><th>Commessa</th><th style="text-align:right">Guadagno / perdita</th><th style="text-align:right">%</th><th style="text-align:right">Ricavo</th>' + (anno ? '' : '<th style="text-align:right">Costo previsto</th>') + '<th style="text-align:right">Costo</th><th style="text-align:right">Costi generali</th><th>Esito</th></tr></thead><tbody>' + rr.map(riga).join('')
+    + (tot ? '<tr style="background:var(--bg)"><td><b>Totale</b></td>' + tdMargine(som(rr, 'margine')) + tdE(som(rr, 'ricavo') ? Math.round(som(rr, 'margine') / som(rr, 'ricavo') * 100) + '%' : '—') + tdE(feuro(som(rr, 'ricavo'))) + (anno ? '' : '<td></td>') + tdE(feuro(som(rr, 'costo'))) + tdE(feuro(som(rr, 'generali'))) + '<td></td></tr>' : '') + '</tbody></table></div>';
+  const noti = per.concat(gua), senzaGen = Array.from(new Set(noti.reduce((a, x) => a.concat(x.gen.senza), []))).sort(), n = a => a.length + (a.length === 1 ? ' commessa' : ' commesse');
   return '<div class="card mb16" id="rc-esiti"><div class="card-h"><span class="card-t">Dove si è guadagnato e dove si è perso</span><span class="row" style="flex-wrap:wrap">'
       + sel('rc-stato', 'Commesse', RC.stato, [['finite', 'Completate'], ['tutte', 'Anche in corso']]) + sel('rc-anno', 'Anno di competenza', RC.anno, [['', 'Tutti']].concat(anni.map(a => [a, a]))) + '</span></div>'
     + '<div class="kgrid mb16">' + kpi('In guadagno', feuro(som(gua, 'margine')), n(gua), 100, 'var(--grn)') + kpi('In perdita', feuro(som(per, 'margine')), n(per), per.length ? 100 : 0, 'var(--red)')
       + kpi('Risultato', feuro(som(noti, 'margine')), 'guadagni meno perdite', 100, som(noti, 'margine') < 0 ? 'var(--red)' : 'var(--navy)') + kpi('Costi da completare', String(inc.length), 'ricavo ' + feuro(som(inc, 'ricavo')), inc.length ? 100 : 0, 'var(--ora)') + '</div>'
     + (noti.length ? tab(noti, true) : '<div class="hint">Ancora nessuna commessa ' + (RC.stato === 'finite' ? 'completata ' : '') + 'con i costi completi: scrivi mesi e contratti e comparirà qui.</div>')
     + (inc.length ? '<details style="margin-top:12px" id="rc-inc"><summary style="cursor:pointer;font-size:13px"><b>Costi da completare: ' + n(inc) + '</b> — non si può ancora dire se hanno reso</summary>' + tab(inc, false) + '</details>' : '')
-    + '<div class="hint" style="margin-top:10px">Ricavo: scaglioni, imponibile. Costo: mesi × stipendio, contratti e parcelle degli esterni; non comprende i costi generali dello studio (affitto, utenze…). Tocca una commessa per aprirla.</div></div>';
+    + '<div class="hint" style="margin-top:10px">Ricavo: scaglioni, imponibile. Costo: mesi × stipendio, contratti e parcelle degli esterni. Costi generali: il totale dell’anno diviso fra tutte le commesse in base al loro valore. Tocca una commessa per aprirla.' + (noti.length && senzaGen.length ? '<br><b>' + senzaGenerali(senzaGen) + '</b>' : '') + '</div></div>';
 }
 const RD = { chi: '', anno: '', stato: 'finite' };
 function rendimento(filtri) {
@@ -19144,7 +19166,7 @@ function rRedditivita() {
 
     + (attive.some(x => x.r.haStime || x.r.haForzate)
         ? '<div class="ibox mb16"><b>Da dove vengono le ore.</b> In quest’ordine: le <b>ore registrate</b> '
-          + 'sulla commessa, poi le <b>ore effettive scritte sulla fase</b> in Avanzamento, poi il '
+          + 'sulla commessa, poi le <b>ore effettive scritte sulla fase</b> in Avanzamento, vista Dettagliata, poi il '
           + '<b>calcolo automatico</b>. Il calcolo prende i <b>giorni feriali fra la data di inizio della '
           + 'fase e il giorno in cui viene chiusa</b> — se è ancora aperta, fino a oggi — e li conta '
           + STUDIO.oreGiorno + ' ore l’uno. Contano solo le fasi avviate o concluse. '
@@ -19152,7 +19174,7 @@ function rRedditivita() {
           + 'persona e la verifica a un’altra, vale il <b>' + Math.round(STUDIO.quotaLavoro * 100)
           + '% a chi la svolge e il ' + Math.round(STUDIO.quotaVerifica * 100) + '% a chi la verifica</b>. '
           + 'Nessuno supera la giornata: se in un giorno una persona ha più fasi aperte, la sua giornata si '
-          + 'divide fra quelle. Se un numero non ti convince, scrivi le <b>ore effettive</b> sulla fase: '
+          + 'divide fra quelle. Se un numero non ti convince, scrivi le <b>ore effettive</b> sulla fase (Avanzamento, vista Dettagliata): '
           + 'quelle vincono sul calcolo.</div>'
         : '')
     + (senza ? avvisoCostiScoperti(attive) : '')
@@ -21228,8 +21250,6 @@ function openFase(id) {
   el('fa-di').value = f.data_inizio || '';
   el('fa-df').value = f.data_fine_prevista || '';
   el('fa-note').value = f.note || '';
-  el('fa-os').value = f.ore_stimate   != null ? f.ore_stimate   : '';
-  el('fa-oe').value = f.ore_effettive != null ? f.ore_effettive : '';
   el('fs-disc').innerHTML = discOpzioni(discFase(f));
   el('fa-resp').value = ''; squadraInScheda(f, f.responsabile_id);
   el('fs-disc').onchange = () => squadraInScheda(f, el('fa-resp').value);
@@ -21240,8 +21260,6 @@ function openFase(id) {
 async function saveFase() {
   const id = el('fa-id').value;
   const stato = el('fa-stato').value;
-  const ore = k => { const s = el(k).value.trim(); if (s === '') return null;
-                     const x = Number(s); return isNaN(x) || x < 0 ? null : x; };
   const di = el('fa-di').value, df = el('fa-df').value;
   if (di && df && df < di) return toast('La fine prevista è prima dell’inizio.', 'error');
   const pctS = el('fa-pct').value.trim(), pct = pctS === '' ? null : Number(pctS);
@@ -21251,7 +21269,7 @@ async function saveFase() {
     stato, responsabile_id: el('fa-resp').value || null, disciplina: el('fs-disc').value || null,
     data_inizio: di || null,
     data_fine_prevista: df || null,
-    ore_stimate: ore('fa-os'), ore_effettive: ore('fa-oe'),
+    /* le ore stimate ed effettive si scrivono solo nella vista Dettagliata (salvaPiano): qui non si toccano */
     note: el('fa-note').value.trim() || null,
     /* Una fase gia' chiusa tiene la sua data: riscriverla a oggi a ogni
        salvataggio sposterebbe in avanti il periodo su cui si calcola il costo. */

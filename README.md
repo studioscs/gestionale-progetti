@@ -722,7 +722,8 @@ la scelta resta ricordata sul dispositivo):
 - **Semplice** (quella di partenza): una riga per fase con il numero, il nome,
   «3 di 5 attività», lo stato e il pulsante **✓ Completa**. Toccando la fase si
   vedono solo le sue attività, con la casella per spuntarle e la scadenza.
-- **Dettagliata**: com'era prima — date, ore stimate ed effettive, pratiche
+- **Dettagliata**: com'era prima — date, ore stimate ed effettive (si scrivono
+  solo qui, non nella scheda ⚙ della fase), pratiche
   collegate, assegnazioni, selezione di più fasi per cambiarne lo stato.
 
 **Completa** chiude la fase e le sue attività ancora aperte (come la selezione
@@ -804,11 +805,20 @@ collaboratore, gli amministratori ricevono una notifica.
 
 **Dove si è guadagnato e dove si è perso**: in cima a *Costi - redditività*
 generale, una riga per commessa con guadagno o perdita, ricavo, costo previsto e
-costo, prima quelle in perdita; filtri per completate/in corso e anno di
+costo, costi generali, prima quelle in perdita; filtri per completate/in corso e anno di
 competenza. Ricavo = scaglioni; costo = mesi × stipendio, contratti e parcelle
-(senza ore stimate né costi generali). Se manca un tempo o un contratto la
+(senza ore stimate), più la quota dei costi generali. Se manca un tempo o un contratto la
 commessa sta in «Costi da completare», con scritto che cosa manca, a meno che
 non sia già in perdita.
+
+**Costi generali su ogni commessa**: il totale di *Costi generali* di un anno si
+divide fra tutte le commesse secondo il loro valore, cioè gli scaglioni con
+quell'anno di competenza sul totale degli scaglioni dello studio (una commessa che
+vale il 5% si prende il 5%). La quota si vede in *Costi - redditività* della
+commessa (con il calcolo, anno per anno), nella verifica finale e nel resoconto, ed
+è tolta dal guadagno; costo previsto e finale restano quelli diretti. Se per un
+anno non c'è nessun costo generale scritto la quota è zero e compare un avviso. Le
+spese fatte per una sola commessa non vanno fra i costi generali.
 
 **Quanto** (solo amministrazione): il **tempo** di ciascuno, chiesto sempre
 perché è quello che fa il costo; la **percentuale del lavoro** solo quando c'è
@@ -3297,7 +3307,7 @@ scritto a mano, sotto quello che si ricava da solo.
 **1. Le ore registrate** sulla commessa. Se qualcuno le registra valgono quelle:
 è il dato vero e batte tutto.
 
-**2. Le ore effettive scritte sulla fase**, in *Avanzamento*. Chi le compila sta
+**2. Le ore effettive scritte sulla fase**, in *Avanzamento*, vista *Dettagliata*. Chi le compila sta
 dicendo «questa fase è costata tanto», e il calcolo automatico si fa da parte per
 quella fase. È la via d'uscita quando il calcolo non somiglia a com'è andata
 davvero, e non costringe a registrare le ore una per una — che è esattamente ciò

@@ -184,7 +184,9 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   amministrazione. Commessa completata → `commesseFinite` apre
   `apriVerificaCosti`; le voci (`vociCosto`) devono sempre sommare al costo di
   `esitoCommessa`. Resoconto guadagni/perdite: `resocontoCommesse`; con costi
-  mancanti non si dice «in guadagno» ma «da completare».
+  mancanti non si dice «in guadagno» ma «da completare». Dal guadagno si toglie
+  la quota dei costi generali dell'anno di competenza, in proporzione al valore
+  della commessa (`quotaGenerali`); previsto e finale restano costi diretti.
 - **Anno di costi e redditività** (065): sempre e solo l'anno di competenza
   scritto in Fatturazione, anche per tempi, squadra, parcelle e Rendimento
   (`partiAnni`, in proporzione agli importi se gli anni sono più d'uno). Mai
