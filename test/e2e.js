@@ -2391,7 +2391,7 @@ function launchOpts(){
       S.tab='avanzamento'; go('project'); });
     await p.waitForTimeout(500);
     must(await p.locator('#page [data-selfase]').count()>3,'nessuna casella sulle fasi');
-    must(/per cambiarne lo stato tutte insieme/.test(await p.textContent('#page')),
+    must(/per cambiarne l’avanzamento/.test(await p.textContent('#page')),
          'non spiega a cosa servono le caselle');
     await p.locator('#page [data-selfase]').nth(0).click(); await p.waitForTimeout(250);
     await p.locator('#page [data-selfase]').nth(1).click(); await p.waitForTimeout(250);
@@ -3980,6 +3980,68 @@ function launchOpts(){
       return {db:__DB.commessa_discipline.filter(a=>a.project_id===pid).map(a=>[a.disciplina,a.ruolo,a.profile_id===u].join()), tit:titolare(t).id===u, rig:riguarda(t,u)}; },[DPID,u]);
     must(g.db.join('|')==='strutture,responsabile,true','salvato: '+JSON.stringify(g));
     must(g.tit&&g.rig,'le attività libere della disciplina non sono del responsabile');
+  });
+  await t('copia dalla fatturazione senza discipline: niente doppi responsabili, gli scaglioni prendono la disciplina e la fase mostra l importo',async()=>{
+    const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      const {data}=await SB.from('projects').insert({codice:'TF_01',name:'TF_01_TEMPI',status:'attivo',client:'Rossi',template_key:'vuoto',amount:6000}).select().single(), id=data.id;
+      await SB.from('commessa_fatture').insert([
+        {project_id:id,descrizione:'Verifica lotto uno',imponibile:1000,stato:'incassata',numero_fattura:'T1',data_fattura:'2024-02-01',anno_competenza:2024,ordine:0},
+        {project_id:id,descrizione:'Verifica lotto due',imponibile:2000,stato:'incassata',numero_fattura:'T2',data_fattura:'2025-02-01',anno_competenza:2025,ordine:1},
+        {project_id:id,descrizione:'Direzione lavori',imponibile:3000,stato:'da_emettere',data_prevista:'2025-12-01',anno_competenza:2025,ordine:2}]);
+      const u=activeProfs().filter(x=>x.role!=='viewer').slice(0,2).map(x=>x.id);
+      window.__TF={id,u,costi:JSON.parse(JSON.stringify(__DB.profili_costi))};
+      for(const x of u){ await SB.from('profili_costi').delete().eq('profile_id',x); await SB.from('profili_costi').insert({profile_id:x,stipendio_mensile:2000,valido_dal:'2020-01-01'}); }
+      await loadAll(true); goProject(id,'avanzamento'); return id; });
+    await p.evaluate(()=>{ window.__sbErr=''; const c=console.error; console.error=(...a)=>{ window.__sbErr+=a.map(x=>x&&x.message||x).join(' '); c.apply(console,a); }; });
+    await p.click('[data-act="copiafasi"]'); await p.waitForSelector('#m-copiafasi.show',{timeout:3000});
+    must(await p.evaluate(()=>{ const b=el('mcf-body'); return b.scrollWidth<=b.clientWidth+1&&el('mcf-nome-0').offsetWidth>180&&el('mcf-disc-0').offsetWidth>180; }),'i campi non si leggono');
+    await p.selectOption('#mcf-tutti-disc','architettonica'); await p.selectOption('#mcf-tutti-resp',await p.evaluate(()=>__TF.u[0]));
+    await p.click('#mcf-ok'); await p.waitForTimeout(1200);
+    const g=await p.evaluate(pid=>({ff:fasiOf(pid).map(f=>f.disciplina).join(),d:fattureOf(pid).map(f=>f.disciplina+(f.fase_id?1:0)).join(),
+      r:__DB.commessa_discipline.filter(a=>a.project_id===pid).length,ric:contoDiscipline(pid).map(x=>x.k+x.ricavo).join(),err:window.__sbErr!==null&&window.__sbErr||'',t:el('page').textContent}),pid);
+    must(g.ff==='architettonica,architettonica,architettonica'&&g.d==='architettonica1,architettonica1,architettonica1','fasi e scaglioni: '+JSON.stringify([g.ff,g.d]));
+    must(g.r===1&&g.ric==='architettonica6000'&&!g.err,'responsabile o ricavi: '+g.r+' '+g.ric);
+    must(/1\.000,00/.test(g.t)&&/2\.000,00/.test(g.t),'la fase non mostra l importo');
+  });
+  await t('tempo e responsabile su fase e attività: fanno il costo, anno per anno, senza contare due volte',async()=>{
+    const id=await p.evaluate(async()=>{ const ff=fasiOf(__TF.id); await SB.from('tasks').insert({project_id:__TF.id,commessa_fase_id:ff[1].id,title:'Relazione',status:'da_fare'}); await loadAll(true);
+      const a=S.disc.find(x=>x.project_id===__TF.id); await SB.from('commessa_discipline_costi').insert({assegnazione_id:a.id,mesi:9}); await loadAll(true); S.openGrp.add(ff[1].id); render();
+      return {f:ff.map(x=>x.id),t:S.tasks.find(x=>x.commessa_fase_id===ff[1].id).id}; });
+    must(await p.evaluate(()=>{ const x=anniCommessa(__TF.id).join(), c=contoDiscipline(__TF.id,'').map(y=>y.costo).join(); return x==='2024,2025'&&c==='18000'; }),'il tempo della squadra non resta «anno da indicare»');
+    const scrivi=async(k,v)=>{ await p.fill(`[data-tk="${k}"][data-tq="mesi"]`,v); await p.press(`[data-tk="${k}"][data-tq="mesi"]`,'Tab'); await p.waitForTimeout(350); };
+    must(await p.inputValue(`[data-tk="f:${id.f[0]}"][data-tq="anno"]`)==='2024','anno proposto dallo scaglione');
+    await scrivi('f:'+id.f[0],'0,5');
+    must(await p.evaluate(()=>(document.activeElement.dataset||{}).tq)==='anno','il cursore si perde dopo il salvataggio');
+    await scrivi('f:'+id.f[1],'4');
+    await p.selectOption(`[data-taskresp="${id.t}"]`,await p.evaluate(()=>__TF.u[1])); await p.waitForTimeout(300);
+    await scrivi('t:'+id.t,'1');
+    const g=await p.evaluate(()=>{ const q=a=>contoDiscipline(__TF.id,a).map(x=>[x.ricavo,x.costo]).flat().join(), rr=righeSquadre(__TF.id);
+      return {tutto:q(),a24:q('2024'),a25:q('2025'),senza:q(''),chi:rr.map(x=>x.mesi).join(),cc:costoCommessa(__TF.id).lordo,db:__DB.commessa_tempi.length,t:el('page').textContent}; });
+    must(g.tutto==='6000,3000'&&g.a24==='1000,1000'&&g.a25==='5000,2000'&&g.senza==='','conti per anno: '+JSON.stringify(g));
+    must(g.chi==='0.5,1'&&g.cc===3000&&/Tempo dalle attività: 1 mese/.test(g.t),'persone: '+g.chi+' '+g.cc);
+    await p.evaluate(()=>goProject(__TF.id,'ore')); await p.waitForTimeout(200);
+    await p.click('#conto-anni button[data-annoeco="2024"]'); await p.waitForTimeout(200);
+    must(/— 2024/.test(await p.textContent('#conto-disc'))&&!/6\.000/.test(await p.textContent('#conto-disc')),'il filtro per anno non vale sui riquadri');
+    await p.evaluate(()=>{ apriDisciplina(__TF.id,'architettonica'); });
+    must(await p.evaluate(()=>DS.righe.length===2&&document.querySelectorAll('[data-dsfasi]').length===2),'la squadra non mostra i tempi delle fasi');
+    await p.evaluate(()=>closeM('m-disc'));
+    /* senza un nome il tempo non si salva; un collaboratore non lo vede */
+    const h=await p.evaluate(async()=>{ const r=S.prof.role,v=S.prof.vede_tutto; S.prof.role='collaboratore'; S.prof.vede_tutto=false; goProject(__TF.id,'avanzamento');
+      const x={tk:document.querySelectorAll('[data-tk]').length,chi:document.querySelectorAll('[data-faseresp]').length,el:!!document.querySelector('[data-fasielimina]'),t:/Tempo dalle|1\.000,00/.test(el('page').textContent)};
+      S.prof.role=r; S.prof.vede_tutto=v; render(); return x; });
+    must(!h.tk&&h.chi===3&&!h.t,'collaboratore: '+JSON.stringify(h));
+  });
+  await t('avanzamento semplice: seleziona tutte, percentuale ed eliminazione in blocco',async()=>{
+    await p.evaluate(()=>{ S.vistaFasi='semplice'; goProject(__TF.id,'avanzamento'); }); await p.waitForTimeout(200);
+    await p.click('[data-seltutte]'); await p.fill('#bf-pct','40'); await p.click('[data-fasipct]'); await p.waitForTimeout(700);
+    must(await p.evaluate(()=>fasiOf(__TF.id).every(f=>Number(f.percentuale_esecuzione)===40&&f.stato==='in_corso')&&!S.selFasi.length),'percentuale in blocco');
+    const ids=await p.evaluate(()=>fasiOf(__TF.id).map(f=>f.id));
+    await p.click(`.fs-ck[data-selfase="${ids[0]}"]`); await p.click(`.fs-ck[data-selfase="${ids[1]}"]`); await p.click('[data-fasielimina]'); await p.waitForTimeout(700);
+    const g=await p.evaluate(()=>({f:fasiOf(__TF.id).map(f=>f.id).join(),t:__DB.commessa_tempi.length,s:fattureOf(__TF.id).length}));
+    must(g.f===ids[2]&&g.t===0&&g.s===3,'eliminazione: '+JSON.stringify(g));
+    await p.evaluate(async()=>{ const id=__TF.id; for(const x of ['commessa_fatture','tasks','commessa_fasi','commessa_discipline']) await SB.from(x).delete().eq('project_id',id); await SB.from('projects').delete().eq('id',id);
+      __DB.profili_costi.length=0; __TF.costi.forEach(c=>__DB.profili_costi.push(c)); await loadAll(true); });
+    await p.evaluate(pid=>goProject(pid,'avanzamento'),DPID);
   });
   await t('squadra della disciplina: interni a mesi × stipendio, esterni a contratto, percentuali',async()=>{
     const u=await p.evaluate(async pid=>{ const u=respDisciplina(pid,'strutture');

@@ -11,7 +11,7 @@
     commessa_contratti:[], commessa_fattura_righe:[], commessa_spese:[], costi_generali:[],
     preventivi:[], preventivo_modelli:[], pratiche_catalogo:[],
     studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[],
-    commessa_discipline:[], commessa_discipline_costi:[]
+    commessa_discipline:[], commessa_discipline_costi:[], commessa_tempi:[]
   };
   window.__DB=DB;
   /* Colonne che il database NON ha: simula una migrazione non eseguita, come fa
@@ -44,6 +44,7 @@
     pratiche_catalogo:['chiave','tipo','ordine','procura','attivo'],
     commessa_discipline:['project_id','disciplina','ruolo'],
     commessa_discipline_costi:['assegnazione_id'],
+    commessa_tempi:['project_id','mesi','anno'],
     profili_costi:['profile_id','valido_dal']
   };
   /* VINCOLI DI COERENZA, come li dichiara il database vero. Senza, in
@@ -255,6 +256,12 @@
             return api;
           }
         for(const r of arr){ const v=verificaVincoli(table,r); if(v){ api._err=v; return api; } }
+        /* indici unici della 060 e della 064 */
+        for(const r of arr){
+          const doppio=table==='commessa_discipline'&&r.ruolo==='responsabile'
+              ? DB[table].some(x=>x.ruolo==='responsabile'&&x.project_id===r.project_id&&x.disciplina===r.disciplina)&&'uq_disciplina_responsabile'
+            : table==='commessa_tempi'?DB[table].some(x=>(r.fase_id&&x.fase_id===r.fase_id)||(r.task_id&&x.task_id===r.task_id))&&'uq_tempo':'';
+          if(doppio){ api._err={message:'duplicate key value violates unique constraint "'+doppio+'"'}; return api; } }
         const made=arr.map(x=>Object.assign({id:uid(),created_at:new Date().toISOString()},x));
         /* Replica il trigger trg_chiudi_costo della migrazione 009: inserendo un
            nuovo costo, il periodo aperto precedente si chiude il giorno prima. */
@@ -325,7 +332,9 @@
             if(table==='commessa_contratti') tolti.forEach(c=>ricalcolaImporto(c.project_id));
             if(table==='commessa_fattura_righe') tolti.forEach(r=>ricalcolaImponibile(r.fattura_id));
             /* cascade: tolta la fase se ne vanno le sue attivita', gli scaglioni e le pratiche restano staccati */
-            if(table==='commessa_fasi') tolti.forEach(f=>{ DB.tasks=DB.tasks.filter(t=>t.commessa_fase_id!==f.id);
+            if(table==='tasks') tolti.forEach(t=>{ DB.commessa_tempi=DB.commessa_tempi.filter(x=>x.task_id!==t.id); });
+            if(table==='commessa_fasi') tolti.forEach(f=>{ const att=DB.tasks.filter(t=>t.commessa_fase_id===f.id).map(t=>t.id);
+              DB.commessa_tempi=DB.commessa_tempi.filter(x=>x.fase_id!==f.id&&!att.includes(x.task_id)); DB.tasks=DB.tasks.filter(t=>t.commessa_fase_id!==f.id);
               DB.commessa_fatture.forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; });
               (DB.commessa_pratiche||[]).forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; }); });
             /* cascade della 060: tolta la persona dalla disciplina, via i suoi costi */

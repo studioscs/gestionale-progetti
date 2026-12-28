@@ -81,6 +81,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 60. [`sql/061_riparto_discipline.sql`](sql/061_riparto_discipline.sql) — `commessa_fatture.riparto_discipline`: quanto di uno scaglione è di ogni disciplina, quando la fattura resta una sola
 61. [`sql/062_esecuzione_fasi.sql`](sql/062_esecuzione_fasi.sql) — `commessa_fasi.percentuale_esecuzione`: quanto è eseguita la fase, scritto dal responsabile; compare sugli scaglioni agganciati
 62. [`sql/063_parcelle_solo_amministrazione.sql`](sql/063_parcelle_solo_amministrazione.sql) — le parcelle degli esterni (righe di `time_entries` con un nome in `esterno`) le legge solo chi vede l'economia e le scrive solo l'amministratore
+63. [`sql/064_tempi_fasi.sql`](sql/064_tempi_fasi.sql) — `commessa_tempi`: i mesi lavorati e l'anno di ogni fase o attività; li legge solo chi vede l'economia e li scrive solo l'amministratore
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -790,6 +791,21 @@ stessa disciplina, uno in un mese e l'altro in due, il primo rende il doppio.
 Se in una squadra mancano le percentuali il guadagno si divide in base al tempo
 (o in parti uguali) ed è segnato «da indicare».
 
+**Tempo su ogni fase e attività** (064). In Avanzamento › Semplice ogni fase e
+ogni sua attività ha il **collaboratore responsabile** (lo sceglie lo staff) e,
+per l'amministratore, i **mesi** lavorati con il loro **anno**. Il costo è mesi ×
+stipendio di quel collaboratore. Se le attività hanno un tempo valgono quelle e
+non anche quello della fase; per quella persona e disciplina questi tempi
+prendono il posto dei mesi scritti in «Squadra», dove si leggono «dalle fasi».
+Chi ha un tempo ma non è nella squadra entra lo stesso nei conti.
+
+**Anno per anno.** In «Costi - redditività» della commessa la prima tabella
+divide ricavi, costi e parcelle per anno: scaglioni per anno di **competenza**
+(poi data fattura, poi data prevista), tempi per l'anno scritto accanto,
+parcelle per data. Toccando un anno i riquadri sotto mostrano solo quello. I
+costi scritti nella squadra non hanno un anno: vanno nell'unico anno della
+commessa, o restano «anno da indicare» se ne ha più d'uno.
+
 ### Rendimento dei collaboratori
 
 *Amministrazione → Rendimento* (amministratori e commercialista), con i filtri
@@ -841,7 +857,13 @@ cambiare nome, disciplina e responsabile, o scegliere una fase che c'è già.
 Gli scaglioni di una sola disciplina si agganciano alla fase; quelli divisi fra
 più discipline danno una fase per ciascuna e restano staccati; quelli già
 agganciati non si toccano. Il responsabile scelto diventa anche responsabile
-della disciplina, se non ce n'era uno.
+della disciplina, se non ce n'era uno. Gli scaglioni senza disciplina
+prendono quella scelta nella finestra, così il loro importo entra nei conti; in
+Avanzamento la fase mostra l'importo dei suoi scaglioni (solo amministrazione).
+
+**Più fasi insieme**: in Avanzamento, anche nella vista semplice, si spuntano le
+fasi (o «Seleziona tutte») e si cambia stato, si scrive la percentuale di
+esecuzione o, solo l'amministratore, si eliminano.
 
 **Eliminare una fase** (solo amministrazione): ⚙ sulla fase → «🗑 Elimina
 fase». Se ne vanno le sue attività con i loro messaggi; le ore registrate, gli
