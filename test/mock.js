@@ -256,10 +256,10 @@
             return api;
           }
         for(const r of arr){ const v=verificaVincoli(table,r); if(v){ api._err=v; return api; } }
-        /* indici unici della 060 e della 064 */
+        /* indici unici della 060, 064 e 066 */
         for(const r of arr){
           const doppio=table==='commessa_discipline'&&r.ruolo==='responsabile'
-              ? DB[table].some(x=>x.ruolo==='responsabile'&&x.project_id===r.project_id&&x.disciplina===r.disciplina)&&'uq_disciplina_responsabile'
+              ? DB[table].some(x=>r.fase_id?x.fase_id===r.fase_id&&x.ruolo==='responsabile':!x.fase_id&&x.ruolo==='responsabile'&&x.project_id===r.project_id&&x.disciplina===r.disciplina)&&'uq_disciplina_responsabile'
             : table==='commessa_tempi'?DB[table].some(x=>(r.fase_id&&x.fase_id===r.fase_id)||(r.task_id&&x.task_id===r.task_id))&&'uq_tempo':'';
           if(doppio){ api._err={message:'duplicate key value violates unique constraint "'+doppio+'"'}; return api; } }
         const made=arr.map(x=>Object.assign({id:uid(),created_at:new Date().toISOString()},x));
@@ -335,6 +335,7 @@
             if(table==='tasks') tolti.forEach(t=>{ DB.commessa_tempi=DB.commessa_tempi.filter(x=>x.task_id!==t.id); });
             if(table==='commessa_fasi') tolti.forEach(f=>{ const att=DB.tasks.filter(t=>t.commessa_fase_id===f.id).map(t=>t.id);
               DB.commessa_tempi=DB.commessa_tempi.filter(x=>x.fase_id!==f.id&&!att.includes(x.task_id)); DB.tasks=DB.tasks.filter(t=>t.commessa_fase_id!==f.id);
+              { const via=DB.commessa_discipline.filter(x=>x.fase_id===f.id).map(x=>x.id); DB.commessa_discipline=DB.commessa_discipline.filter(x=>x.fase_id!==f.id); DB.commessa_discipline_costi=DB.commessa_discipline_costi.filter(x=>!via.includes(x.assegnazione_id)); }
               DB.commessa_fatture.forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; });
               (DB.commessa_pratiche||[]).forEach(x=>{ if(x.fase_id===f.id) x.fase_id=null; }); });
             /* cascade della 060: tolta la persona dalla disciplina, via i suoi costi */

@@ -83,6 +83,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 62. [`sql/063_parcelle_solo_amministrazione.sql`](sql/063_parcelle_solo_amministrazione.sql) — le parcelle degli esterni (righe di `time_entries` con un nome in `esterno`) le legge solo chi vede l'economia e le scrive solo l'amministratore
 63. [`sql/064_tempi_fasi.sql`](sql/064_tempi_fasi.sql) — `commessa_tempi`: i mesi lavorati di ogni fase o attività; li legge solo chi vede l'economia e li scrive solo l'amministratore
 64. [`sql/065_tempi_anno_di_competenza.sql`](sql/065_tempi_anno_di_competenza.sql) — l'anno dei tempi non si scrive più: vale quello di competenza degli scaglioni
+65. [`sql/066_squadra_fasi.sql`](sql/066_squadra_fasi.sql) — `commessa_discipline.fase_id`: la squadra propria di una fase, diversa da quella della disciplina
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -776,6 +777,18 @@ Utenti); ogni disciplina ha il suo **responsabile di fase**, scelto dalla sua ri
 «👥 Squadra» i collaboratori, dello studio o esterni. Chi ha una disciplina
 vede la commessa; le attività non assegnate sono del responsabile di fase o,
 se manca, di quello di disciplina.
+
+**Squadra della disciplina o della fase** (066). La squadra della disciplina
+vale per tutte le sue fasi («✓ uguale per tutte le fasi»). Con «👥 Squadra»
+accanto a una fase si sceglie **Come la disciplina** o **Squadra propria di
+questa fase**: responsabile, più collaboratori, esterni, ognuno con mesi,
+percentuale o contratto. Il guadagno degli scaglioni di quella fase va alla sua
+squadra; mesi e contratti della disciplina valgono per le altre fasi e i due si
+sommano (se tutte le fasi hanno una squadra propria, quelli della disciplina non
+contano). «⇊ Applica a tutte le fasi» riporta tutte alla squadra della
+disciplina, cancellando quelle proprie (solo amministratore, con conferma).
+Cambiando il responsabile della disciplina lo seguono anche le fasi su cui era
+scritto lo stesso nome.
 
 **Quanto** (solo amministrazione): il **tempo** di ciascuno, chiesto sempre
 perché è quello che fa il costo; la **percentuale del lavoro** solo quando c'è

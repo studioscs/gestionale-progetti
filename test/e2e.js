@@ -4040,6 +4040,41 @@ function launchOpts(){
       S.prof.role=r; S.prof.vede_tutto=v; render(); return x; });
     must(!h.tk&&h.chi===3&&!h.t,'collaboratore: '+JSON.stringify(h));
   });
+  await t('squadra propria di una fase: distinguere, conti separati, poi applicare a tutte la squadra della disciplina',async()=>{
+    const id=await p.evaluate(async()=>{ const u=__TF.u, {data}=await SB.from('projects').insert({codice:'SQ_01',name:'SQ_01_SQUADRE',status:'attivo',client:'Rossi',template_key:'vuoto'}).select().single(), pid=data.id;
+      const {data:ff}=await SB.from('commessa_fasi').insert([1,2,3].map(i=>({project_id:pid,fase_key:'sq'+i,nome:'Lotto '+i,disciplina:'architettonica',ordine:i,stato:'non_avviata',responsabile_id:i===1?u[0]:null}))).select();
+      await SB.from('commessa_fatture').insert(ff.map((f,i)=>({project_id:pid,fase_id:f.id,disciplina:'architettonica',descrizione:'Lotto '+(i+1),imponibile:1000*(i+1),stato:'da_emettere',anno_competenza:i?2025:2024,ordine:i})));
+      const {data:dd}=await SB.from('commessa_discipline').insert([{project_id:pid,disciplina:'architettonica',ruolo:'responsabile',profile_id:u[0]},{project_id:pid,disciplina:'architettonica',ruolo:'collaboratore',profile_id:u[1]}]).select();
+      await SB.from('commessa_discipline_costi').insert(dd.map(a=>({assegnazione_id:a.id,percentuale:50,mesi:1}))); await loadAll(true); S.vistaFasi='semplice'; goProject(pid,'avanzamento'); window.__SQ={pid,f:ff.map(x=>x.id)}; return __SQ; });
+    must(/uguale per tutte le fasi/.test(await p.textContent('.ds-h')),'non dice che è uguale per tutte');
+    await p.click(`[data-squadrafase="${id.f[2]}"]`); await p.waitForSelector('#m-disc.show',{timeout:3000});
+    must(/Questa fase segue la squadra della disciplina/.test(await p.textContent('#mdi-body')),'non dice che segue la disciplina');
+    await p.click('[data-dspropria="1"]');
+    must(await p.evaluate(()=>DS.righe.map(x=>[x.profile_id===__TF.u[0]?0:1,x.mesi,x.percentuale].join()).join('|'))==='0,,50|1,,50','squadra proposta');
+    await p.fill('[data-dsi="0"][data-k="mesi"]','0.5'); await p.fill('[data-dsi="0"][data-k="percentuale"]','40');
+    await p.selectOption('[data-dsi="1"][data-k="tipo"]','esterno'); await p.fill('[data-dsi="1"][data-k="esterno"]','Studio Lotto'); await p.fill('[data-dsi="1"][data-k="costo_contratto"]','800'); await p.fill('[data-dsi="1"][data-k="percentuale"]','60');
+    must(/3\.000,00/.test(await p.textContent('#mdi-tot')),'ricavo della fase');
+    await p.click('#mdi-ok'); await p.waitForTimeout(700);
+    const conti=()=>p.evaluate(()=>{ const pid=__SQ.pid; return {r:righeSquadre(pid).map(x=>[x.quota,x.mesi,x.costo].join()).join('|'),c:contoDiscipline(pid)[0].costo,
+      anni:r2(['2024','2025',''].reduce((t,a)=>t+contoDiscipline(pid,a).reduce((n,x)=>n+x.costo,0),0)),q25:r2(righeSquadre(pid,null,'2025').reduce((n,x)=>n+x.quota,0)),lordo:costoCommessa(pid).lordo,t:el('page').textContent,
+      f:fasiOf(pid).map(f=>f.responsabile_id===__TF.u[0]?1:f.responsabile_id?2:0).join(''),n:__DB.commessa_discipline.filter(a=>a.project_id===pid).length,cn:__DB.commessa_discipline_costi.length}; });
+    let g=await conti();
+    must(g.r==='2700,1.5,3000|1500,1,2000|1800,0,800'&&g.c===5800&&g.anni===5800&&g.q25===5000&&g.lordo===5800,'conti separati: '+JSON.stringify(Object.assign({},g,{t:''})));
+    must(/Studio Lotto \(esterno\) 800,00/.test(g.t)&&/Squadra propria/.test(g.t)&&/1 diversa/.test(g.t),'la riga non mostra la squadra della fase');
+    /* un collaboratore vede i nomi, non mesi e contratti */
+    const h=await p.evaluate(()=>{ const r=S.prof.role,v=S.prof.vede_tutto; S.prof.role='collaboratore'; S.prof.vede_tutto=false; goProject(__SQ.pid,'avanzamento'); const t=el('page').textContent, u=!!document.querySelector('[data-uniforma]'); apriSquadraFase(__SQ.f[2]);
+      const m=el('mdi-body').innerHTML, b=document.querySelector('[data-dspropria="0"]').disabled; closeM('m-disc'); S.prof.role=r; S.prof.vede_tutto=v; render(); return {ok:/Studio Lotto/.test(t)&&!/800,00|0,5 mesi/.test(t),u,m:!/costo_contratto|data-k="mesi"/.test(m),b}; });
+    must(h.ok&&!h.u&&h.m&&h.b,'collaboratore: '+JSON.stringify(h));
+    /* cambia il responsabile della disciplina: la fase con lo stesso nome lo segue, quella con squadra propria no */
+    await p.evaluate(async()=>{ await SB.from('commessa_discipline').delete().eq('project_id',__SQ.pid).eq('ruolo','collaboratore').eq('profile_id',__TF.u[1]); await loadAll(true); await setResponsabileDisc(__SQ.pid,'architettonica',__TF.u[1]); });
+    must(await p.evaluate(()=>fasiOf(__SQ.pid).map(f=>respFase(f)===__TF.u[1]?1:0).join(''))==='110','il responsabile della disciplina non passa alle fasi');
+    await p.click('[data-uniforma="architettonica"]'); await p.waitForTimeout(700); g=await conti();
+    must(g.f==='000'&&g.n===1&&/uguale per tutte le fasi/.test(g.t)&&await p.evaluate(()=>fasiOf(__SQ.pid).every(f=>respFase(f)===__TF.u[1])),'applica a tutte: '+g.f+' '+g.n);
+    /* eliminando la fase se ne va la sua squadra */
+    await p.evaluate(async()=>{ await SB.from('commessa_discipline').insert({project_id:__SQ.pid,disciplina:'architettonica',ruolo:'responsabile',profile_id:__TF.u[0],fase_id:__SQ.f[0]}); await SB.from('commessa_fasi').delete().eq('id',__SQ.f[0]); });
+    must(await p.evaluate(()=>!__DB.commessa_discipline.some(a=>a.fase_id===__SQ.f[0])),'squadra di una fase eliminata');
+    await p.evaluate(async()=>{ const id=__SQ.pid; for(const x of ['commessa_fatture','commessa_fasi','commessa_discipline']) await SB.from(x).delete().eq('project_id',id); await SB.from('projects').delete().eq('id',id); await loadAll(true); });
+  });
   await t('avanzamento semplice: seleziona tutte, percentuale ed eliminazione in blocco',async()=>{
     await p.evaluate(()=>{ S.vistaFasi='semplice'; goProject(__TF.id,'avanzamento'); }); await p.waitForTimeout(200);
     await p.click('[data-seltutte]'); await p.fill('#bf-pct','40'); await p.click('[data-fasipct]'); await p.waitForTimeout(700);

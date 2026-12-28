@@ -394,6 +394,8 @@ tbody tr:hover td { background:#f0f4f9; }
 .ds-t { flex:1 1 220px; min-width:0; font-weight:700; font-size:14px; color:var(--navy); }
 .ds-s { display:block; font-weight:400; font-size:11.5px; color:var(--mut); margin-top:1px; }
 .ds-r { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--mut); }
+.ds-u { font-size:11.5px; color:var(--grn); }
+.fs-sq { color:var(--text); }
 .ds-r select.fc { width:auto; max-width:190px; padding:5px 8px; font-size:12.5px; }
 .ds > .card { border-radius:0 0 8px 8px; border-top:none; }
 .ds-p { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; padding:10px 0; border-bottom:1px solid var(--bord); }
@@ -2006,7 +2008,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.28.4';
+const VERSIONE = '2026.12.28.5';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -3782,7 +3784,7 @@ function titolare(t) {
   if (t.assignee_id)     return { id: t.assignee_id,     viaFase: false };
   if (t.responsabile_id) return { id: t.responsabile_id, viaFase: false };
   const f = faseDi(t.commessa_fase_id);
-  const r = f && (f.responsabile_id || respDisciplina(f.project_id, discFase(f)));
+  const r = respFase(f);
   return r ? { id: r, viaFase: true } : null;
 }
 const inCarico = t => !!titolare(t);
@@ -3798,7 +3800,7 @@ function riguarda(t, uid) {
   if (!uid) return true;
   if (t.assignee_id === uid || t.responsabile_id === uid) return true;
   const f = faseDi(t.commessa_fase_id);
-  return !!(f && (f.responsabile_id || respDisciplina(f.project_id, discFase(f))) === uid);
+  return !!f && respFase(f) === uid;
 }
 const activeProfs = () => S.profs.filter(p => p.attivo !== false);
 
@@ -9108,11 +9110,20 @@ function rProforme() {
    ciascuno: divide i ricavi, non cambia il costo.
    =========================================================================== */
 const GIORNI_MESE = 21;
-const discDi = (pid, k) => S.disc.filter(a => a.project_id === pid && (k === undefined || a.disciplina === k));
-const respDisciplinaRiga = (pid, k) => S.disc.find(a => a.project_id === pid && a.disciplina === k && a.ruolo === 'responsabile') || null;
+/* La squadra della disciplina (senza fase) vale per tutte le sue fasi, tranne
+   quelle che ne hanno una propria (066): li' contano solo le persone, i mesi e
+   i contratti della fase. */
+const discDi = (pid, k) => S.disc.filter(a => a.project_id === pid && !a.fase_id && (k === undefined || a.disciplina === k));
+const respDisciplinaRiga = (pid, k) => S.disc.find(a => a.project_id === pid && !a.fase_id && a.disciplina === k && a.ruolo === 'responsabile') || null;
 const respDisciplina = (pid, k) => { const a = k ? respDisciplinaRiga(pid, k) : null; return a ? a.profile_id || null : null; };
-/* Chi esegue la fase: il suo responsabile, altrimenti quello della disciplina */
-const respFase = f => f ? f.responsabile_id || respDisciplina(f.project_id, discFase(f)) : null;
+const squadraFase = fid => fid ? S.disc.filter(a => a.fase_id === fid).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile')) : [];
+const fasiConSquadra = (pid, k) => fasiOf(pid).filter(f => (discFase(f) || '') === k && squadraFase(f.id).length);
+/* La squadra della disciplina serve finche' c'e' almeno una fase che la segue */
+const squadraVale = (pid, k) => { const ff = fasiOf(pid).filter(f => (discFase(f) || '') === k); return !ff.length || ff.some(f => !squadraFase(f.id).length); };
+/* Chi esegue la fase: il responsabile della sua squadra, poi quello scritto
+   sulla fase, altrimenti quello della disciplina */
+const respFase = f => { if (!f) return null; const a = S.disc.find(x => x.fase_id === f.id && x.ruolo === 'responsabile');
+  return (a && a.profile_id) || f.responsabile_id || respDisciplina(f.project_id, discFase(f)); };
 /* Quanto e' eseguita una fase (062): la percentuale scritta dal responsabile;
    se manca, le attivita' obbligatorie fatte; completata = 100. E' quella che
    compare sugli scaglioni di fatturazione agganciati alla fase. */
@@ -9155,16 +9166,29 @@ function tempiCommessa(pid) {
     return { f, t, k: discFase(f) || '', uid: (t && t.assignee_id) || respFase(f) || null, mesi: Number(x.mesi) };
   }).filter(Boolean);
   const conAttivita = new Set(righe.filter(x => x.t).map(x => x.f.id));
-  return righe.filter(x => x.t || !conAttivita.has(x.f.id));
+  const out = righe.filter(x => { x.propria = !!squadraFase(x.f.id).length; return x.t || (!conAttivita.has(x.f.id) && !x.propria); });
+  /* fasi con la loro squadra: i mesi di ognuno, se non ha gia' i tempi delle attivita' */
+  fasiOf(pid).forEach(f => squadraFase(f.id).forEach(a => {
+    if (!a.profile_id || out.some(x => x.t && x.f.id === f.id && x.uid === a.profile_id)) return;
+    const mesi = mesiInFase(f, a); if (mesi) out.push({ f, t: null, k: discFase(f) || '', uid: a.profile_id, mesi, propria: true }); }));
+  return out;
 }
+/* I mesi scritti per una persona nella squadra della fase; per il responsabile
+   vale anche il tempo che era scritto accanto alla fase */
+const mesiInFase = (f, a) => Number(costiAssegnato(a).mesi) || (a.ruolo === 'responsabile' ? Number((tempoRiga('f', f.id) || {}).mesi) : 0) || 0;
 /* La squadra di una disciplina, con anche chi ha un tempo nelle fasi e nella
    squadra non e' scritto (righe «virtuali»: servono solo ai conti) */
 function squadraDi(pid, k) {
-  const scritti = discDi(pid, k), out = scritti.slice(), visti = {};
-  tempiCommessa(pid).forEach(x => { const c = x.k + '|' + x.uid;
-    if ((k !== undefined && x.k !== k) || visti[c]) return; visti[c] = 1;
-    if (!scritti.some(a => a.disciplina === x.k && a.profile_id === x.uid))
-      out.push({ id: 'v:' + pid + '|' + c, project_id: pid, disciplina: x.k, ruolo: 'collaboratore', profile_id: x.uid, esterno: null, virtuale: true }); });
+  const scritti = discDi(pid, k).filter(a => squadraVale(pid, a.disciplina)), out = scritti.slice(), visti = {}, tt = tempiCommessa(pid);
+  const virtuale = (kk, uid) => { const c = kk + '|' + uid;
+    if ((k !== undefined && kk !== k) || visti[c]) return; visti[c] = 1;
+    if (!scritti.some(a => a.disciplina === kk && a.profile_id === uid))
+      out.push({ id: 'v:' + pid + '|' + c, project_id: pid, disciplina: kk, ruolo: 'collaboratore', profile_id: uid, esterno: null, virtuale: true,
+        soloFasi: !tt.some(x => x.k === kk && x.uid === uid && !x.propria) }); };
+  tt.forEach(x => virtuale(x.k, x.uid));
+  fasiOf(pid).forEach(f => squadraFase(f.id).forEach(a => { const kk = discFase(f) || '';
+    if (a.profile_id) virtuale(kk, a.profile_id);
+    else if (k === undefined || kk === k) out.push(Object.assign({}, a, { disciplina: kk, soloFasi: true })); }));
   return out;
 }
 const tempiPersona = (pid, k, uid) => uid === undefined ? [] : tempiCommessa(pid).filter(x => x.k === k && x.uid === uid);
@@ -9186,12 +9210,12 @@ function anniCommessa(pid) {
    competenza degli scaglioni della fase, in proporzione agli importi. Una fase
    senza scaglioni suoi segue quelli della disciplina, poi della commessa. */
 function partiAnni(pid, k, f) {
-  const tutti = scaglioniConto(pid), peso = (ss, kk) => { const p = {}; let t = 0;
+  const tutti = scaglioniConto(pid), liberi = f || k === undefined ? tutti : tutti.filter(x => !squadraFase(x.fase_id).length), peso = (ss, kk) => { const p = {}; let t = 0;
     ss.forEach(x => anniScaglione(x).forEach(a => { const q = quoteDiscipline(x, a);
       const v = Math.max(0, kk === undefined ? Object.keys(q).reduce((n, y) => n + q[y], 0) : q[kk] || 0); if (v) { p[a] = (p[a] || 0) + v; t += v; } }));
     if (!t) return null;
     Object.keys(p).forEach(a => p[a] /= t); return p; };
-  return (f && peso(tutti.filter(x => x.fase_id === f.id))) || (k !== undefined && peso(tutti, k)) || peso(tutti) || { '': 1 };
+  return (f && peso(tutti.filter(x => x.fase_id === f.id))) || (k !== undefined && (peso(liberi, k) || peso(tutti, k))) || peso(tutti) || { '': 1 };
 }
 /* Divide un numero fra gli anni senza perdere un centesimo */
 function dividiAnni(v, parti) {
@@ -9224,23 +9248,33 @@ function avvisoCompetenza(ff, conCommessa) {
 function costoAssegnato(a, anno) {
   const c = costoAssegnatoTutto(a);
   if (anno === undefined) return c;
-  const parti = c.anni || !(c.costo || c.mesi) ? {} : partiAnni(a.project_id, a.disciplina);
+  const parti = c.anni || !(c.costo || c.mesi) ? {} : partiAnni(a.project_id, a.disciplina, a.fase_id ? byId(S.fasi, a.fase_id) : null);
   const y = c.anni ? c.anni[anno] : parti[anno] ? { costo: dividiAnni(c.costo, parti)[anno], mesi: dividiAnni(c.mesi, parti)[anno] } : null;
   return { costo: y ? y.costo : 0, mesi: y ? y.mesi : 0, manca: !!y && c.manca, senzaTempo: c.senzaTempo, daFasi: c.daFasi };
 }
 function costoAssegnatoTutto(a) {
   const c = costiAssegnato(a);
   if (a.esterno) return { costo: r2(c.costo_contratto || 0), mesi: 0, manca: false };
-  const tt = a.virtuale || a.profile_id ? tempiPersona(a.project_id, a.disciplina, a.profile_id) : [];
-  if (tt.length) {
-    /* la stessa persona scritta due volte nella squadra: si conta una volta */
-    const prima = a.virtuale ? a : discDi(a.project_id, a.disciplina).find(x => x.profile_id === a.profile_id);
-    return prima && prima.id !== a.id ? { costo: 0, mesi: 0, manca: false, anni: {}, daFasi: true } : costoTempi(tt);
-  }
-  const mesi = Number(c.mesi) || 0;
-  if (!mesi) return { costo: 0, mesi: 0, manca: false, senzaTempo: !!a.profile_id };
-  const m = a.profile_id ? costoMensile(a.profile_id, dataDisciplina(a.project_id, a.disciplina)) : null;
-  return { costo: m ? r2(mesi * m.importo) : 0, mesi, manca: !m };
+  const pid = a.project_id, k = a.disciplina, tt = a.virtuale || a.profile_id ? tempiPersona(pid, k, a.profile_id) : [];
+  /* la stessa persona scritta due volte nella squadra: i tempi si contano una volta */
+  const prima = a.virtuale ? a : discDi(pid, k).find(x => x.profile_id === a.profile_id), primo = !prima || prima.id === a.id;
+  /* in una fase con squadra propria c'e' il nome ma non il tempo */
+  const buco = primo && !!a.profile_id && fasiConSquadra(pid, k).some(f => squadraFase(f.id).some(y => y.profile_id === a.profile_id) && !tt.some(x => x.f.id === f.id));
+  if (tt.some(x => !x.propria)) return primo ? Object.assign(costoTempi(tt), { senzaTempo: buco }) : { costo: 0, mesi: 0, manca: false, anni: {}, daFasi: true };
+  /* i mesi della squadra valgono per le fasi che la seguono; quelli delle fasi
+     con squadra propria si aggiungono */
+  const mesi = Number(c.mesi) || 0, m = mesi && a.profile_id ? costoMensile(a.profile_id, dataDisciplina(pid, k)) : null;
+  const base = { costo: m ? r2(mesi * m.importo) : 0, mesi, manca: !!mesi && !m, senzaTempo: buco || (!mesi && !!a.profile_id && !(a.virtuale && tt.length)) };
+  if (!tt.length || !primo) return base;
+  const t = costoTempi(tt);
+  if (mesi) { const parti = partiAnni(pid, k), cc = dividiAnni(base.costo, parti), mm = dividiAnni(mesi, parti);
+    Object.keys(parti).forEach(y => { const z = t.anni[y] = t.anni[y] || { mesi: 0, costo: 0 }; z.mesi = r2(z.mesi + mm[y]); z.costo = r2(z.costo + cc[y]); }); }
+  return { costo: r2(base.costo + t.costo), mesi: r2(mesi + t.mesi), manca: base.manca || t.manca, anni: t.anni, senzaTempo: base.senzaTempo };
+}
+/* Quanto valgono gli scaglioni di una fase, per la sua disciplina */
+function ricavoFase(f, anno) {
+  const k = discFase(f) || '';
+  return r2(S.fatture.filter(x => x.fase_id === f.id && x.stato !== 'annullata').reduce((t, x) => t + (quoteDiscipline(x, anno)[k] || 0), 0));
 }
 /* Di quali discipline e' uno scaglione, e per quanto (imponibile):
    - se e' stato diviso nei conti (riparto_discipline) valgono quelle quote, in
@@ -9359,13 +9393,27 @@ function righeSquadre(pid, ricavi, anno) {
   const ric = ricavi || ricaviDiscipline(pid, anno), out = [], tutta = squadraDi(pid);
   Array.from(new Set(tutta.map(a => a.disciplina))).sort((a, b) => discOrd(a) - discOrd(b)).forEach(k => {
     const aa = tutta.filter(a => a.disciplina === k).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile'));
-    const { parti, provvisoria } = partiSquadra(aa.map(a => ({ percentuale: costiAssegnato(a).percentuale, mesi: costoAssegnato(a).mesi }))), fin = finitaDisciplina(pid, k);
+    const fin = finitaDisciplina(pid, k);
     /* i soldi senza disciplina non sono di nessuno: qui conta solo il tempo */
     const ricavo = k ? (ric[k] || { ricavo: 0 }).ricavo : 0;
-    aa.forEach((a, i) => { const c = costoAssegnato(a, anno), quota = r2(ricavo * parti[i]);
-      out.push({ pid, k, a, uid: a.profile_id || null, nome: nomeAssegnato(a), squadra: aa.length, parte: parti[i], provvisoria,
-        ricavo, quota, mesi: c.mesi, costo: c.costo, manca: c.manca, senzaTempo: !!c.senzaTempo,
-        alMese: c.mesi ? r2(quota / c.mesi) : null, finita: fin.finita, data: fin.data }); });
+    /* il guadagno delle fasi con squadra propria va a quella squadra, il resto
+       a quella della disciplina; poi una riga sola per persona */
+    const chiave = a => a.profile_id ? 'u' + a.profile_id : a.esterno ? 'e' + a.esterno.trim().toLowerCase() : a.id;
+    const quote = {}, parteBase = {}; let provvisoria = false;
+    const dividi = (membri, soldi, mesiDi, base) => { if (!membri.length) return;
+      const x = partiSquadra(membri.map(a => ({ percentuale: costiAssegnato(a).percentuale, mesi: mesiDi(a) })));
+      if (soldi || (base && !ricavo)) provvisoria = provvisoria || x.provvisoria;
+      membri.forEach((a, i) => { const c = chiave(a); quote[c] = (quote[c] || 0) + soldi * x.parti[i]; if (base) parteBase[c] = (parteBase[c] || 0) + x.parti[i]; }); };
+    const proprie = fasiConSquadra(pid, k).map(f => ({ f, r: k ? ricavoFase(f, anno) : 0 }));
+    proprie.forEach(x => dividi(squadraFase(x.f.id), x.r, a => { const t = tempiPersona(pid, k, a.profile_id || undefined).filter(y => y.f.id === x.f.id); return t.reduce((n, y) => n + y.mesi, 0); }));
+    dividi(aa.filter(a => !a.soloFasi), r2(ricavo - proprie.reduce((t, x) => t + x.r, 0)), a => {
+      const t = tempiPersona(pid, k, a.profile_id || undefined).filter(y => !y.propria); return t.length ? t.reduce((n, y) => n + y.mesi, 0) : Number(costiAssegnato(a).mesi) || 0; }, true);
+    const persone = Array.from(new Set(aa.map(chiave)));
+    persone.forEach(q => { const rr = aa.filter(a => chiave(a) === q), cc = rr.map(a => costoAssegnato(a, anno)), som = n => r2(cc.reduce((t, c) => t + c[n], 0));
+      const mesi = som('mesi'), quota = r2(quote[q] || 0);
+      out.push({ pid, k, a: rr[0], uid: rr[0].profile_id || null, nome: nomeAssegnato(rr[0]), squadra: persone.length, parte: ricavo ? quota / ricavo : parteBase[q] || 0, provvisoria,
+        ricavo, quota, mesi, costo: som('costo'), manca: cc.some(c => c.manca), senzaTempo: cc.some(c => c.senzaTempo),
+        alMese: mesi ? r2(quota / mesi) : null, finita: fin.finita, data: fin.data }); });
   });
   return out;
 }
@@ -9717,6 +9765,9 @@ function testataDisciplina(pid, k, fasi) {
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : '') + ' · non sono di una disciplina; con ⚙ sulla fase se ne può scegliere una</span></span>'
       + '<span class="ds-r">Responsabile di commessa <b>' + (ow ? esc(un(ow)) : 'da indicare') + '</b></span></div>'; }
   const conto = vedeEco() ? contoDiscipline(pid).find(x => x.k === k) : null;
+  const div = fasi.filter(faseDiversa), prop = fasi.filter(f => squadraFase(f.id).length).length;
+  const uni = !canW() || !fasi.length || !rr ? '' : !div.length ? '<span class="ds-u" title="Responsabile e squadra della disciplina valgono per ogni fase">✓ uguale per tutte le fasi</span>'
+    : isAd() || !prop ? '<button class="btn btn-xs" data-uniforma="' + k + '" title="Applica responsabile e squadra della disciplina a tutte le sue fasi">⇊ Applica a tutte le fasi (' + div.length + (div.length === 1 ? ' diversa' : ' diverse') + ')</button>' : '';
   return '<div class="ds-h"><span class="ds-t">' + i.ic + ' ' + esc(i.l) + (i.dett ? ' <span style="font-weight:400">(' + esc(i.d) + ')</span>' : '') + '<span class="ds-s">'
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : 'nessuna fase')
       + (dal || al ? ' · ' + (dal ? 'dal ' + fdate(dal) : '') + (al ? ' al ' + fdate(al) : '') : '')
@@ -9728,7 +9779,7 @@ function testataDisciplina(pid, k, fasi) {
           + activeProfs().concat(rr && rr.profile_id && !activeProfs().some(u => u.id === rr.profile_id) ? S.profs.filter(u => u.id === rr.profile_id) : [])
             .map(u => '<option value="' + u.id + '"' + (rr && rr.profile_id === u.id ? ' selected' : '') + '>' + esc(u.full_name) + '</option>').join('') + '</select>'
         : '<b>' + (rr ? esc(nomeAssegnato(rr)) : 'da indicare') + '</b>') + '</span>'
-    + '<button class="btn btn-xs" data-disc="' + k + '" title="Responsabile, collaboratori interni ed esterni' + (vedeEco() ? ', percentuali e costi' : '') + '">👥 Squadra</button></div>';
+    + '<button class="btn btn-xs" data-disc="' + k + '" title="Responsabile, collaboratori interni ed esterni' + (vedeEco() ? ', percentuali e costi' : '') + '">👥 Squadra</button>' + uni + '</div>';
 }
 /* Le sezioni con le loro fasi; «riga» disegna una fase */
 function fasiASezioni(pid, riga, involucro) {
@@ -9742,6 +9793,30 @@ function fasiASezioni(pid, riga, involucro) {
 const chipDisciplina = f => { const i = S.ordineFasi === 'cronologico' && discInfo(discFase(f));
   return i ? '<span class="chip chip-n">' + i.ic + ' ' + esc(i.l) + '</span>' : ''; };
 
+/* Una fase e' «diversa» se ha una squadra sua o un responsabile che non e'
+   quello della disciplina */
+const faseDiversa = f => squadraFase(f.id).length > 0 || (!!f.responsabile_id && f.responsabile_id !== respDisciplina(f.project_id, discFase(f)));
+/* Applica a tutte le fasi della disciplina il suo responsabile e la sua squadra */
+async function uniformaFasi(pid, k) {
+  if (!canW()) return;
+  const ff = fasiOf(pid).filter(f => discFase(f) === k && faseDiversa(f)), righe = ff.reduce((a, f) => a.concat(squadraFase(f.id)), []);
+  if (!ff.length || (righe.length && !isAd())) return;
+  const squadra = discDi(pid, k).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile')).map(nomeAssegnato).join(', ');
+  if (!confirm('Applico a tutte le fasi di «' + discNome(k) + '» la squadra della disciplina: ' + squadra + '.\n\nCambiano:\n'
+    + ff.slice(0, 12).map(f => '• ' + f.nome.slice(0, 80)).join('\n') + (ff.length > 12 ? '\n… e altre ' + (ff.length - 12) : '')
+    + (righe.length ? '\n\nSi cancellano le squadre proprie di queste fasi, con i loro mesi, percentuali e contratti.' : '') + '\n\nProcedo?')) return;
+  if (righe.length) { const { error } = await SB.from('commessa_discipline').delete().in('id', righe.map(a => a.id)); if (error) return sbErr(error, 'squadra delle fasi'); }
+  const { error } = await SB.from('commessa_fasi').update({ responsabile_id: null }).in('id', ff.map(f => f.id));
+  await loadAll(true); render(); if (error) return sbErr(error, 'responsabile delle fasi');
+  toast('Squadra applicata a tutte le fasi', 'success');
+}
+/* Cambiato il responsabile della disciplina, lo seguono anche le fasi su cui
+   era scritto lo stesso nome */
+async function seguiResponsabile(pid, k, vecchio, nuovo) {
+  if (!vecchio || vecchio === nuovo) return;
+  const ids = fasiOf(pid).filter(f => discFase(f) === k && f.responsabile_id === vecchio && !squadraFase(f.id).length).map(f => f.id);
+  if (ids.length) { const { error } = await SB.from('commessa_fasi').update({ responsabile_id: null }).in('id', ids); if (error) sbErr(error, 'responsabile delle fasi'); }
+}
 async function setResponsabileDisc(pid, k, uid) {
   const rr = respDisciplinaRiga(pid, k);
   let r;
@@ -9753,33 +9828,65 @@ async function setResponsabileDisc(pid, k, uid) {
   } else if (rr) r = await SB.from('commessa_discipline').update({ profile_id: uid, esterno: null }).eq('id', rr.id);
   else if (uid) r = await SB.from('commessa_discipline').insert({ project_id: pid, disciplina: k, ruolo: 'responsabile', profile_id: uid, created_by: S.me.id });
   if (r && r.error) return sbErr(r.error, 'responsabile di disciplina');
+  if (uid) await seguiResponsabile(pid, k, rr && rr.profile_id, uid);
   await loadAll(true); render();
   toast(uid ? un(uid) + ' è responsabile di «' + discNome(k) + '»' : 'Responsabile tolto', 'success');
 }
 
 /* --- LA FINESTRA DELLA SQUADRA ------------------------------------------- */
 let DS = null;
+const rigaSquadra = (a, ruolo) => { const c = a ? costiAssegnato(a) : {}; return { id: a ? a.id : undefined, ruolo: a ? a.ruolo : ruolo || 'collaboratore', tipo: a && a.esterno ? 'esterno' : 'interno',
+  profile_id: (a && a.profile_id) || '', esterno: (a && a.esterno) || '', percentuale: c.percentuale ?? '', mesi: c.mesi ?? '', costo_contratto: c.costo_contratto ?? '' }; };
+/* La squadra di una fase: o segue quella della disciplina, o ne ha una sua */
+function apriSquadraFase(fid) {
+  const f = byId(S.fasi, fid); if (!f) return;
+  const mie = squadraFase(fid);
+  DS = { pid: f.project_id, k: discFase(f) || '', fid, propria: mie.length > 0, righe: mie.map(a => rigaSquadra(a)) };
+  if (mie.length) { const r = DS.righe.find(x => x.ruolo === 'responsabile');
+    if (!r) DS.righe.unshift(rigaSquadra(null, 'responsabile'));
+    else if (r.mesi === '') r.mesi = mesiInFase(f, mie.find(a => a.id === r.id)) || ''; }
+  el('mdi-t').textContent = 'Squadra della fase «' + f.nome.slice(0, 90) + '»';
+  el('mdi-ok').style.display = canW() ? 'inline-flex' : 'none';
+  disegnaDisciplina(); openM('m-disc');
+}
+/* «Squadra propria»: si parte da chi c'e' nella disciplina, senza i mesi */
+function sceglieSquadraPropria(si) {
+  DS.propria = si;
+  if (si && !DS.righe.length) {
+    const f = byId(S.fasi, DS.fid), rd = respDisciplinaRiga(DS.pid, DS.k), uid = respFase(f), stesso = rd && (rd.esterno ? !f.responsabile_id : rd.profile_id === uid);
+    const da = a => Object.assign(rigaSquadra(a), { id: undefined, mesi: '', costo_contratto: '' });
+    const resp = stesso ? da(rd) : Object.assign(rigaSquadra(null, 'responsabile'), { profile_id: uid || '' });
+    resp.mesi = (tempoRiga('f', DS.fid) || {}).mesi || '';
+    DS.righe = [resp].concat(discDi(DS.pid, DS.k).filter(a => a.ruolo !== 'responsabile' && (!a.profile_id || a.profile_id !== resp.profile_id)).map(da));
+    if (!stesso) DS.righe.forEach(x => x.percentuale = '');
+  }
+  disegnaDisciplina();
+}
 function apriDisciplina(pid, k) {
   if (!discInfo(k)) return;
-  const una = a => { const c = costiAssegnato(a); return { id: a.id, ruolo: a.ruolo, tipo: a.esterno ? 'esterno' : 'interno',
-    profile_id: a.profile_id || '', esterno: a.esterno || '', percentuale: c.percentuale ?? '', mesi: c.mesi ?? '', costo_contratto: c.costo_contratto ?? '' }; };
+  const una = a => rigaSquadra(a);
   const rr = respDisciplinaRiga(pid, k);
   DS = { pid, k, righe: [rr ? una(rr) : { ruolo:'responsabile', tipo:'interno', profile_id:'', esterno:'', percentuale:'', mesi:'', costo_contratto:'' }]
     .concat(discDi(pid, k).filter(a => a.ruolo !== 'responsabile').map(una))
     /* chi ha un tempo nelle fasi e non e' ancora nella squadra: gia' proposto */
-    .concat(squadraDi(pid, k).filter(a => a.virtuale && a.profile_id).map(a => ({ ruolo:'collaboratore', tipo:'interno', profile_id:a.profile_id, esterno:'', percentuale:'', mesi:'', costo_contratto:'' }))) };
+    .concat(squadraDi(pid, k).filter(a => a.virtuale && !a.soloFasi && a.profile_id).map(a => ({ ruolo:'collaboratore', tipo:'interno', profile_id:a.profile_id, esterno:'', percentuale:'', mesi:'', costo_contratto:'' }))) };
   el('mdi-t').textContent = discNome(k);
   el('mdi-ok').style.display = canW() ? 'inline-flex' : 'none';
   disegnaDisciplina(); openM('m-disc');
 }
 /* Il tempo che la persona ha gia' scritto nelle fasi di questa disciplina */
 const tempoNelleFasi = x => DS && x.tipo !== 'esterno' && x.profile_id && vedeEco()
-  && DS.righe.find(y => y.tipo !== 'esterno' && y.profile_id === x.profile_id) === x ? costoTempi(tempiPersona(DS.pid, DS.k, x.profile_id)) : { mesi: 0, costo: 0 };
+  && DS.righe.find(y => y.tipo !== 'esterno' && y.profile_id === x.profile_id) === x ? costoTempi(tempiPersona(DS.pid, DS.k, x.profile_id).filter(t => DS.fid ? t.t && t.f.id === DS.fid : !t.propria)) : { mesi: 0, costo: 0 };
+const dataDS = () => DS.fid ? (byId(S.fasi, DS.fid) || {}).data_inizio || todayISO() : dataDisciplina(DS.pid, DS.k);
+/* Il guadagno da dividere: della fase, o della disciplina senza le fasi che hanno una squadra propria */
+const ricavoDS = () => DS.fid ? ricavoFase(byId(S.fasi, DS.fid))
+  : r2((ricaviDiscipline(DS.pid)[DS.k] || { ricavo: 0 }).ricavo - fasiConSquadra(DS.pid, DS.k).reduce((t, f) => t + ricavoFase(f), 0));
 const mesiRigaDisc = x => tempoNelleFasi(x).mesi || Number(x.mesi) || 0;
 function costoRigaDisc(x) {
   if (x.tipo === 'esterno') return { costo: Number(x.costo_contratto) || 0 };
-  const tf = tempoNelleFasi(x); if (tf.mesi) return { costo: tf.costo, m: costoMensile(x.profile_id, dataDisciplina(DS.pid, DS.k)) };
-  const m = x.profile_id ? costoMensile(x.profile_id, dataDisciplina(DS.pid, DS.k)) : null;
+  const tf = tempoNelleFasi(x); if (tf.mesi) return { costo: tf.costo, m: costoMensile(x.profile_id, dataDS()) };
+  const m = x.profile_id ? costoMensile(x.profile_id, dataDS()) : null;
+  if (DS.fid && m && Number(x.mesi) > 0) return { costo: costoTempi([{ f: byId(S.fasi, DS.fid), k: DS.k, uid: x.profile_id, mesi: Number(x.mesi) }]).costo, m };
   return { costo: m ? r2((Number(x.mesi) || 0) * m.importo) : 0, m };
 }
 const senzaTempoDisc = x => x.tipo !== 'esterno' && !!x.profile_id && !(mesiRigaDisc(x) > 0);
@@ -9787,7 +9894,7 @@ function totaliDisciplina() {
   const box = el('mdi-tot'); if (!box) return;
   const perc = r2(DS.righe.reduce((a, x) => a + (Number(x.percentuale) || 0), 0));
   const costo = r2(DS.righe.reduce((a, x) => a + costoRigaDisc(x).costo, 0));
-  const ric = (ricaviDiscipline(DS.pid)[DS.k] || { ricavo: 0 }).ricavo;
+  const ric = ricavoDS();
   const squadra = DS.righe.length > 1, { parti } = partiSquadra(DS.righe.map(x => ({ percentuale: x.percentuale, mesi: mesiRigaDisc(x) })));
   const senza = DS.righe.filter(senzaTempoDisc);
   DS.righe.forEach((x, i) => { const s = el('mdi-c-' + i); if (!s) return;
@@ -9800,7 +9907,7 @@ function totaliDisciplina() {
       + (senzaTempoDisc(x) ? '<b style="color:var(--ora)">indica il tempo: senza, il costo non si calcola</b>' : 'costo <b>' + feuro(c.costo) + '</b>')
       + (ric && (squadra || m) ? '<br>' + (squadra ? 'quota di guadagno ' + feuro(r2(q)) : '') + (m ? (squadra ? ' · ' : '') + 'rende <b>' + feuro(r2(q / m)) + '</b> al mese' : '') : ''); });
   box.innerHTML = '<div class="kgrid" style="margin-top:14px">'
-    + kpi('Ricavo della disciplina', feuro(ric), 'dagli scaglioni', 100, 'var(--navy)')
+    + kpi(DS.fid ? 'Ricavo della fase' : 'Ricavo della disciplina', feuro(ric), !DS.fid && fasiConSquadra(DS.pid, DS.k).length ? 'senza le fasi con squadra propria' : 'dagli scaglioni', 100, 'var(--navy)')
     + kpi('Costo', feuro(costo), 'interni ed esterni', ric ? Math.min(100, costo / ric * 100) : 0, 'var(--red)')
     + kpi('Resta', feuro(r2(ric - costo)), ric ? Math.round((ric - costo) / ric * 100) + '% del ricavo' : '—',
         ric ? Math.max(0, (ric - costo) / ric * 100) : 0, ric - costo < 0 ? 'var(--red)' : 'var(--grn)') + '</div>'
@@ -9813,7 +9920,17 @@ function disegnaDisciplina() {
   const w = canW() ? '' : ' disabled', eco = vedeEco(), wa = isAd() ? '' : ' disabled';
   const num = (l, i, k, v, passo, ph) => '<div class="fg"><label class="fl">' + l + '</label><input class="fc" type="number" min="0" step="' + passo + '"'
     + ' data-dsi="' + i + '" data-k="' + k + '" value="' + esc(v) + '" placeholder="' + (ph || '') + '"' + wa + '></div>';
-  el('mdi-body').innerHTML = '<div class="hint" style="margin:0 0 6px">Un responsabile e chi ci lavora, dello studio o esterno.'
+  let testa = '';
+  if (DS.fid) { const nomi = discDi(DS.pid, DS.k).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile')).map(nomeAssegnato), fissa = !canW() || (!isAd() && squadraFase(DS.fid).length);
+    testa = '<div class="seg" style="margin-bottom:10px;flex-wrap:wrap"><button type="button" class="' + (DS.propria ? '' : 'on') + '" data-dspropria="0"' + (fissa ? ' disabled' : '') + '>' + (DS.k ? 'Come la disciplina' : 'Solo il responsabile') + '</button>'
+      + '<button type="button" class="' + (DS.propria ? 'on' : '') + '" data-dspropria="1"' + (canW() ? '' : ' disabled') + '>Squadra propria di questa fase</button></div>';
+    if (!DS.propria) { el('mdi-body').innerHTML = testa + '<div class="ibox" style="font-size:13px">' + (nomi.length ? 'Questa fase segue la squadra della disciplina: <b>' + nomi.map(esc).join('</b>, <b>') + '</b>. Se cambia lì, cambia anche qui.'
+        : DS.k ? 'La disciplina non ha ancora una squadra: si sceglie con «👥 Squadra» nella riga della disciplina.' : 'La fase ha solo il suo responsabile.') + ' Se qui lavorano persone diverse, in due o più, o un esterno, scegli <b>Squadra propria di questa fase</b>.</div>'; return; }
+    if (eco && DS.k && discDi(DS.pid, DS.k).some(a => Number(costiAssegnato(a).mesi) || Number(costiAssegnato(a).costo_contratto))) testa += '<div class="ibox" style="font-size:12.5px;margin-bottom:8px">I mesi e i contratti scritti nella squadra della <b>disciplina</b> valgono solo per le fasi che la seguono: se comprendevano anche questa fase, vanno ridotti lì.</div>';
+  } else { const pp = fasiConSquadra(DS.pid, DS.k);
+    if (pp.length) testa = '<div class="ibox" style="font-size:12.5px;margin-bottom:8px">' + (squadraVale(DS.pid, DS.k) ? (pp.length === 1 ? 'Una fase ha' : pp.length + ' fasi hanno') + ' una squadra propria e si contano a parte: <b>' + pp.map(f => esc(f.nome.slice(0, 60))).join('</b>, <b>') + '</b>. Qui scrivi mesi e contratti delle altre fasi.'
+      : 'Tutte le fasi hanno una squadra propria: mesi e contratti scritti qui <b>non entrano nei conti</b>.') + '</div>'; }
+  el('mdi-body').innerHTML = testa + '<div class="hint" style="margin:0 0 6px">Un responsabile e chi ci lavora, dello studio o esterno.'
     + (eco ? ' Per ognuno scrivi <b>quanto tempo ci ha lavorato</b>, in mesi pieni: è quello che fa il costo '
         + '(due settimane = 0,5; una settimana = 0,25; un giorno = 0,05).'
         + (squadra ? ' La <b>percentuale</b> dice solo quanta parte del guadagno viene da ciascuno.' : '')
@@ -9828,7 +9945,7 @@ function disegnaDisciplina() {
             + S.profs.filter(u => u.attivo !== false || u.id === x.profile_id).map(u => '<option value="' + u.id + '"' + (u.id === x.profile_id ? ' selected' : '') + '>'
               + esc(u.full_name) + '</option>').join('') + '</select>') + '</div>'
         + (eco ? '<div class="ds-n">' + (x.tipo === 'esterno' ? num('Costo da contratto €', i, 'costo_contratto', x.costo_contratto, '0.01', '€')
-                                    : tempoNelleFasi(x).mesi ? '<div class="fg"><label class="fl">Tempo (mesi)</label><div data-dsfasi style="padding:8px 0"><b>' + mesiTesto(tempoNelleFasi(x).mesi) + '</b> <span style="font-size:11px;color:var(--mut)">dalle fasi</span></div></div>'
+                                    : tempoNelleFasi(x).mesi ? '<div class="fg"><label class="fl">Tempo (mesi)</label><div data-dsfasi style="padding:8px 0"><b>' + mesiTesto(tempoNelleFasi(x).mesi) + '</b> <span style="font-size:11px;color:var(--mut)">' + (DS.fid ? 'dalle attività' : 'dalle fasi') + '</span></div></div>'
                                     : num('Tempo (mesi)', i, 'mesi', x.mesi, '0.01', 'es. 1,5'))
             + (squadra ? num('% del lavoro', i, 'percentuale', x.percentuale, '1', '%') : '')
             + '<span id="mdi-c-' + i + '" style="font-size:12px;color:var(--mut);padding-bottom:9px"></span></div>' : '') + '</div>'
@@ -9837,28 +9954,43 @@ function disegnaDisciplina() {
     + (eco ? '<div id="mdi-tot"></div>' : '');
   totaliDisciplina();
 }
+/* La fase torna a seguire la disciplina: via la sua squadra */
+async function fasSegueDisciplina() {
+  const f = byId(S.fasi, DS.fid), mie = squadraFase(DS.fid);
+  if (mie.length && !isAd()) return;
+  if (mie.length && !confirm('Tolgo la squadra propria di questa fase (' + mie.map(nomeAssegnato).join(', ') + '), con i suoi mesi, percentuali e contratti: varrà quella della disciplina. Procedo?')) return;
+  setLoading('mdi-ok', true);
+  try {
+    if (mie.length) { const { error } = await SB.from('commessa_discipline').delete().in('id', mie.map(a => a.id)); if (error) return sbErr(error, 'squadra della fase'); }
+    if (DS.k && f.responsabile_id && (mie.length || respDisciplina(DS.pid, DS.k))) { const { error } = await SB.from('commessa_fasi').update({ responsabile_id: null }).eq('id', f.id); if (error) return sbErr(error, 'responsabile della fase'); }
+    closeM('m-disc'); await loadAll(true); render(); toast('La fase segue la squadra della disciplina', 'success');
+  } finally { setLoading('mdi-ok', false); }
+}
 async function salvaDisciplina() {
   if (!DS || !canW()) return;
+  if (DS.fid && !DS.propria) return fasSegueDisciplina();
   const piene = DS.righe.filter(x => x.tipo === 'esterno' ? x.esterno.trim() : x.profile_id);
   const vuota = DS.righe.find(x => piene.indexOf(x) < 0 && (Number(x.percentuale) || Number(x.mesi) || Number(x.costo_contratto)));
   if (vuota) return toast('C’è una riga con numeri ma senza nome: scegli la persona.', 'error');
   const senzaT = isAd() ? piene.filter(senzaTempoDisc) : [];
   if (senzaT.length && !confirm('Manca il tempo di ' + senzaT.map(x => un(x.profile_id)).join(', ')
-    + ': senza, il costo della disciplina non si calcola.\n\nSalvo lo stesso? (Annulla per tornare a scriverlo)')) return;
+    + ': senza, il costo non si calcola.\n\nSalvo lo stesso? (Annulla per tornare a scriverlo)')) return;
   if (piene.some(x => Number(x.percentuale) > 100)) return toast('Una percentuale non può superare 100.', 'error');
-  const interni = piene.filter(x => x.tipo === 'interno' && x.ruolo !== 'responsabile').map(x => x.profile_id);
-  if (new Set(interni).size !== interni.length) return toast('La stessa persona è scritta due volte fra i collaboratori.', 'error');
+  if (DS.fid && !piene.some(x => x.ruolo === 'responsabile')) return toast('Scegli il responsabile della fase.', 'error');
+  const interni = piene.filter(x => x.tipo === 'interno' && (DS.fid || x.ruolo !== 'responsabile')).map(x => x.profile_id);
+  if (new Set(interni).size !== interni.length) return toast('La stessa persona è scritta due volte.', 'error');
+  const respPrima = DS.fid ? null : respDisciplina(DS.pid, DS.k);
   setLoading('mdi-ok', true);
   try {
     const restano = piene.map(x => x.id).filter(Boolean);
-    for (const a of discDi(DS.pid, DS.k).filter(a => restano.indexOf(a.id) < 0)) {
+    for (const a of (DS.fid ? squadraFase(DS.fid) : discDi(DS.pid, DS.k)).filter(a => restano.indexOf(a.id) < 0)) {
       const { error } = await SB.from('commessa_discipline').delete().eq('id', a.id);
       if (error) return sbErr(error, 'disciplina');
     }
     for (const x of piene) {
       const pay = { ruolo: x.ruolo, profile_id: x.tipo === 'interno' ? x.profile_id : null, esterno: x.tipo === 'esterno' ? x.esterno.trim() : null };
       if (x.id) { const { error } = await SB.from('commessa_discipline').update(pay).eq('id', x.id); if (error) return sbErr(error, 'disciplina'); }
-      else { const { data, error } = await SB.from('commessa_discipline').insert(Object.assign({ project_id: DS.pid, disciplina: DS.k, created_by: S.me.id }, pay)).select().single();
+      else { const { data, error } = await SB.from('commessa_discipline').insert(Object.assign({ project_id: DS.pid, disciplina: DS.k, created_by: S.me.id }, DS.fid ? { fase_id: DS.fid } : {}, pay)).select().single();
         if (error) return sbErr(error, 'disciplina'); x.id = data.id; }
       if (!isAd()) continue;                      /* percentuali e costi: solo amministrazione */
       const n = v => v === '' || v === null || isNaN(Number(v)) ? null : Number(v);
@@ -9869,7 +10001,13 @@ async function salvaDisciplina() {
         : pieno ? await SB.from('commessa_discipline_costi').insert(Object.assign({ assegnazione_id: x.id, created_by: S.me.id }, costi)) : {};
       if (r.error) return sbErr(r.error, 'costi della disciplina');
     }
-    closeM('m-disc'); await loadAll(true); render(); toast('Disciplina salvata', 'success');
+    const resp = (piene.find(x => x.ruolo === 'responsabile' && x.tipo === 'interno') || {}).profile_id || null;
+    if (DS.fid) {
+      const { error } = await SB.from('commessa_fasi').update({ responsabile_id: resp }).eq('id', DS.fid); if (error) return sbErr(error, 'responsabile della fase');
+      /* il tempo che era accanto alla fase adesso e' nella squadra */
+      const t = isAd() && tempoRiga('f', DS.fid); if (t) { const { error: e } = await SB.from('commessa_tempi').delete().eq('id', t.id); if (e) return sbErr(e, 'tempo della fase'); }
+    } else if (resp) await seguiResponsabile(DS.pid, DS.k, respPrima, resp);
+    closeM('m-disc'); await loadAll(true); render(); toast(DS.fid ? 'Squadra della fase salvata' : 'Disciplina salvata', 'success');
   } finally { setLoading('mdi-ok', false); }
 }
 
@@ -10153,12 +10291,19 @@ function campiTempo(tipo, id) {
 const sceltaPersona = (attr, id, uid, vuoto) => '<select class="fc" ' + attr + '="' + id + '" title="Collaboratore responsabile"><option value="">' + esc(vuoto) + '</option>'
   + activeProfs().concat(S.profs.filter(u => u.id === uid && !activeProfs().some(y => y.id === uid)))
     .map(u => '<option value="' + u.id + '"' + (u.id === uid ? ' selected' : '') + '>' + esc(u.full_name) + '</option>').join('') + '</select>';
+const tastoSquadra = f => '<button class="btn btn-xs" data-squadrafase="' + f.id + '" title="Chi lavora a questa fase: come la disciplina, o una squadra propria con collaboratori ed esterni">👥 Squadra' + (squadraFase(f.id).length ? ' propria' : '') + '</button>';
 function lineaFase(f, list) {
+  const mie = squadraFase(f.id);
+  if (mie.length) return '<div class="fs-l"><span class="fs-sq">' + mie.map(a => { const c = costiAssegnato(a), tt = tempiPersona(f.project_id, discFase(f) || '', a.profile_id || undefined).filter(x => x.f.id === f.id), m = tt.reduce((n, x) => n + x.mesi, 0);
+      return '<b>' + esc(nomeAssegnato(a)) + '</b>' + (a.ruolo === 'responsabile' ? ' (resp.)' : '') + (!vedeEco() ? '' : a.esterno ? ' ' + (Number(c.costo_contratto) ? feuro(c.costo_contratto) : daDire('contratto da indicare')) : ' ' + (m ? mesiTesto(m) : daDire('tempo da indicare'))); }).join(' · ')
+    + '</span>' + (vedeEco() ? etichettaCompetenza(f) : '') + tastoSquadra(f) + '</div>';
   const rd = respDisciplina(f.project_id, discFase(f)), nelle = list.map(t => tempoRiga('t', t.id)).filter(Boolean);
   const mesi = nelle.reduce((a, x) => a + Number(x.mesi), 0);
   const tempo = !vedeEco() ? '' : nelle.length ? '<span>Tempo dalle attività: <b>' + mesiTesto(mesi) + '</b></span>' : campiTempo('f', f.id);
   const chi = canW() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>' : '';
-  return chi || tempo ? '<div class="fs-l">' + chi + tempo + (vedeEco() ? etichettaCompetenza(f) : '') + '</div>' : '';
+  const altri = discDi(f.project_id, discFase(f) || '').filter(a => a.ruolo !== 'responsabile').map(nomeAssegnato);
+  const con = altri.length ? '<span title="Dalla squadra della disciplina">con ' + altri.map(esc).join(', ') + '</span>' : '';
+  return chi || tempo ? '<div class="fs-l">' + chi + con + tempo + (vedeEco() ? etichettaCompetenza(f) : '') + tastoSquadra(f) + '</div>' : '';
 }
 async function setResponsabileFase(id, uid) {
   const f = byId(S.fasi, id); if (!f || !canW()) return;
@@ -10234,7 +10379,7 @@ function fasiSemplici(pid) {
       + '</div>'; }, righe => '<div class="card" style="padding:0">' + righe + '</div>')
     + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività; con ⚙ ne cambi disciplina, date e percentuale di esecuzione (passa agli scaglioni agganciati). '
     + 'Per ore e pratiche usa la vista <b>Dettagliata</b>.'
-    + (vedeEco() ? ' I <b>mesi</b> sono quelli pieni lavorati dal collaboratore e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. L’<b>anno</b> è quello di competenza degli scaglioni agganciati, scritto in Fatturazione. Li vede solo l’amministrazione.' : '') + '</div>';
+    + (vedeEco() ? ' I <b>mesi</b> sono quelli pieni lavorati dal collaboratore e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. Con <b>👥 Squadra</b> accanto alla fase scegli se segue la disciplina o se ha persone sue, anche più d’una o esterne. L’<b>anno</b> è quello di competenza degli scaglioni agganciati, scritto in Fatturazione. Li vede solo l’amministrazione.' : '') + '</div>';
 }
 /* Completare una fase: si chiudono anche le sue attivita' aperte (come per
    la selezione in blocco), poi si propone l'informativa al cliente. */
@@ -20860,6 +21005,7 @@ function openFase(id) {
   el('fa-os').value = f.ore_stimate   != null ? f.ore_stimate   : '';
   el('fa-oe').value = f.ore_effettive != null ? f.ore_effettive : '';
   fillSel('fa-resp', userItems(), f.responsabile_id, '- Nessuno -');
+  el('fa-resp').disabled = squadraFase(id).length > 0;      /* con una squadra propria si cambia da «Squadra» */
   el('fs-disc').innerHTML = discOpzioni(discFase(f));
   el('fa-pct').value = f.percentuale_esecuzione != null ? f.percentuale_esecuzione : '';
   el('fa-del').style.display = isAd() ? '' : 'none';
@@ -21339,6 +21485,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target.dataset.k === 'tipo' || (e.target.dataset.k === 'profile_id' && S.tempi.length)) { if (ev === 'change') disegnaDisciplina(); return; }
     totaliDisciplina(); }));
   el('mdi-body').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || !DS) return;
+    if (b.dataset.dspropria) return sceglieSquadraPropria(b.dataset.dspropria === '1');
     if (b.dataset.dsadd) DS.righe.push({ ruolo:'collaboratore', tipo:'interno', profile_id:'', esterno:'', percentuale:'', mesi:'', costo_contratto:'' });
     else if (b.dataset.dsdel !== undefined) DS.righe.splice(Number(b.dataset.dsdel), 1); else return;
     disegnaDisciplina(); });
@@ -21688,6 +21835,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if ((n = f('data-page2'))) return go(n.dataset.page2);
     if ((n = f('data-rdpid'))) return goProject(n.dataset.rdpid, 'ore');
     if ((n = f('data-rdchi'))) { RD.chi = RD.chi === n.dataset.rdchi ? '' : n.dataset.rdchi; return render(); }
+    if ((n = f('data-squadrafase'))) { e.stopPropagation(); return apriSquadraFase(n.dataset.squadrafase); }
+    if ((n = f('data-uniforma'))) { e.stopPropagation(); return uniformaFasi(S.projId, n.dataset.uniforma); }
     if ((n = f('data-disc'))) { e.stopPropagation(); return apriDisciplina(S.projId, n.dataset.disc); }
     if ((n = f('data-completafase'))) { e.stopPropagation(); return completaFase(n.dataset.completafase); }
     if ((n = f('data-riaprifase'))) { e.stopPropagation(); S.selFasi = [n.dataset.riaprifase]; return cambiaStatoFasi('in_corso'); }

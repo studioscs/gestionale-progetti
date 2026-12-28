@@ -174,6 +174,12 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   (solo amministrazione); chi = responsabile della fase / assegnatario. I tempi
   delle attività prevalgono su quello della fase, e quelli delle fasi sui mesi
   della squadra: mai sommarli (`tempiCommessa`, `squadraDi`, `costoAssegnato`).
+- **Squadra di una fase** (066): righe di `commessa_discipline` con `fase_id`
+  (`squadraFase`, `apriSquadraFase`); senza, la fase segue la disciplina
+  (`discDi` = solo righe senza fase). Mesi e contratti della disciplina valgono
+  per le fasi che la seguono (`squadraVale`) e si **sommano** a quelli delle fasi
+  con squadra propria, che hanno anche il loro ricavo (`ricavoFase`). Chi esegue
+  una fase si chiede sempre a `respFase`. «Applica a tutte» = `uniformaFasi`.
 - **Anno di costi e redditività** (065): sempre e solo l'anno di competenza
   scritto in Fatturazione, anche per tempi, squadra, parcelle e Rendimento
   (`partiAnni`, in proporzione agli importi se gli anni sono più d'uno). Mai
