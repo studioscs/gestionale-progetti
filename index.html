@@ -9523,7 +9523,7 @@ function squadrePanel(pid, anno) {
   if (!rr.length) return '';
   /* in ogni squadra, chi rende di piu' per mese di lavoro */
   const top = {};
-  rr.forEach(x => { if (x.alMese && x.squadra > 1 && rr.filter(y => y.k === x.k && y.alMese).length > 1
+  rr.forEach(x => { if (x.alMese && !x.calcolata && x.squadra > 1 && rr.filter(y => y.k === x.k && y.alMese).length > 1
     && (!top[x.k] || x.alMese > top[x.k])) top[x.k] = x.alMese; });
   const incerte = rr.some(x => x.provvisoria), calcolate = rr.some(x => x.calcolata);
   return '<div class="card mb16" id="conto-squadre"><div class="card-h"><span class="card-t">Chi ci ha lavorato e quanto rende' + delAnno(anno) + '</span>'
@@ -9539,7 +9539,7 @@ function squadrePanel(pid, anno) {
           + tdE(x.alMese ? feuro(x.alMese) + (top[x.k] === x.alMese ? '<div style="font-size:11px;color:var(--grn)">la resa più alta</div>' : '') : '—') + '</tr>'; }).join('')
     + '</tbody></table></div><div class="hint" style="margin-top:8px">La <b>parte del lavoro</b> divide il guadagno della disciplina; il <b>tempo</b> fa il costo. '
     + 'Il <b>rendimento</b> è il costo diviso la quota di guadagno: più è basso meglio è, sopra 100% si è in perdita. «Rende al mese» è la quota di guadagno divisa per i mesi lavorati: a parità di quota, chi ci mette meno rende di più.'
-    + (calcolate ? ' Dove la percentuale non è scritta la <b>calcola il gestionale</b>: mesi di ognuno × il suo costo di un mese (per gli esterni il contratto), sul totale della squadra.' : '')
+    + (calcolate ? ' Dove la percentuale non è scritta la <b>calcola il gestionale</b>: mesi di ognuno × il suo costo di un mese (per gli esterni il contratto), sul totale della squadra. In quel caso il rendimento viene <b>uguale per tutta la squadra</b>: per vedere chi rende di più scrivi le percentuali.' : '')
     + (incerte ? ' Dove <b>manca un tempo o un contratto</b> la divisione è provvisoria: chi non ce l’ha per ora non prende niente.' : '') + '</div>' + quotePersone(pid, rr, anno) + '</div>';
 }
 
