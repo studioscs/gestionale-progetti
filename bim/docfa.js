@@ -42,11 +42,11 @@ function gonfia(poli, d) { const r = [poli[0]]; G.aper(poli[0]).forEach((a, i, R
 function pianta(M, ip, k) { const V = MD.vista(M, 'progetto'), p = V.piani[ip], g = MD.geo(p), D = p.docfa || {}, L = locali(p), out = [], l = (a, b, tr) => { if (dist(a, b) > 0.002) out.push(tr ? { t: 'l', a, b, tr } : { t: 'l', a, b }); }, anello = (r, tr) => r.forEach((a, i) => l(a, r[(i + 1) % r.length], tr));
   const AP = aperture(p), mie = L.filter(x => x.k !== 'altra'), altri = mie.length && mie.length < L.length;
   let muri = g.veri; if (altri && muri.length) { const d = Math.min(0.7, Math.max(...p.muri.filter(m => !m.virt).map(m => m.s), 0.1) + 0.03); muri = G.intersezione(muri, G.unione(mie.map(x => gonfia(x.l.poli, d)).reduce((a, m) => a.concat(m), []))); }
-  const cassa = a => { const h = a.s / 2 + 0.004, w = a.a.o.l / 2, P = (x, y) => som(som(a.a.c, per(a.u, x)), per(a.n, y)); return [P(-w, -h), P(w, -h), P(w, h), P(-w, h)]; }, buchi = AP.filter(a => a.vede || !altri);
-  if (buchi.length && muri.length) muri = G.differenza(muri, G.unione(buchi.map(a => [cassa(a)])));
+  const cassa = a => { const h = a.s / 2 + 0.004, w = a.a.o.l / 2, P = (x, y) => som(som(a.a.c, per(a.u, x)), per(a.n, y)); return MD.sgu(a.a.o, a.s) ? MD.vano(a.a) : [P(-w, -h), P(w, -h), P(w, h), P(-w, h)]; }, buchi = AP.filter(a => a.vede || !altri);
+  if ((buchi.length || g.nic.length) && muri.length) muri = G.differenza(muri, G.unione(buchi.map(a => [cassa(a)]).concat(g.nic.map(a => [MD.vano(a)]))));
   muri.forEach(q => q.forEach(r => anello(G.pulisci(r))));
-  buchi.forEach(x => { const w = x.a.o.l / 2, P = (a, b) => som(som(x.a.c, per(x.u, a)), per(x.n, b)), h = x.s / 2, T = x.a.o.tipo; l(P(-w, -h), P(w, -h)); l(P(-w, h), P(w, h));
-    if ((T === 'finestra' || T === 'portafinestra') && x.s > 0.12) { const m = Math.min(0.025, x.s / 8); l(P(-w, -m), P(w, -m)); l(P(-w, m), P(w, m)); }
+  buchi.forEach(x => { const w = x.a.o.l / 2, P = (a, b) => som(som(x.a.c, per(x.u, a)), per(x.n, b)), h = x.s / 2, T = x.a.o.tipo, sg = MD.sgu(x.a.o, x.s), yi = MD.yInf(x.a.o, x.s); [-1, 1].forEach(v => { const s = sg && sg.lato === v; l(P(-w - (s ? sg.a : 0), v * h), P(w + (s ? sg.b : 0), v * h)); });
+    if ((T === 'finestra' || T === 'portafinestra') && x.s > 0.12) { const m = Math.min(0.025, x.s / 8); l(P(-w, yi - m), P(w, yi - m)); l(P(-w, yi + m), P(w, yi + m)); }
     if (x.ingresso) { const v = -x.verso, a = h + 0.65, f = 0.24; l(P(0, v * a), P(0, -v * a)); l(P(0, v * h), P(f, v * (h + 0.4))); l(P(f, v * (h + 0.4)), P(-f, v * (h + 0.4))); l(P(-f, v * (h + 0.4)), P(0, v * h)); }
     else if (T === 'portafinestra') l(P(0, h + 0.3), P(0, -h - 0.3)); });
   /* scale: i gradini una volta sola e la linea di chi sale */

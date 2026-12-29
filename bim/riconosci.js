@@ -57,6 +57,25 @@ const nomiDa = testi => testi.filter(t => /[a-zà-ù]{2,}/i.test(t.t) && NOMI.te
 const altezzeDa = testi => testi.map(t => { const m = t.t.match(/\bh\.?\s*(?:int\.?|netta|media)?\s*[=:]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(cm|m)?\b/i); if (!m) return null; let v = Number(m[1].replace(',', '.')); if (m[2] === 'cm' || v > 20) v /= 100; return v >= 2 && v <= 12 ? v : null; }).filter(Boolean);
 const piuVista = alt => alt.length ? alt.slice().sort((a, b) => alt.filter(x => x === b).length - alt.filter(x => x === a).length)[0] : null;
 
+/* nicchie e sguinci di un muro: si misura, faccia per faccia, quanto bisogna entrare per trovare il pieno.
+   Nicchia: rientranza che non passa dall'altra parte. Sguincio: la spalletta della finestra tagliata di
+   sbieco, piu' larga verso la stanza. m.ap si completa con {tipo:'nicchia', lato, prof} e con o.sg = {lato, a, b, p} */
+function rientranze(m, P, pieno) { const s = m.r.s, h = s / 2, PX = 0.02, r2 = v => Math.round(v * 100) / 100; if (s < 0.2) return; const n = Math.floor((m.x1 - m.x0) / PX); if (n < 8) return;
+  const med = L => L.slice().sort((a, b) => a - b)[Math.floor(L.length / 2)], entra = (x, v) => { for (let t = -0.03; t < s; t += 0.01) if (pieno(P(m.r, x, v * (h - t)))) return t; return s; };
+  /* fin dove e' vuoto, andando di lato dal centro del vano, a una certa profondita' */
+  const fino = (c, y, d) => { let g = 0; while (g < 2.5 && !pieno(P(m.r, c + d * g, y))) g += 0.01; return g; };
+  const nuove = []; for (const v of [1, -1]) { const X = [], D = []; for (let i = 0; i <= n; i++) { const x = m.x0 + i * PX; X.push(x); D.push(entra(x, v)); } const base = Math.max(-0.02, Math.min(0.05, med(D.filter(d => d < 0.12).concat([0])))), Q = D.map(d => Math.max(0, d - base));
+    for (let i = 0; i <= n;) { if (Q[i] < 0.045) { i++; continue; } let j = i; while (j < n && Q[j + 1] >= 0.045) j++; const a = X[i] - PX / 2, b = X[j] + PX / 2, w = b - a, mx = med(Q.slice(i, j + 1).sort((p, q) => q - p).slice(0, Math.max(1, Math.ceil((j - i + 1) * 0.5)))), resto = s - mx; i = j + 1;
+      const sopra = m.ap.filter(o => o.x1 > a + 0.05 && o.x0 < b - 0.05 && !(o.tipo === 'porta' && !o.verso)), finte = m.ap.filter(o => o.tipo === 'porta' && !o.verso && o.x1 > a + 0.05 && o.x0 < b - 0.05); if (sopra.length || w < 0.2 || w > 2.3 || mx < 0.06 || resto < 0.07 || a < m.x0 + 0.04 || b > m.x1 - 0.04) continue;
+      /* le due rampe ai lati del fondo */
+      const k0 = Math.round((a - m.x0) / PX), k1 = Math.round((b - m.x0) / PX), fondo = []; for (let k = k0; k <= k1; k++) if (Q[k] > 0.88 * mx) fondo.push(X[k]); if (fondo.length < 3) continue; const ra = fondo[0] - a, rb = b - fondo[fondo.length - 1]; if (fondo.length * PX < 0.75 * (w - Math.max(0, ra) - Math.max(0, rb))) continue;
+      m.ap = m.ap.filter(o => !finte.includes(o)); if (ra > 0.08 && rb > 0.08 && resto < 0.3) nuove.push({ x0: a + ra, x1: b - rb, tipo: 'finestra', dubbio: true, sg: { lato: v, a: r2(ra), b: r2(rb), p: r2(mx) } }); else nuove.push({ x0: a, x1: b, tipo: 'nicchia', lato: v, prof: r2(mx) }); } }
+  /* le spallette dei vani che passano da parte a parte */
+  m.ap.forEach(o => { const c = (o.x0 + o.x1) / 2, Y = []; for (let q = 0.06; q < 0.95; q += 0.08) Y.push(-h + q * s); const lar = d => Y.map(y => fino(c, y, d)), A = lar(-1), B = lar(1); if (A.concat(B).some(g => g < 0.05 || g > 2.4)) return; const N = Y.length; let best = null;
+    for (const v of [1, -1]) { const F = v > 0 ? [N - 2, N - 1] : [0, 1], T = v > 0 ? [0, 1, 2] : [N - 3, N - 2, N - 1], mm = (L, I) => med(I.map(i => L[i])), fa = mm(A, T), fb = mm(B, T), bordo = [0.015, 0.03].map(t => v * (h - t)), a = Math.max(...F.map(i => A[i]), ...bordo.map(y => fino(c, y, -1)).filter(g => g < 2.4)) - fa, b = Math.max(...F.map(i => B[i]), ...bordo.map(y => fino(c, y, 1)).filter(g => g < 2.4)) - fb; if (Math.max(a, b) < 0.06 || Math.min(a, b) < -0.05) continue;
+      let p = 0; for (let t = 0.02; t < s; t += 0.01) { const y = v * (h - t); if (fino(c, y, -1) - fa > 0.02 || fino(c, y, 1) - fb > 0.02) p = t + 0.01; else if (t > 0.05) break; } const x = { v, a: Math.max(0, a), b: Math.max(0, b), p: Math.min(p, s), fa, fb }; if (!best || x.a + x.b > best.a + best.b) best = x; }
+    if (!best || best.a > 0.9 || best.b > 0.9) return; o.x0 = c - best.fa; o.x1 = c + best.fb; o.sg = { lato: best.v, a: r2(best.a), b: r2(best.b), p: r2(best.p) }; if (o.tipo === 'porta' && !o.verso && Math.min(best.a, best.b) > 0.09) { o.tipo = 'finestra'; o.dubbio = true; } });
+  m.ap = m.ap.concat(nuove).sort((a, b) => a.x0 - b.x0); }
 function riconosci(dis, opz) {
   opz = Object.assign({ min: 0.045, max: 0.95, ang: 0.0006, dl: 0.018, dy: 0.02 }, dis.segni ? { ang: 0.0025, dl: 0.045, dy: 0.04, vuotoPorta: true } : null, opz); const z = opz.zona, k = MM * (opz.scala || scalaScritta(dis, z) || 100), T = p => [p[0] * k, -p[1] * k];
   const cc = colori(dis, z), col = new Set(opz.colori && opz.colori.length ? opz.colori : cc.filter((c, i) => i === 0).map(c => c.c));
@@ -111,6 +130,21 @@ function riconosci(dis, opz) {
     b.ap.forEach(o => { const p = P(b.r, (o.x0 + o.x1) / 2), c = dot(sub(p, a.r.o), a.r.u), w = (o.x1 - o.x0) / 2; if (!a.ap.some(e => c > e.x0 && c < e.x1)) a.ap.push(Object.assign({}, o, { x0: c - w, x1: c + w })); });
     a.x0 = Math.min(a.x0, s); a.x1 = Math.max(a.x1, t); muri[j] = null; }
   muri = muri.filter(Boolean);
+  /* due tratti dello stesso muro separati da una nicchia: in mezzo, a filo di una faccia, il muro continua */
+  for (let i = 0; i < muri.length; i++) for (let j = 0; j < muri.length; j++) { const a = muri[i], b = muri[j]; if (i === j || !a || !b || a.r.s < 0.2 || Math.abs(cross(a.r.u, b.r.u)) > 0.03 || Math.abs(a.r.s - b.r.s) > 0.05) continue;
+    const q = [P(b.r, b.x0), P(b.r, b.x1)], y = q.map(p => Math.abs(dot(sub(p, a.r.o), a.r.n))), x = q.map(p => dot(sub(p, a.r.o), a.r.u)), s = Math.min(...x), t = Math.max(...x); if (Math.max(...y) > 0.05 || s < a.x1 || s - a.x1 > 2.2 || s - a.x1 < 0.15) continue;
+    const da = a.x1 + 0.03, n = Math.ceil((s - 0.03 - da) / 0.03), h = a.r.s / 2; let lato = 0; for (const v of [1, -1]) { let si = true; for (let k = 0; k <= n && si; k++) si = pieno(P(a.r, da + (s - 0.03 - da) * k / n, v * (h - 0.03))) && pieno(P(a.r, da + (s - 0.03 - da) * k / n, v * (h - 0.07))); if (si) lato = v; } if (!lato) continue;
+    b.ap.forEach(o => { const c = dot(sub(P(b.r, (o.x0 + o.x1) / 2), a.r.o), a.r.u), w = (o.x1 - o.x0) / 2; a.ap.push(Object.assign({}, o, { x0: c - w, x1: c + w })); }); a.x1 = Math.max(a.x1, t); muri[j] = null; j = -1; }
+  muri = muri.filter(Boolean);
+  /* dietro una nicchia o una finestra con gli sguinci il muro e' piu' sottile, ma e' lo stesso muro: si riunisce */
+  for (let giro = true; giro;) { giro = false; for (const t of muri) { const lt = t.x1 - t.x0; if (lt > 2.2 || t.ap.length) continue;
+      const W = muri.filter(w => { if (w === t || w.r.s < 0.2 || t.r.s > 0.78 * w.r.s || Math.abs(cross(w.r.u, t.r.u)) > 0.03) return false; const q = [P(t.r, t.x0), P(t.r, t.x1)], y = Math.max(...q.map(p => Math.abs(dot(sub(p, w.r.o), w.r.n)))), x = q.map(p => dot(sub(p, w.r.o), w.r.u)); if (y + t.r.s / 2 > w.r.s / 2 + 0.05) return false; const a = Math.min(...x), b = Math.max(...x); t.q = t.q || new Map(); t.q.set(w, [a, b]); const di = v => { /* da quella parte il muro grosso deve riprendere: un tramezzo in fila con un muro maestro non e' una nicchia */ let k = 0, uscito = false; for (let x = v > 0 ? w.x1 + 0.05 : w.x0 - 0.05, f = v > 0 ? b + 0.35 : a - 0.35; v * (f - x) > 0; x += v * 0.02) { const tutto = [-0.4, 0, 0.4].every(y => pieno(P(w.r, x, y * w.r.s))); if (!tutto) uscito = true; k = tutto && uscito ? k + 1 : 0; if (k >= 9) return true; } return false; };
+        return a > w.x0 - 0.05 && b < w.x1 + 0.05 ? true : b >= w.x1 && a > w.x0 && a < w.x1 + 0.4 ? di(1) : a <= w.x0 && b < w.x1 && b > w.x0 - 0.4 ? di(-1) : false; }).sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0));
+      if (!W.length) continue; const w = W[0], [a, b] = t.q.get(w), da = w.x0, fa = w.x1; w.x0 = Math.min(da, a); w.x1 = Math.max(fa, b); muri = muri.filter(m => m !== t);
+      /* il tramezzo rientrato a filo di una faccia: li' il muro c'e', non e' un vano */
+      if (!dis.segni && t.r.s >= 0.07 && w.r.s / 2 - Math.abs(dot(sub(P(t.r, (t.x0 + t.x1) / 2), w.r.o), w.r.n)) - t.r.s / 2 < 0.03) w.ap = w.ap.filter(o => o.verso || Math.min(o.x1, b) - Math.max(o.x0, a) < 0.8 * (o.x1 - o.x0));
+      /* di la' della rientranza c'e' il resto dello stesso muro */
+      muri = muri.filter(m => { if (m === w || Math.abs(cross(m.r.u, w.r.u)) > 0.03 || Math.abs(m.r.s - w.r.s) > 0.05) return true; const q = [P(m.r, m.x0), P(m.r, m.x1)], y = Math.max(...q.map(p => Math.abs(dot(sub(p, w.r.o), w.r.n)))), x = q.map(p => dot(sub(p, w.r.o), w.r.u)), s = Math.min(...x), e = Math.max(...x); if (y > 0.05 || s > w.x1 + 0.4 || e < w.x0 - 0.4) return true; m.ap.forEach(o => { const c = dot(sub(P(m.r, (o.x0 + o.x1) / 2), w.r.o), w.r.u), l = (o.x1 - o.x0) / 2; w.ap.push(Object.assign({}, o, { x0: c - l, x1: c + l })); }); w.x0 = Math.min(w.x0, s); w.x1 = Math.max(w.x1, e); return false; }); giro = true; break; } }
   /* due muri quasi sovrapposti (una rientranza, una lesena lunga): resta il piu' lungo */
   muri.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0)); muri = muri.filter((m, i) => !muri.slice(0, i).some(b => { if (Math.abs(cross(m.r.u, b.r.u)) > 0.02) return false; let n = 0; for (let q = 0; q < 12; q++) { const p = P(m.r, m.x0 + (m.x1 - m.x0) * (q + 0.5) / 12), x = dot(sub(p, b.r.o), b.r.u), y = Math.abs(dot(sub(p, b.r.o), b.r.n)); if (x > b.x0 && x < b.x1 && y < b.r.s / 2 + 0.01) n++; }
     if (n < 6) return false; m.ap.forEach(o => { const c = dot(sub(P(m.r, (o.x0 + o.x1) / 2), b.r.o), b.r.u), w = (o.x1 - o.x0) / 2; if (c - w > b.x0 && c + w < b.x1 && !b.ap.some(e => c + w > e.x0 && c - w < e.x1)) b.ap.push(Object.assign({}, o, { x0: c - w, x1: c + w })); }); return true; }));
@@ -142,11 +176,12 @@ function riconosci(dis, opz) {
   const quoteF = []; testi.forEach((t, i) => { const a = numero(t.t); if (a === null) return; testi.forEach((u, j) => { if (j === i) return; const b = numero(u.t); if (b === null || Math.abs(t.ang - u.ang) > 0.05) return; const d = sub(u.p, t.p), n = [Math.sin(t.ang), Math.cos(t.ang)], e = [Math.cos(t.ang), -Math.sin(t.ang)];
       /* prima la larghezza, sotto l'altezza */
       const giu = -dot(d, n); if (Math.abs(dot(d, e)) < 0.14 && giu > 0.08 && giu < 0.34) quoteF.push({ l: a, h: b, p: per(som(t.p, u.p), 0.5) }); }); });
+  muri.forEach(m => rientranze(m, P, pieno));
   const out = [], aperture = []; let nm = 0, na = 0;
   muri.forEach(m => { const id = 'm' + (++nm), a = P(m.r, m.x0), b = P(m.r, m.x1); out.push({ id, a, b, s: Math.round(m.r.s * 200) / 200 });
     m.ap.forEach(o => { let l = o.x1 - o.x0; const c = P(m.r, (o.x0 + o.x1) / 2); const q = quoteF.filter(q => q.l > 0.5 * l && q.l < 1.7 * l && dist(q.p, c) < 1.6 && Math.abs(dot(sub(q.p, c), m.r.u)) < 0.6).sort((x, y) => dist(x.p, c) - dist(y.p, c))[0];
       const x = { id: 'a' + (++na), muro: id, pos: (o.x0 + o.x1) / 2 - m.x0, l: Math.round(l * 200) / 200, tipo: o.tipo }; if (o.dubbio) x.dubbio = true; if (q) { x.l = q.l; x.h = q.h; x.letta = true; if (q.h < 1.75) x.tipo = 'finestra'; else if (o.tipo === 'finestra' && q.h >= 1.95) x.tipo = 'portafinestra'; }
-      if (o.verso) { x.lato = o.verso.lato; x.cerniera = o.verso.cerniera; } aperture.push(x); }); });
+      if (o.verso) { x.lato = o.verso.lato; x.cerniera = o.verso.cerniera; } if (o.sg) x.sg = o.sg; if (o.tipo === 'nicchia') { x.lato = o.lato; x.prof = o.prof; } aperture.push(x); }); });
   const nomi = nomiDa(testi);
   const alt = altezzeDa(testi);
   let scale = []; if (!dis.segni) try { scale = SC.componi(SC.rampe(linee)); } catch (e) { /* senza scale si va avanti */ }

@@ -1791,6 +1791,14 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    - *Dividere*: un muro si divide nel punto cliccato (✂️), dove lo toccano gli
      altri muri, in parti uguali o a una distanza dal punto A; un balcone nel
      punto cliccato. Porte e finestre restano nel loro pezzo.
+   - *Nicchie e sguinci*: si leggono dalla pianta le rientranze che non passano
+     dall'altra parte del muro (larghezza e profondità) e le spallette smussate
+     delle finestre. Gli smussi partono dal davanzale e sono alti come la finestra;
+     si vedono in pianta, 3D, sezioni, tavole, Docfa e IFC. Dalla pianta non si
+     sanno l'altezza della nicchia (si propone 2,10 m da terra) né quella del
+     davanzale (90 cm): si correggono nel pannello. Si aggiungono a mano con ⊓ e
+     «Metti gli sguinci»; «Stessi sguinci alle altre finestre» li copia sul piano.
+     Superfici dei locali e quantità del computo non cambiano.
    - *Balconi e logge*: si leggono dal disegno anche se piastrellati o davanti a
      una finestra, oppure si disegnano (▱); hanno il loro stato e si vedono in 3D.
      Se una scala è in realtà un balcone: clic sulla scala, «È un balcone, non una
