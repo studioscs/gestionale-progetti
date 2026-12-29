@@ -47,6 +47,11 @@ function launchOpts(){
   await p.route(/cdn\.jsdelivr\.net\/npm\/jszip@[^/]+\/dist\/([^?]+)/, r=>{
     r.fulfill({path:path.join(__dirname,'node_modules','jszip','dist','jszip.min.js'),contentType:'application/javascript'});
   });
+  /* vista 3D e operazioni fra poligoni del modello (cartella bim/) */
+  await p.route(/cdn\.jsdelivr\.net\/npm\/(three|polygon-clipping)@[^/]+\/([^?]+)/, r=>{
+    const m=r.request().url().match(/npm\/([^@]+)@[^/]+\/([^?]+)/);
+    r.fulfill({path:path.join(__dirname,'node_modules',m[1],m[2]),contentType:'application/javascript'});
+  });
   await p.route(/studioscs\.github\.io\/gestionale-progetti\/(moduli\/[^?]+)/, r=>{
     r.fulfill({path:path.join(__dirname,'..',r.request().url().match(/(moduli\/[^?]+)/)[1])});
   });

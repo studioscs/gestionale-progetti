@@ -21,6 +21,8 @@ richiesta non le ripete. Il dettaglio di ogni funzione è nel `README.md`.
 
 - **`index.html`**: l'intera applicazione (HTML + CSS + JavaScript), nessun
   build. Usa Supabase dal CDN e pdfmake per i PDF.
+- **`bim/`**: sezione «Modello 3D e computo», script classici caricati da
+  `caricaBim` solo quando si apre la scheda (elenco `BIM_FILE`).
 - **`manifest.webmanifest`, `sw.js`, `icons/`**: app installabile (Mac,
   Windows, iPhone). Il service worker non salva mai dati del database.
 - **`sql/NNN_*.sql`**: migrazioni del database Supabase, numerate.
@@ -109,6 +111,7 @@ node e2e.js        # l'app intera su database finto (circa 10 minuti, ~400 test)
 node password.js   # accesso, iscrizione, recupero password
 node walk.js       # giro di tutte le pagine
 node mobile.js     # telefono e tablet
+node modello.js    # modello 3D e computo (circa un minuto)
 ```
 
 Lancia gli script con il percorso completo o da dentro `test/`. Lo schema
@@ -193,6 +196,13 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   (`partiAnni`, in proporzione agli importi se gli anni sono più d'uno). Mai
   data fattura, data prevista o anno scritto a mano; se manca, avviso
   (`avvisoCompetenza`) e «da indicare».
+- **Modello 3D e computo** (068): `commessa_modelli.dati` (piani, muri, aperture,
+  pacchetti, voci), `bim_libreria`, `prezzari`, bucket privato `modelli`
+  (`prezzari/…`, `<commessa>/foto|sfondi/…`). Lo usa tutto lo staff e i prezzi li
+  vedono tutti. Ogni modifica passa da `U.fai` (annulla e salvataggio). Il muro
+  nuovo chiede sempre il pacchetto. Le voci proposte vanno sempre confermate.
+  Mai nel repository prezzari, planimetrie o relazioni vere: nei test solo dati
+  inventati.
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.

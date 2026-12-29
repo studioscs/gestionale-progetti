@@ -11,9 +11,11 @@
     commessa_contratti:[], commessa_fattura_righe:[], commessa_spese:[], costi_generali:[],
     preventivi:[], preventivo_modelli:[], pratiche_catalogo:[],
     studio_impostazioni:[{id:1,dati:{}}], commessa_testatine:[], moduli_pdf:[],
-    commessa_discipline:[], commessa_discipline_costi:[], commessa_tempi:[], commessa_verifiche:[]
+    commessa_discipline:[], commessa_discipline_costi:[], commessa_tempi:[], commessa_verifiche:[],
+    commessa_modelli:[], bim_libreria:[], prezzari:[]
   };
   window.__DB=DB;
+  window.__BIM_BASE='../bim/';
   /* Colonne che il database NON ha: simula una migrazione non eseguita, come fa
      PostgREST quando l'app e' piu' avanti dello schema. */
   window.__COLONNE_ASSENTI=[];
@@ -46,6 +48,7 @@
     commessa_discipline_costi:['assegnazione_id'],
     commessa_tempi:['project_id','mesi'],
     commessa_verifiche:['project_id'],
+    commessa_modelli:['project_id'], bim_libreria:['tipo','nome'], prezzari:['nome','percorso'],
     profili_costi:['profile_id','valido_dal']
   };
   /* VINCOLI DI COERENZA, come li dichiara il database vero. Senza, in
@@ -325,9 +328,13 @@
           if(api._err) return res({data:null,error:api._err});
           if(api._upd){ api._stampaChiusura();
             { const v=verificaVincoli(table,api._upd); if(v) return res({data:null,error:v}); }
-            DB[table].forEach(r=>{ if(flt.every(f=>f(r))){ const prima=r.status; Object.assign(r,api._upd);
+            const toccate=[];
+            DB[table].forEach(r=>{ if(flt.every(f=>f(r))){ const prima=r.status; Object.assign(r,api._upd); toccate.push(r);
               if(table==='tasks') praticaDaAttivita(r,prima); } });
-            api._dopoUpdate(); return res({data:null,error:null}); }
+            api._dopoUpdate();
+            /* come PostgREST: con .select() tornano le righe cambiate (per il modello 3D: nessuna = qualcun altro ha salvato prima) */
+            if(maybe&&table==='commessa_modelli') return res({data:clone(toccate)[0]||null,error:null});
+            return res({data:null,error:null}); }
           if(api._del){ const tolti=DB[table].filter(r=>flt.every(f=>f(r)));
             DB[table]=DB[table].filter(r=>!flt.every(f=>f(r)));
             if(table==='commessa_contratti') tolti.forEach(c=>ricalcolaImporto(c.project_id));
@@ -468,8 +475,9 @@
     storage:{from:()=>({
       list:(prefix)=>Promise.resolve({data:(window.__STORAGE||[]).filter(x=>x.startsWith(prefix+'/'))
               .map(x=>({name:x.split('/').slice(1).join('/')})),error:null}),
-      upload:(p)=>{ (window.__STORAGE=window.__STORAGE||[]).push(p); return Promise.resolve({data:{},error:null}); },
+      upload:(p,b)=>{ (window.__STORAGE=window.__STORAGE||[]).push(p); (window.__BLOB=window.__BLOB||{})[p]=b; return Promise.resolve({data:{},error:null}); },
       remove:(ps)=>{ window.__STORAGE=(window.__STORAGE||[]).filter(x=>!ps.includes(x)); return Promise.resolve({data:{},error:null}); },
+      download:(p)=>{ const b=(window.__BLOB||{})[p]; return Promise.resolve(b?{data:b,error:null}:{data:null,error:{message:'Object not found'}}); },
       createSignedUrl:()=>Promise.resolve({data:{signedUrl:'#'},error:null})
     })}
   };  // fine dell'oggetto client restituito

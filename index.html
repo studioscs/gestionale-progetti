@@ -2015,7 +2015,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.29.1';
+const VERSIONE = '2026.12.29.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2298,7 +2298,8 @@ const MIGRAZIONI = {
   '062_esecuzione_fasi':     ['percentuale_esecuzione'],
   '060_discipline':          ['commessa_discipline','commessa_discipline_costi','disciplina','stipendio_mensile'],
   '064_tempi_fasi':          ['commessa_tempi'],
-  '067_verifica_costi':      ['commessa_verifiche']
+  '067_verifica_costi':      ['commessa_verifiche'],
+  '068_modello_3d':          ['commessa_modelli','bim_libreria','prezzari']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
 };
 /* Dalle risposte di caricamento capisce quali migrazioni non sono state
@@ -14584,6 +14585,7 @@ function rProject() {
     ['contabilita', 'Contabilità & SAL', salOf(p.id).length || null],
     ['anagrafica',  'Anagrafica', null],
     ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
+    ['modello',     'Modello 3D e computo', null],
     ['ore',         'Costi - redditività', null]
   ].filter(t => vedeEco() || ['fatture', 'contabilita', 'ore'].indexOf(t[0]) < 0);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'avanzamento';
@@ -14645,6 +14647,8 @@ function rProject() {
     body += datiSciaPanel(p) + anagraficaPanel(p);
   } else if (S.tab === 'testatine') {
     body += testatinePanel(p);
+  } else if (S.tab === 'modello') {
+    body += '<div id="bim-posto"><div class="empty"><p>Apro il modello…</p></div></div>';
   } else if (S.tab === 'ore') {
     const anno = annoEco(p.id);
     body += esitoPanel(p.id) + anniPanel(p.id) + disciplinePanel(p.id, anno) + squadrePanel(p.id, anno)
@@ -14653,6 +14657,31 @@ function rProject() {
   }
   el('page').innerHTML = body;
   if (S.tab === 'testatine') legaTestatine();
+  if (S.tab === 'modello') apriBim(p.id);
+}
+/* ===========================================================================
+   MODELLO 3D E COMPUTO (migrazione 068)
+   Dalla pianta in PDF al modello, alle tavole, all'IFC e al computo. Tutto sta
+   nella cartella bim/, che si scarica solo quando si apre questa scheda.
+   =========================================================================== */
+const BIM_FILE = ['geometria', 'leggi-pdf', 'riconosci', 'raster', 'modello', 'catalogo', 'disegna', 'esporta', 'app', 'libreria', 'vista3d', 'importa', 'stampe'];
+let BIMP = null;
+function caricaBim() {
+  if (!BIMP) BIMP = (async () => {
+    const base = window.__BIM_BASE || 'bim/', v = '?v=' + VERSIONE;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = base + 'stile.css' + v; document.head.appendChild(css);
+    await caricaScript('https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js');
+    for (const f of BIM_FILE) { await caricaScript(base + f + '.js' + v); if (f === 'geometria') window.BIM_GEO.usaClip(window.polygonClipping); }
+  })().catch(e => { BIMP = null; throw e; });
+  return BIMP;
+}
+async function apriBim(pid) {
+  try { await caricaBim(); }
+  catch (e) { const x = el('bim-posto'); if (x) x.innerHTML = '<div class="wbox">Non riesco a scaricare questa sezione: controlla la connessione e riapri la scheda.</div>'; return; }
+  const posto = el('bim-posto');
+  if (!posto || S.projId !== pid || S.tab !== 'modello') return;
+  posto.innerHTML = '';
+  window.BIM_UI.monta(posto, pid);
 }
 /* ===========================================================================
    TESTATINE DEGLI ELABORATI (migrazione 055)
@@ -19557,7 +19586,8 @@ const TABELLE_COPIA = ['profiles', 'clienti', 'enti_pa', 'projects', 'commessa_f
   'commessa_sal', 'commessa_varianti', 'commessa_spese', 'commessa_pratiche', 'pratica_eventi',
   'pratiche_catalogo', 'preventivi', 'preventivo_modelli', 'costi_generali', 'profili_costi',
   'time_entries', 'project_fasi', 'project_sottofasi', 'files', 'notifiche', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf',
-  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche'];
+  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche',
+  'commessa_modelli', 'bim_libreria', 'prezzari'];
 const CHIAVE_COPIA = 'scs-ultima-copia';
 const TIPO_COPIA = 'SCS Gestionale Progetti - copia di sicurezza';
 const GIORNI_COPIA = 7;
@@ -19695,8 +19725,9 @@ const ORDINE_RIPRISTINO = ['enti_pa', 'clienti', 'projects', 'preventivi', 'comm
   'commessa_pratiche', 'tasks', 'task_messaggi', 'task_comments', 'pratica_eventi',
   'commessa_fatture', 'commessa_fattura_righe', 'commessa_spese', 'time_entries', 'files',
   'costi_generali', 'profili_costi', 'preventivo_modelli', 'pratiche_catalogo', 'studio_impostazioni', 'commessa_testatine', 'moduli_pdf',
-  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche'];
-const NOMI_TABELLE = { commessa_verifiche:'Costi previsti e verifiche finali', commessa_tempi:'Tempi lavorati nelle fasi', commessa_discipline:'Discipline: responsabili e collaboratori', commessa_discipline_costi:'Discipline: percentuali e costi', moduli_pdf:'Moduli PDF (abbinamenti)', commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
+  'commessa_discipline', 'commessa_discipline_costi', 'commessa_tempi', 'commessa_verifiche',
+  'commessa_modelli', 'bim_libreria', 'prezzari'];
+const NOMI_TABELLE = { commessa_modelli:'Modelli 3D e computi', bim_libreria:'Libreria di pacchetti, materiali e infissi', prezzari:'Elenco dei prezzari', commessa_verifiche:'Costi previsti e verifiche finali', commessa_tempi:'Tempi lavorati nelle fasi', commessa_discipline:'Discipline: responsabili e collaboratori', commessa_discipline_costi:'Discipline: percentuali e costi', moduli_pdf:'Moduli PDF (abbinamenti)', commessa_testatine:'Testatine degli elaborati', studio_impostazioni:'Dati dello studio', enti_pa:'Enti pubblici (Indice PA)', clienti:'Clienti', projects:'Commesse',
   preventivi:'Preventivi', commessa_contratti:'Contratti', commessa_fasi:'Fasi', commessa_sal:'SAL',
   commessa_varianti:'Varianti', project_fasi:'Fasi (vecchio schema)', project_sottofasi:'Sottofasi (vecchio schema)',
   commessa_pratiche:'Pratiche', tasks:'Attività', task_messaggi:'Messaggi delle attività',

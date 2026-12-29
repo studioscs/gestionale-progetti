@@ -85,6 +85,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 64. [`sql/065_tempi_anno_di_competenza.sql`](sql/065_tempi_anno_di_competenza.sql) — l'anno dei tempi non si scrive più: vale quello di competenza degli scaglioni
 65. [`sql/066_squadra_fasi.sql`](sql/066_squadra_fasi.sql) — `commessa_discipline.fase_id`: la squadra propria di una fase, diversa da quella della disciplina
 66. [`sql/067_verifica_costi.sql`](sql/067_verifica_costi.sql) — `commessa_verifiche`: costo previsto e costo finale verificato di ogni commessa
+67. [`sql/068_modello_3d.sql`](sql/068_modello_3d.sql) — modello 3D e computo: `commessa_modelli`, `bim_libreria` (materiali, pacchetti e infissi dello studio), `prezzari` e l'archivio privato «modelli» per prezzari, foto e disegni
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -675,6 +676,12 @@ dati assenti, un pulsante collegato a nulla.
 
 140 passi. I comandi distruttivi sono esclusi apposta: cancellerebbero i dati a
 metà giro e il rumore che ne segue nasconderebbe i guasti veri.
+
+### `modello.js` — modello 3D e computo
+
+Una casa inventata disegnata in PDF e una scansione inventata: riconoscimento,
+misure, computo, libreria, 3D, foto, esportazioni, due persone sullo stesso
+modello, sola lettura. Circa un minuto.
 
 ### `mobile.js` — iPad e iPhone
 
@@ -1708,6 +1715,45 @@ fatturare, la quota della direzione lavori sui SAL) continuano a funzionare
 anche quando li fa scattare un collaboratore. L'importo della commessa resta
 una colonna della commessa: l'app non lo mostra, ma non è chiuso dal database.
 La 018 è stata aggiornata con le stesse regole: rieseguirla non le riapre.
+
+## Modello 3D e computo (migrazione 068)
+
+Scheda «Modello 3D e computo» della commessa: dalla pianta al modello, alle
+tavole, alle misure e al computo. La usa tutto lo staff; chi è in sola lettura
+vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto).
+
+1. **Carica pianta**: PDF del CAD, planimetria catastale (anche scansione) o
+   foto. Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
+   dei locali se sono testo. La scala si legge dal disegno o dalla cornice della
+   visura, altrimenti è presunta (1:200 per il catasto) e va controllata con
+   «Correggi con una misura nota». Più piante diventano più piani sovrapposti.
+2. **Di che cosa sono fatti?**: il pacchetto per gruppi di muri uguali, infissi,
+   solai, copertura e finiture. Il catalogo viene dalle relazioni ex Legge 10
+   dello studio (senza dati dei clienti) più alcune stratigrafie tipiche con
+   valori indicativi. Si creano pacchetti e materiali nuovi (λ o R, massa,
+   calore specifico, μ) e si salvano nella libreria dello studio.
+3. **Pianta**: si corregge e si disegna. Il muro nuovo chiede prima il
+   pacchetto; mentre si disegna si scrive la misura e si preme Invio.
+4. **Computo**: ogni pacchetto o infisso ha le sue voci di prezzario, cercate o
+   proposte dagli strati (sempre da confermare). Vuoti detratti secondo le regole
+   dei prezzari Marche e Cratere. I prezzari XPWE si caricano una volta.
+5. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
+6. **Esporta**: IFC4, PDF delle tavole quotate e delle sezioni, DXF, Excel delle
+   misure, XPWE, PDF del computo e della documentazione fotografica.
+
+Si salva da solo; se due persone lavorano insieme, chi salva per secondo può
+tenere la sua versione come copia.
+
+**Limiti.** Le planimetrie disegnate a mano o tratteggiate si riconoscono in
+parte o per niente: il disegno resta in sottofondo e si ricalca. Tetti
+semplificati, niente scale modellate. Trasmittanza senza ponti termici: non
+sostituisce la relazione energetica. La copia di sicurezza contiene i modelli e
+la libreria, **non** i file dell'archivio (foto, disegni, prezzari).
+
+**Com'è fatto.** Cartella `bim/`, scaricata solo aprendo la scheda: `geometria`,
+`leggi-pdf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
+`catalogo`, `disegna`, `esporta`, e l'interfaccia `app`, `libreria`, `vista3d`,
+`importa`, `stampe`, `stile.css`.
 
 ## Testatine degli elaborati (migrazione 055)
 

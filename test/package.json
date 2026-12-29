@@ -17,6 +17,8 @@
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^1.1.1",
     "pdfjs-dist": "^3.11.174",
-    "pdfmake": "0.2.23"
+    "pdfmake": "0.2.23",
+    "polygon-clipping": "^0.15.7",
+    "three": "^0.128.0"
   }
 }

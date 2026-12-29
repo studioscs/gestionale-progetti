@@ -27,7 +27,7 @@ function launchOpts() {
 
 const PAGINE = ['oggi','projects','tasks','kanban','timeline','scadenzario',
                 'fatturare','clienti','time','chat','redditivita','rendimento','users'];
-const SCHEDE = ['avanzamento','fatture','contabilita','anagrafica','ore'];
+const SCHEDE = ['avanzamento','fatture','contabilita','anagrafica','modello','ore'];
 const MODALI = ['m-proj','m-task','m-prat','m-time','m-user','m-fatt','m-cli','m-sal','m-var','m-del','m-rev','m-chiedi','m-contr'];
 
 (async () => {
@@ -35,8 +35,15 @@ const MODALI = ['m-proj','m-task','m-prat','m-time','m-user','m-fatt','m-cli','m
   const b = await chromium.launch(launchOpts());
   const p = await b.newPage({ viewport: { width: 1440, height: 960 } });
 
+  /* le librerie del CDN si prendono da node_modules: la rete dei test puo' non averle */
+  await p.route(/cdn\.jsdelivr\.net\/npm\/([^@]+)@[^/]+\/([^?]+)/, r => {
+    const m = r.request().url().match(/npm\/([^@]+)@[^/]+\/([^?]+)/);
+    const f = path.join(__dirname, 'node_modules', m[1], m[2]);
+    if (fs.existsSync(f)) r.fulfill({ path: f, contentType: 'application/javascript' }); else r.continue();
+  });
   const errori = [];
   let contesto = 'avvio';
+  p.on('requestfailed', r => { if (/^http/.test(r.url())) console.log('   (rete) ' + r.url().slice(0, 120)); });
   p.on('pageerror', e => errori.push({ dove: contesto, msg: 'ECCEZIONE: ' + e.message }));
   p.on('console', m => { if (m.type() === 'error') errori.push({ dove: contesto, msg: m.text() }); });
   p.on('dialog', async d => { await d.accept(); });
