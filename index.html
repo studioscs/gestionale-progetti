@@ -10744,7 +10744,8 @@ function lineaFase(f, list) {
   const rd = respDisciplina(f.project_id, discFase(f)), nelle = list.map(t => tempoRiga('t', t.id)).filter(Boolean);
   const mesi = nelle.reduce((a, x) => a + Number(x.mesi), 0);
   const tempo = !vedeEco() ? '' : nelle.length ? '<span>Tempo dalle attività: <b>' + mesiTesto(mesi) + '</b></span>' : campiTempo('f', f.id);
-  const chi = isAd() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>' : '';
+  const chi = isAd() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>'
+    : '<span class="fs-chi">Responsabile <b>' + (f.responsabile_id ? esc(un(f.responsabile_id)) : (r => r ? esc(nomeAssegnato(r)) : 'da indicare')(respDisciplinaRiga(f.project_id, discFase(f) || ''))) + '</b></span>';
   const altri = discDi(f.project_id, discFase(f) || '').filter(a => a.ruolo !== 'responsabile').map(nomeAssegnato);
   const con = altri.length ? '<span title="Dalla squadra della disciplina">con ' + altri.map(esc).join(', ') + '</span>' : '';
   return chi || tempo ? '<div class="fs-l">' + chi + con + tempo + (vedeEco() ? etichettaCompetenza(f) : '') + tastoSquadra(f) + '</div>' : '';

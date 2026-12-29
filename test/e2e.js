@@ -4055,9 +4055,10 @@ function launchOpts(){
     await p.evaluate(()=>closeM('m-disc'));
     /* senza un nome il tempo non si salva; un collaboratore non lo vede */
     const h=await p.evaluate(async()=>{ const r=S.prof.role,v=S.prof.vede_tutto; S.prof.role='collaboratore'; S.prof.vede_tutto=false; goProject(__TF.id,'avanzamento');
-      const x={tk:document.querySelectorAll('[data-tk]').length,chi:document.querySelectorAll('[data-faseresp]').length,el:!!document.querySelector('[data-fasielimina]'),t:/Tempo dalle|1\.000,00/.test(el('page').textContent)};
+      const x={tk:document.querySelectorAll('[data-tk]').length,chi:document.querySelectorAll('[data-faseresp]').length,nomi:document.querySelectorAll('.fs-chi b').length,el:!!document.querySelector('[data-fasielimina]'),t:/Tempo dalle|1\.000,00/.test(el('page').textContent)};
       S.prof.role=r; S.prof.vede_tutto=v; render(); return x; });
-    must(!h.tk&&h.chi===3&&!h.t,'collaboratore: '+JSON.stringify(h));
+    /* il responsabile lo legge, ma lo cambia solo l'amministrazione (069) */
+    must(!h.tk&&!h.chi&&h.nomi===3&&!h.t,'collaboratore: '+JSON.stringify(h));
   });
   await t('squadra propria di una fase: distinguere, conti separati, poi applicare a tutte la squadra della disciplina',async()=>{
     const id=await p.evaluate(async()=>{ const u=__TF.u, {data}=await SB.from('projects').insert({codice:'SQ_01',name:'SQ_01_SQUADRE',status:'attivo',client:'Rossi',template_key:'vuoto'}).select().single(), pid=data.id;
