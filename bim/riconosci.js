@@ -61,7 +61,7 @@ function riconosci(dis, opz) {
   opz = Object.assign({ min: 0.045, max: 0.95, ang: 0.0006, dl: 0.018, dy: 0.02 }, dis.segni ? { ang: 0.0025, dl: 0.045, dy: 0.04, vuotoPorta: true } : null, opz); const z = opz.zona, k = MM * (opz.scala || scalaScritta(dis, z) || 100), T = p => [p[0] * k, -p[1] * k];
   const cc = colori(dis, z), col = new Set(opz.colori && opz.colori.length ? opz.colori : cc.filter((c, i) => i === 0).map(c => c.c));
   const multi = pieni(dis, z, col, k), avvisi = [];
-  if (!multi.length) return { muri: [], aperture: [], pilastri: [], nomi: [], avvisi: ['Nella zona scelta non ci sono campiture piene: i muri vanno ripassati a mano.'], colori: cc, scala: opz.scala };
+  if (!multi.length) return { muri: [], aperture: [], pilastri: [], nomi: [], avvisi: ['Nella zona scelta non ci sono campiture piene: i muri vanno ripassati a mano.'], colori: cc, scala: opz.scala, scale: [], altezza: null, k };
   const tr = tratti(multi, opz), pieno = p => G.dentroMulti(p, multi);
   /* stesso asse e stesso spessore = stesso muro; i tratti corti (spigoli, lesene) non comandano */
   const righe = []; tr.filter(t => t.l > Math.min(0.9 * t.s, 0.22) && t.l > 0.08).sort((a, b) => b.l - a.l).forEach(t => {

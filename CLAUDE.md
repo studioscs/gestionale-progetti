@@ -206,6 +206,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   in `correlate.js`. Campi nuovi nel JSON: i modelli vecchi devono funzionare. Le voci proposte vanno sempre confermate.
   Mai nel repository prezzari, planimetrie o relazioni vere: nei test solo dati
   inventati.
+- **Balconi del modello**: `piano.docfa.est` (`MD.balconi`), con `st` come gli altri
+  elementi; può mancare. Selezione multipla `A.sel = {t:'multi', ids}`. Una lettura
+  senza muri deve sempre avere la scala `k` e non creare un modello vuoto senza
+  chiederlo.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa

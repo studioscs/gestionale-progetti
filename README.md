@@ -1760,7 +1760,8 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    salvati prima in DXF), planimetria catastale (anche scansione) o foto. Si dice
    che cosa c'è sul disegno: **stato di fatto**, **progetto con rossi e gialli**,
    **stato futuro**, **pianta della copertura**. Il colore dei muri si sceglie uno
-   alla volta (nero, grigio, rosso carminio). Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
+   alla volta (nero, grigio, rosso carminio); se di quel colore non c'è niente si
+   torna al precedente, e prima di creare un piano senza muri si chiede. Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
    dei locali se sono testo. La scala si legge dal disegno o dalla cornice della
    visura, altrimenti è presunta (1:200 per il catasto) e va controllata con
    «Correggi con una misura nota». Più piante diventano più piani sovrapposti.
@@ -1782,8 +1783,21 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    calore specifico, μ) e si salvano nella libreria dello studio.
 4. **Pianta**: si corregge e si disegna. Il muro nuovo chiede prima il
    pacchetto; mentre si disegna si scrive la misura e si preme Invio.
-   - *Stati*: ogni muro, apertura, pilastro o scala è **esistente**, **da
-     demolire** o **nuovo** (🎨); si guarda lo stato di fatto, il confronto
+   - *Schermo*: gli strumenti stanno sempre nello schermo (con poco spazio vanno
+     su più colonne); «⤢ Schermo intero» usa tutta la finestra, Esc esce.
+   - *Scegliere più elementi*: Maiuscolo (o Ctrl) + clic, un riquadro trascinato
+     con Maiuscolo, oppure 🔲 (comodo sul tablet). Il pannello dice quanti sono e
+     li cambia tutti insieme.
+   - *Dividere*: un muro si divide nel punto cliccato (✂️), dove lo toccano gli
+     altri muri, in parti uguali o a una distanza dal punto A; un balcone nel
+     punto cliccato. Porte e finestre restano nel loro pezzo.
+   - *Balconi e logge*: si leggono dal disegno anche se piastrellati o davanti a
+     una finestra, oppure si disegnano (▱); hanno il loro stato e si vedono in 3D.
+     Se una scala è in realtà un balcone: clic sulla scala, «È un balcone, non una
+     scala». Sono gli stessi della planimetria per il Docfa (`piano.docfa.est`).
+   - *Stati*: ogni muro, apertura, pilastro, scala o balcone è **esistente** (i
+     lavori non lo toccano), **da demolire** (giallo) o **nuovo** (rosso), con i
+     tre tasti del pannello o con 🎨; si guarda lo stato di fatto, il confronto
      (giallo e rosso) o il progetto, in pianta, in 3D e nelle tavole.
    - *Scale*: si contano i gradini, l'alzata viene dall'interpiano; dritte, con
      pianerottolo, a L, a U, a chiocciola. Bucano il solaio di sopra.
