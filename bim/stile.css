@@ -58,3 +58,6 @@
 .bim-svg [data-est]:hover, .bim-svg [data-sca]:hover { fill:rgba(46,117,182,.2); }
 /* relazione ed elaborati */
 .bim-rel { max-width:900px; } .bim-rel textarea { width:100%; line-height:1.5; resize:vertical; } .bim-relt { display:flex; gap:10px; align-items:center; margin-bottom:8px; } .bim-relt input.fc { flex:1; min-width:0; font-weight:600; } .bim-rel [hidden] { display:none; } .bim-rel [data-rifai] { margin-top:8px; } .bim-rel .wbox { margin-bottom:8px; } .bim-elab td { cursor:default; vertical-align:middle; }
+
+.bim-sotto { background:none; padding:0; border-bottom:1px solid var(--bord); border-radius:0; } .bim-sotto button { border-radius:0 !important; } .bim-sotto button.on { background:none; box-shadow:inset 0 -2px 0 var(--navy); }
+.bim-tab select.fc { min-width:78px; padding-right:4px; } .bim-tab td > .fc + small { margin-left:7px; }

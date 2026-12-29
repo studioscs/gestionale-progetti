@@ -1856,6 +1856,22 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    prima pagina. Tutto in un PDF o un PDF per elaborato; «Metti nell'elenco delle
    testatine» li aggiunge o li aggiorna senza doppioni. In «Tavole» la testatina si
    può togliere: torna il cartiglio piccolo.
+   **Documenti economici** (dentro «Computo», quattro pagine; conti in
+   `economia.js`, schermate e PDF in `documenti.js`):
+   - *Computo* diviso per categorie, con voci dal modello, dal prezzario, scritte a
+     mano o prese da un computo di PriMus (XPWE). Una voce segnata «sicurezza» (dal
+     PSC) sta in una tabella a parte, non soggetta a ribasso.
+   - *Categorie, manodopera e sicurezza*: le percentuali del prezzario; dove
+     mancano il programma ne consiglia una, presa dalle voci simili dei prezzari
+     caricati o, se non ce ne sono, dal valore tipico della categoria (indicativo).
+     La sicurezza compresa nei prezzi si calcola dalle spese generali.
+   - *Analisi nuovi prezzi*: materiali, manodopera, noli, trasporti, spese generali
+     e utile, una domanda alla volta su quello che manca. Un prezzo di prezzario
+     si scorpora di spese e utile, per non contarli due volte.
+   - *Quadro economico*: lavori, sicurezza, somme a disposizione, cassa e IVA. Per i
+     lavori pubblici mostra l'importo soggetto a ribasso senza la manodopera.
+   - *Stampe*: computo, elenco prezzi con il prezzo in lettere, analisi, incidenze,
+     costi della sicurezza, quadro; un Excel con le formule; XPWE per PriMus.
 9. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
    misure, XPWE, PDF del computo e della documentazione fotografica.
 

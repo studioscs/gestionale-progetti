@@ -230,6 +230,13 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   anteprima = `svgTestatina(…, elaborato)`. La relazione dice solo quello che il
   modello sa: il resto è «[da completare: …]», mai testo inventato o conformità date
   per certe. Nelle testatine gli elaborati del modello hanno `mod`: gli altri non si toccano.
+- **Documenti economici** (`bim/economia.js` solo conti, `bim/documenti.js` schermate e PDF):
+  dati in `M.eco` (categorie, correzioni per tariffa, analisi `np`, quadro `qe`; può
+  mancare). Due sicurezze diverse, mai sommate: quella **compresa nei prezzi** (percentuale,
+  come la manodopera) e i **costi del PSC** (`extra` con `sic: true`), fuori da `C.voci` e
+  `C.totale`, in `C.sicurezza` e `C.totSic`, non soggetti a ribasso. Manodopera mancante: si
+  propone un valore, ma vale solo se la persona lo conferma. Il prezzo di un NP viene sempre
+  dall'analisi; un prezzo di prezzario dentro un'analisi si scorpora (`l`).
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa
