@@ -1860,7 +1860,8 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    **Abachi** (scheda 📋; conti e disegni in `abachi.js`, schermate e PDF in `tabelle.js`):
    tre abachi con sigle, scheda per scheda, dallo stato di progetto o da quello di fatto.
    - *Infissi* (FE finestre, PF portefinestre, PE e PI porte esterne e interne): uguali per
-     misura, tipo, ante e apertura stanno insieme. Disegno con ante e verso di apertura,
+     misura (entro 1 cm, per le piante lette; «Pareggia tutte» le rende uguali nel modello),
+     tipo, ante e apertura stanno insieme. Disegno con ante e verso di apertura,
      luce netta, vano finito e foro grezzo (luce lorda), destre e sinistre, telaio, vetro, Uw, Ug, g,
      acustica, aria-acqua-vento, resistenza al fuoco o «Non REI», chiusura automatica,
      maniglione, antieffrazione, oscurante, posa, dove si trovano.
