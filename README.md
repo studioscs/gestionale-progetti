@@ -1875,6 +1875,33 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    dal DM 28/10/2025), porte strette (DM 236/89), porte REI senza chiusura automatica,
    vetri bassi. PDF con testatina (elaborati A.1, A.2, A.3), Excel, e a scelta le stesse
    sigle sulle piante.
+   **Travi, cordoli e architravi** (strumento in pianta; conti in `strutture.js` e
+   `modello.js`, schermate in `travi.js`): cordoli in calcestruzzo sui muri portanti (di un
+   piano o di tutti, senza doppioni), travi su muri o pilastri, architravi sui vani, in
+   calcestruzzo armato, acciaio (HEA, HEB, IPE, UPN), legno lamellare o massiccio, sotto il
+   solaio, nello spessore o sotto la falda. Si trascinano, hanno lo stato come i muri e si
+   vedono in pianta (tratteggiate), sezioni, prospetti, 3D, misure (volume, peso, casseri),
+   computo, IFC, DXF ed Excel. Le dimensioni proposte **non sono un calcolo strutturale**.
+   **Più piante insieme** (`importa.js`): si caricano fino a 12 disegni in una volta, o tutte
+   le pagine di un PDF, compresa la pianta della copertura; ogni disegno ha la sua linguetta,
+   il nome del piano si legge dal disegno o dal nome del file, la copertura può stare anche
+   sullo stesso foglio dei piani.
+   **Sezioni**: i muri dell'ultimo piano salgono oltre il cordolo fino alla falda e si tagliano
+   inclinati come lei (quelli interni solo se non c'è il solaio del sottotetto).
+   **Ritocchi** (`ritocchi.js`; ✏️ in «Disegno»): ogni linea, scritta, quota o riempimento dei
+   disegni automatici si sposta, si cambia o si toglie, senza toccare modello, misure e
+   computo. «Com'era» lo rimette; se il modello cambia e il segno non si trova più, lo si dice.
+   **Tavole su misura** (`foglio.js`): il foglio si ridimensiona sui disegni e li dispone
+   senza sprechi, testatina compresa; si può sempre scegliere A4, A3… Le scale 1:50, 1:100 e
+   1:200 si propongono con il foglio che ne viene; di partenza **1:100** per
+   l'architettonico e **1:10** per i particolari, ma ogni disegno può avere la sua.
+   **Particolari costruttivi** (`particolari.js`, `tipici.js`, schermate in `dettagli.js`):
+   riquadri presi dalle sezioni e dalle piante del modello, oppure tipici (imbotti con o
+   senza cassonetto, ponti termici di spigoli e solai, porte) con le misure da cambiare;
+   etichette e quote automatiche, tutto modificabile.
+   **Inquadramento** (`inquadra.js`, `inquadramento.js`): estratto di mappa, foto aerea, PRG,
+   legenda e articoli delle norme, caricati dalla persona, ritagliati e messi in scala su una
+   tavola apposta.
 6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
 7. **Relazione**: la **relazione tecnica illustrativa** scritta dai dati del
    modello: stato di fatto, demolizioni e nuove opere piano per piano, stato di

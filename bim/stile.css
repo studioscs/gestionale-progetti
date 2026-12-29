@@ -80,3 +80,7 @@
 /* inquadramento */
 .bim-inq-r { display:grid; grid-template-columns:54px minmax(0,1fr); gap:8px; align-items:center; border-top:1px solid var(--bord); padding:8px 0; } .bim-inq-r > div:first-child { height:44px; background:#f4f4f4; display:flex; align-items:center; justify-content:center; overflow:hidden; } .bim-inq-r img { max-width:54px; max-height:44px; } .bim-inq-r .bim-bt { margin:4px 0 0; gap:4px; }
 .bim-iq [data-h] { cursor:move; }
+
+/* piu' piante caricate insieme */
+.bim-fogli{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.bim-fogli span{display:inline-flex;border:1px solid var(--border,#d5dae0);border-radius:8px;overflow:hidden}.bim-fogli span button{border:0;border-radius:0}.bim-fogli span.on button:first-child{background:#1F3864;color:#fff}.bim-ins{margin:4px 0 0;padding-left:18px;font-size:13px}.bim-ins small{color:#6c757d}
+.bim-scale{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 10px}.bim-scale button{border:1px solid #d5dae0;border-radius:8px;background:#fff;padding:8px 6px;text-align:left;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px}.bim-scale button.on{border-color:#1F3864;box-shadow:inset 0 0 0 1px #1F3864;background:#eef3fa}.bim-scale small{color:#6c757d;font-size:11px;line-height:1.3}.bim-scale em{font-style:normal;font-size:11px;color:#198754;font-weight:600}

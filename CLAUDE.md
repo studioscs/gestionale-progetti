@@ -251,6 +251,18 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   climatica), `ante`, `apre` e `sig` sull'apertura (possono mancare). I valori proposti stanno in
   `c.pr` e restano gialli finché una persona non li conferma; armature, copriferro ed esposizione non
   si propongono mai. Le sigle (FE01, ME01, SO01…) sono dei tipi, non dei singoli F1, P1, M1.
+- **Travi e cordoli** (`bim/strutture.js` solo conti, `travi.js` schermate): `piano.travi` (può
+  mancare) = cordolo `{muro}`, architrave `{ap}` o trave `{a, b}`, con `st` come i muri. Posizione e
+  quantità solo da `MD.postoTrave` / `MD.misuraTrave`. Le dimensioni proposte non sono un calcolo.
+- **Tavole e scale** (`bim/foglio.js` solo conti): foglio `auto` = su misura; di partenza 1:100
+  l'architettonico e 1:10 i particolari; la scala di un solo disegno sta in `M.tav.sc[chiave]`.
+- **Ritocchi** (`bim/ritocchi.js` solo conti): `M.rit[chiave]` (può mancare) cambia solo il disegno
+  automatico, mai modello, misure o computo; ogni disegno prodotto dall'app deve potersi ritoccare.
+- **Sezioni**: i muri dell'ultimo piano salgono fino alla falda, tagliati inclinati.
+- **Particolari e inquadramento**: `M.part` (dal modello o `tip`, tipici) e `M.inq` (immagini
+  caricate dalla persona nel bucket `modelli`); mai estratti veri nel repository.
+- **Più piante** (`importa.js`): `FF` = disegni caricati, `W` = quello mostrato; piani e copertura
+  nascono insieme, con nomi diversi.
 - **SOA e TOL** (`economia.js`): ogni voce ha `soa` e una sola `tol`; proposte da `soaDi` e
   `tolDi`, scelte della persona in `M.eco.app[ks]`, lavori edili in `M.eco.og`. La sicurezza del
   piano non ne ha: si ripartisce fra le TOL in proporzione. Le righe A del quadro vengono da

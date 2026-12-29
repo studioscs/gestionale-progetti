@@ -8,7 +8,7 @@ const { sub, som, per, dot, dist, vers } = G, L = DI.L, { linea, poli } = DI;
 const LATI = [{ k: 'sotto', n: 'visto dal basso della pianta' }, { k: 'destra', n: 'visto dalla destra della pianta' }, { k: 'sopra', n: 'visto dall’alto della pianta' }, { k: 'sinistra', n: 'visto dalla sinistra della pianta' }];
 const nome = (M, i) => (M.prosp && M.prosp[LATI[i].k]) || 'Prospetto ' + (i + 1);
 function verso(M, lato) { const g = MD.geo(M.piani[0]), ob = G.riqOrientato(g.sagoma.reduce((a, q) => a.concat(q[0]), [])); let u = ob.u; if (Math.abs(u[0]) < Math.abs(u[1])) u = [u[1], -u[0]]; if (u[0] < 0) u = per(u, -1); const v = [-u[1], u[0]], w = [v, per(u, -1), per(v, -1), u][lato]; return { w, h: [w[1], -w[0]] }; }
-const COL = { muro: '#ffffff', tetto: '#f1e6de', gronda: '#ffffff', solaio: '#f4f4f4', pilastro: '#ffffff', scala: '#f7f7f7' };
+const COL = { muro: '#ffffff', tetto: '#f1e6de', gronda: '#ffffff', solaio: '#f4f4f4', pilastro: '#ffffff', scala: '#f7f7f7', trave: '#ececec' };
 /* tutte le facce che guardano chi osserva, raccolte per piano: la facciata e' una, non una fetta per muro */
 function facce(M, w, h, tre, terra) { const F = [], S = MD.solidi(M, tre), est = new Set(); M.piani.forEach(p => MD.geo(p).M.forEach(x => { if (x.esterno) est.add(x.m.id); }));
   const X = q => dot(q, h), Y = q => dot(q, w), metti = (mat, st, n, a, P, dep) => { const of = dot(a, n); let g = F.find(z => z.mat === mat && z.st === st && z.n && dot(z.n, n) > 0.9999 && Math.abs(z.of - of) < 0.02); if (!g) F.push(g = { mat, st, n, of, L: [], dep: Infinity }); g.L.push([P]); g.dep = Math.min(g.dep, dep); };
@@ -16,6 +16,7 @@ function facce(M, w, h, tre, terra) { const F = [], S = MD.solidi(M, tre), est =
   S.forEach(x => { const k = z => () => z; if (x.tipo === 'muro') { if (x.esterno || (x.st && est.has(x.id))) fascia('muro', tre ? x.st : undefined, x.poli[0], k(x.z0), k(x.z1)); }
     else if (x.tipo === 'solaio') fascia(x.balcone ? 'solaio' : 'muro', tre && x.balcone ? x.st : undefined, x.poli[0], k(x.z0), k(x.z1));
     else if (x.tipo === 'pilastro') fascia('pilastro', tre ? x.st : undefined, x.poli[0], k(x.z0), k(x.z1));
+    else if (x.tipo === 'trave') { if (!x.cordolo && !x.nelMuro) fascia('trave', tre ? x.st : undefined, x.poli[0], x.z || k(x.z0), x.z ? q => x.z(q) + x.sp : k(x.z1)); }
     else if (x.tipo === 'scala') { const g = MD.geo(M.piani[x.ip]); if (!G.dentroMulti(G.centro(x.poli), g.sagoma)) fascia('scala', tre ? x.st : undefined, x.poli[0], k(x.z0), k(x.z1)); }
     else if (x.tipo === 'infisso') { if (!est.has(x.muro)) return; const a = x.poli[0][0], b = x.poli[0][1], u = vers(sub(b, a)); if (Math.abs(dot(u, h)) < 0.05) return; const x0 = Math.min(X(a), X(b)), x1 = Math.max(X(a), X(b)), c = per(som(a, x.poli[0][2]), 0.5); F.push({ mat: 'infisso', id: x.id, ip: x.ip, ante: Number((M.piani[x.ip].aperture.find(q => q.id === x.id) || {}).ante) || 0, st: tre ? x.st : undefined, sotto: x.sotto, r: [x0, Math.max(terra, x.z0), x1, x.z1], L: [[[[x0, Math.max(terra, x.z0)], [x1, Math.max(terra, x.z0)], [x1, x.z1], [x0, x.z1]]]], dep: Y(c) }); } });
   /* lo zoccolo fino al terreno */
@@ -26,7 +27,7 @@ function facce(M, w, h, tre, terra) { const F = [], S = MD.solidi(M, tre), est =
   return F.sort((a, b) => a.dep - b.dep); }
 const memo = new Map();
 /* le parti in vista: [{mat, st, vis}] piu' il contorno di tutto. Il conto si tiene finche' il modello non cambia */
-function visibili(M, lato, tre, stato) { const chiave = lato + '|' + (stato || '') + '|' + JSON.stringify([M.piani.map(p => [p.muri, p.aperture, p.pilastri, p.scale, p.docfa && p.docfa.est, p.h, p.interp, p.sp, p.solaio]), M.tetto, M.fuoriTerra, (M.pacchetti || []).map(p => [p.id, p.strati])]); if (memo.has(chiave)) return memo.get(chiave);
+function visibili(M, lato, tre, stato) { const chiave = lato + '|' + (stato || '') + '|' + JSON.stringify([M.piani.map(p => [p.muri, p.aperture, p.pilastri, p.travi, p.scale, p.docfa && p.docfa.est, p.h, p.interp, p.sp, p.solaio]), M.tetto, M.fuoriTerra, (M.pacchetti || []).map(p => [p.id, p.strati])]); if (memo.has(chiave)) return memo.get(chiave);
   const { w, h } = verso(M, lato), terra = MD.quote(M)[0] - (Number(M.fuoriTerra) || 0), F = facce(M, w, h, tre, terra), x0 = Math.min(...MD.geo(M.piani[0]).sagoma.reduce((a, q) => a.concat(q[0]), []).map(q => dot(q, h))), pezzi = []; let cop = [];
   F.forEach(f => { const P = G.unione(f.L.filter(p => G.area(p[0]) > 1e-5)); if (!P.length) return; const V = (cop.length ? G.differenza(P, cop) : P).map(p => p.map(r => G.pulisci(r, 0.003))).filter(p => p[0].length > 2 && G.area(p[0]) > 0.002 && G.area(p[0]) / G.perim(p[0]) > 0.004); cop = cop.length ? G.unione(cop.concat(P)) : P; if (V.length) pezzi.push({ mat: f.mat, id: f.id, ip: f.ip, ante: f.ante, st: f.st, sotto: f.sotto, r: f.r && f.r.map((v, i) => i % 2 ? v : v - x0), vis: V.map(p => p.map(r => r.map(q => [q[0] - x0, q[1]]))) }); });
   const out = { pezzi, terra, contorno: cop.map(p => p.map(r => G.pulisci(r, 0.003).map(q => [q[0] - x0, q[1]]))) }; if (memo.size > 40) memo.delete(memo.keys().next().value); memo.set(chiave, out); return out; }
