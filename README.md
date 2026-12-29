@@ -1765,6 +1765,11 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    dei locali se sono testo. La scala si legge dal disegno o dalla cornice della
    visura, altrimenti è presunta (1:200 per il catasto) e va controllata con
    «Correggi con una misura nota». Più piante diventano più piani sovrapposti.
+   - *Tettoie, portici, depositi aperti* (`aperte.js`, scansioni e piante a due
+     linee): si leggono i pilastri (quadratini della stessa misura e in fila) e il
+     tratteggio, cioè la proiezione della copertura. Il tratteggio chiude il locale
+     senza essere un muro: dà la superficie, non entra nel computo. Se manca un
+     lato lo si chiude in automatico. Altezze scritte nella scansione: a mano.
    - *Rossi e gialli*: rosso = muro nuovo; campitura gialla = si demolisce il
      tratto colorato; croce gialla = si demolisce il tratto di muro fino al primo
      incrocio (o fino alla porta, se la croce riempie quel pezzo).

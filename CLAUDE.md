@@ -210,6 +210,9 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   elementi; può mancare. Selezione multipla `A.sel = {t:'multi', ids}`. Una lettura
   senza muri deve sempre avere la scala `k` e non creare un modello vuoto senza
   chiederlo.
+- **Tettoie e colonne** (`bim/aperte.js`, solo conti): proiezione della copertura =
+  divisorio immaginario con `pro: true` (`virt: true`), mai un muro vero. Accanto a una
+  casa valgono solo se il tratteggio sta fuori dai muri.
 - **Nicchie e sguinci del modello**: la nicchia è un'apertura `tipo:'nicchia'` (`prof`,
   `lato`) ma non buca il muro: sta in `geo(p).nic`, mai in `geo(p).ap` (misure,
   computo, Docfa e infissi leggono solo `ap`). Gli smussi delle finestre sono

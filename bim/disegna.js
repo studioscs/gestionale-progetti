@@ -35,7 +35,7 @@ function pianta(M0, ip, o) { o = Object.assign({ scala: 100, quote: true, intern
   let muri = tre ? [] : g.veri; if (fori.length && muri.length) muri = G.differenza(muri, G.unione(fori.map(f => f[0]))); muri.forEach(q => D.push(poli(q.map(r => G.pulisci(r)), L.muri, o.pieno || '#b9b9b9', '#000', 0.35)));
   g.nic.forEach(a => { const { u, n } = a.g.asse, w = a.o.l / 2, y = (a.o.lato || 1) * a.g.m.s / 2, P = x => som(som(a.c, per(u, x)), per(n, y)); D.push(linea(P(-w), P(w), L.infissi, 0.09, '#777', [1, 1])); });
   p.pilastri.filter(c => c.tipo !== 'raccordo' && !(tre && c.st)).forEach(c => D.push(poli([c.p], L.muri, '#555', '#000', 0.35)));
-  p.muri.filter(m => m.virt).forEach(m => D.push(linea(m.a, m.b, L.locali, 0.13, '#888', [1.5, 1])));
+  p.muri.filter(m => m.virt).forEach(m => D.push(m.pro ? linea(m.a, m.b, L.vista, 0.18, '#000', [3, 1.5]) : linea(m.a, m.b, L.locali, 0.13, '#888', [1.5, 1])));
   g.ap.forEach((a, i) => { const { u, n } = a.g.asse, w = a.o.l / 2, h = a.g.m.s / 2, P = (x, y) => som(som(a.c, per(u, x)), per(n, y)), t = a.o.tipo;
     if (t === 'finestra' || t === 'portafinestra') { const q = MD.sgu(a.o, a.g.m.s), yi = MD.yInf(a.o, a.g.m.s); [-h, h].forEach(y => { const s = q && y * q.lato > 0; D.push(linea(P(-w - (s ? q.a : 0), y), P(w + (s ? q.b : 0), y), L.infissi, 0.13)); }); [-0.025, 0.025].forEach(y => D.push(linea(P(-w, yi + y), P(w, yi + y), L.infissi, 0.18))); D.push(linea(P(0, yi - 0.025), P(0, yi + 0.025), L.infissi, 0.13)); }
     else if (t === 'varco') [-h, h].forEach(y => D.push(linea(P(-w, y), P(w, y), L.infissi, 0.09, '#777', [1, 1])));
