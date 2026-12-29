@@ -73,3 +73,10 @@
 .bim-svg [data-dis] { cursor:pointer; } .bim-svg [data-dis]:hover { fill:rgba(46,117,182,.15); } .bim-pan textarea.fc { width:100%; margin:4px 0; }
 .bim-svg [data-inf], .bim-svg [data-tet] { cursor:pointer; } .bim-svg [data-inf]:hover, .bim-svg [data-tet]:hover { fill:rgba(46,117,182,.2); }
 .bim-aba { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr)); gap:14px; } .bim-aba .card { min-width:0; } .bim-sig { display:inline-block; background:#1F3864; color:#fff; border-radius:5px; padding:1px 7px; } .bim-aba-c { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:12px; margin:10px 0; } .bim-aba-f { display:flex; align-items:center; justify-content:center; background:#fff; border:1px solid var(--bord2); border-radius:8px; padding:6px; } .bim-daf { background:#FFF200; color:#000; padding:0 4px; } .bim-prop .fc { background:#FFFBD1; } @media (max-width:560px) { .bim-aba-c { grid-template-columns:1fr; } }
+/* particolari: la libreria con i disegni in piccolo */
+.bim-tip { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; margin:6px 0 16px; }
+.bim-tip > button, .bim-tip > label { border:1px solid var(--bord2); background:#fff; border-radius:8px; padding:10px; text-align:left; cursor:pointer; display:flex; flex-direction:column; gap:4px; font:inherit; color:inherit; }
+.bim-tip > button:hover, .bim-tip > label:hover { border-color:var(--blue); background:var(--bluelt); } .bim-tip > * > svg { width:100%; height:130px; background:#fff; } .bim-tip small { color:var(--mut); }
+/* inquadramento */
+.bim-inq-r { display:grid; grid-template-columns:54px minmax(0,1fr); gap:8px; align-items:center; border-top:1px solid var(--bord); padding:8px 0; } .bim-inq-r > div:first-child { height:44px; background:#f4f4f4; display:flex; align-items:center; justify-content:center; overflow:hidden; } .bim-inq-r img { max-width:54px; max-height:44px; } .bim-inq-r .bim-bt { margin:4px 0 0; gap:4px; }
+.bim-iq [data-h] { cursor:move; }
