@@ -1769,7 +1769,13 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      linee): si leggono i pilastri (quadratini della stessa misura e in fila) e il
      tratteggio, cioè la proiezione della copertura. Il tratteggio chiude il locale
      senza essere un muro: dà la superficie, non entra nel computo. Se manca un
-     lato lo si chiude in automatico. Altezze scritte nella scansione: a mano.
+     lato lo si chiude in automatico. La copertura: senza linee in mezzo né in
+     diagonale è una falda sola, e scende dall'altezza maggiore alla minore scritte
+     sui lati opposti (H max / H min); una linea in mezzo è il colmo (due falde),
+     le diagonali fanno un padiglione. I pilastri salgono fino alla falda.
+   - *Scritte delle scansioni*: nomi dei locali, altezze e piano si leggono con
+     Tesseract, che gira nel browser (il disegno non viene mandato a nessuno; la
+     prima volta scarica circa 5 MB). Se non si scarica, si va avanti senza.
    - *Rossi e gialli*: rosso = muro nuovo; campitura gialla = si demolisce il
      tratto colorato; croce gialla = si demolisce il tratto di muro fino al primo
      incrocio (o fino alla porta, se la croce riempie quel pezzo).

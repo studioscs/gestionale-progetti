@@ -19,6 +19,8 @@
     "pdfjs-dist": "^3.11.174",
     "pdfmake": "0.2.23",
     "polygon-clipping": "^0.15.7",
+    "@tesseract.js-data/ita": "1.0.0",
+    "tesseract.js": "7.0.0",
     "three": "^0.128.0"
   }
 }
