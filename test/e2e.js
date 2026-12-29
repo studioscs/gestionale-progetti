@@ -4307,7 +4307,45 @@ function launchOpts(){
     /* il preventivo di prova non deve spostare la numerazione degli altri test */
     await p.evaluate(async()=>{ await SB.from('preventivi').delete().eq('progressivo',955); await loadAll(true); });
   });
-  await t('fasi copiate dalla fatturazione: una per disciplina, responsabile, scaglioni agganciati, esecuzione sullo scaglione, elimina fase',async()=>{
+  await t('scaglioni della stessa disciplina sulla stessa fase: il primo la tiene, gli altri ne hanno una loro',async()=>{
+    const pid=await p.evaluate(async()=>{ document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
+      const {data}=await SB.from('projects').insert({codice:'CF_02',name:'CF_02_DIVIDI',status:'attivo',client:'Rossi',template_key:'vuoto',amount:6000}).select().single();
+      const {data:f}=await SB.from('commessa_fasi').insert({project_id:data.id,fase_key:'fatt_perizie_1',nome:'Perizie, stime e consulenze',disciplina:'perizie',ordine:1,stato:'in_corso',percentuale_esecuzione:30}).select().single();
+      const d='Incarico di supporto al RUP. Determina n. 5 del 20/08/2026';
+      await SB.from('commessa_fatture').insert([
+        {project_id:data.id,descrizione:d,imponibile:1000,disciplina:'perizie',stato:'incassata',numero_fattura:'009/PA/26',data_fattura:'2026-02-01',ordine:0},
+        {project_id:data.id,descrizione:d+' - SALDO VERIFICA',imponibile:2000,disciplina:'perizie',stato:'da_emettere',ordine:1,fase_id:f.id},
+        {project_id:data.id,descrizione:d,imponibile:3000,disciplina:'perizie',stato:'da_emettere',ordine:2,fase_id:f.id}]);
+      await loadAll(true); goProject(data.id,'avanzamento'); return data.id; });
+    await p.click('[data-act="copiafasi"]'); await p.waitForSelector('#m-copiafasi.show',{timeout:3000});
+    must((await p.evaluate(()=>[0,1,2].map(i=>el('mcf-nome-'+i).value+':'+(el('mcf-dove-'+i).value?1:0)+(el('mcf-ck-'+i).checked?1:0)))).join('|')
+      ==='Perizie, stime e consulenze — scaglione 1:01|Perizie, stime e consulenze — SALDO VERIFICA:11|Perizie, stime e consulenze — scaglione 3:01','proposta: '+JSON.stringify(await p.evaluate(()=>[0,1,2].map(i=>el('mcf-nome-'+i).value))));
+    await p.click('#mcf-ok'); await p.waitForTimeout(1200);
+    const r=await p.evaluate(pid=>({ag:fattureOf(pid).map(f=>(byId(S.fasi,f.fase_id)||{}).nome),ff:fasiOf(pid).map(f=>f.nome.split(' — ')[1]+':'+f.stato+':'+f.percentuale_esecuzione),
+      st:fattureOf(pid).map(f=>f.stato+f.imponibile).join(),fatto:gruppiCopiaFasi(pid).every(x=>x.fatto)}),pid);
+    must(new Set(r.ag).size===3&&r.ag.every(Boolean),'agganci: '+JSON.stringify(r));
+    must(r.ff.join('|')==='scaglione 1:non_avviata:null|SALDO VERIFICA:in_corso:30|scaglione 3:in_corso:30'||r.ff.join('|')==='scaglione 1:non_avviata:undefined|SALDO VERIFICA:in_corso:30|scaglione 3:in_corso:30','fasi: '+JSON.stringify(r));
+    must(r.st==='incassata1000,da_emettere2000,da_emettere3000'&&r.fatto,'scaglioni toccati o fasi da rifare: '+JSON.stringify(r));
+    /* con delle attivita' nella fase comune non si propone di dividere */
+    must(await p.evaluate(async pid=>{ const ff=fattureOf(pid), t={id:'tt73',project_id:pid,commessa_fase_id:ff[1].fase_id,title:'x',status:'da_fare'}, v=ff[2].fase_id; S.tasks.push(t); ff[2].fase_id=ff[1].fase_id;
+      const g=gruppiCopiaFasi(pid).filter(x=>x.fermo).length; ff[2].fase_id=v; S.tasks=S.tasks.filter(x=>x!==t); return g===1; },pid),'fase con attività non segnalata');
+    await p.evaluate(async pid=>{ for(const x of ['commessa_fatture','commessa_fasi']) await SB.from(x).delete().eq('project_id',pid); await SB.from('projects').delete().eq('id',pid); await loadAll(true); },pid);
+  });
+  await t('fasi dal preventivo: una per rata, ogni scaglione nasce sulla sua fase',async()=>{
+    const r=await p.evaluate(async()=>{
+      const {data:c}=await SB.from('projects').insert({codice:'CF_03',name:'CF_03_RATE',status:'attivo',client:'Rossi',template_key:'vuoto',amount:4000}).select().single();
+      const {data:pv}=await SB.from('preventivi').insert({anno:2026,progressivo:956,stato:'accettato',project_id:c.id,cliente:'Rossi',
+        voci:[{descrizione:'Perizia',importo:3000,quantita:1,disciplina:'perizie'},{descrizione:'Calcoli',importo:1000,quantita:1,disciplina:'strutture'}],
+        articoli:[{titolo:'ART. 5 MODALITÀ DI PAGAMENTO:',testo:'- Acconto alla firma pari al 30% del punto 1A;\n- Alla consegna della bozza un importo pari al 30% del punto 1A;\n- Alla consegna finale il saldo dei punti 1A, 1B.'}]}).select().single();
+      await loadAll(true); const p0=byId(S.preventivi,pv.id), prev=fasiDelPreventivo(p0,c.id);
+      await creaFasiDaPreventivo(p0,c.id); await loadAll(true);
+      const out={nomi:prev.map(x=>x.nome),desc:prev.map(x=>x.descrizione).join(),rate:propostaScaglioni(c.id).rate.map(x=>(x.fase||{}).nome),rifare:fasiDelPreventivo(p0,c.id).length};
+      await SB.from('commessa_fasi').delete().eq('project_id',c.id); await SB.from('preventivi').delete().eq('id',pv.id); await SB.from('projects').delete().eq('id',c.id); await loadAll(true); return out; });
+    must(r.nomi.length===4&&r.nomi.filter(n=>/^Perizie, stime e consulenze — /.test(n)).length===3&&r.nomi.includes('Strutture'),'fasi: '+JSON.stringify(r));
+    must(new Set(r.rate).size===4&&r.rate.every(n=>r.nomi.includes(n))&&r.rifare===0,'scaglioni non sulla loro fase: '+JSON.stringify(r));
+    must(!/€|%|000/.test(r.desc),'importi nella descrizione della fase');
+  });
+  await t('fasi copiate dalla fatturazione: una per scaglione, responsabile, scaglioni agganciati, esecuzione sullo scaglione, elimina fase',async()=>{
     const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; document.querySelectorAll('.ov.show').forEach(m=>m.classList.remove('show'));
       const {data}=await SB.from('projects').insert({codice:'CF_01',name:'CF_01_COPIA',status:'attivo',client:'Rossi',template_key:'vuoto',amount:6000}).select().single();
       await SB.from('commessa_fatture').insert([
@@ -4320,26 +4358,26 @@ function launchOpts(){
     must(await p.isVisible('[data-act="copiafasi"]'),'manca «Copia nelle fasi» in Fatturazione');
     await p.click('[data-act="copiafasi"]'); await p.waitForSelector('#m-copiafasi.show',{timeout:3000});
     const g=await p.evaluate(()=>CF.gruppi.map(x=>x.k+':'+x.scaglioni.length+':'+x.scaglioni.filter(y=>y.aggancia).length));
-    must(g.join('|')==='strutture:3:2|acustica:1:1|cam:1:0','gruppi: '+g.join('|'));
+    must(g.join('|')==='strutture:2:1|strutture:1:1|acustica:1:1|cam:1:0','gruppi: '+g.join('|'));
     const u=await p.evaluate(()=>userItems()[0].v);
     await p.selectOption('#mcf-resp-0',u);
     await p.click('#mcf-ok'); await p.waitForTimeout(1200);
     const r=await p.evaluate(pid=>({ff:fasiOf(pid).map(f=>f.disciplina+':'+f.nome+':'+(f.responsabile_id?1:0)),
       ag:fattureOf(pid).map(f=>f.descrizione+'>'+((byId(S.fasi,f.fase_id)||{}).nome||'-')),
       disc:__DB.commessa_discipline.filter(a=>a.project_id===pid&&a.ruolo==='responsabile').map(a=>a.disciplina).join(), tab:S.tab}),pid);
-    must(r.ff.join('|')==='strutture:Strutture:1|acustica:Acustica:0|cam:CAM:0','fasi: '+JSON.stringify(r));
-    must(r.ag.join('|')==='Acconto strutture>Strutture|Saldo strutture>Strutture|Acustica>Acustica|Vecchio misto>-','agganci: '+JSON.stringify(r));
+    must(r.ff.join('|')==='strutture:Acconto strutture:1|strutture:Saldo strutture:0|acustica:Acustica:0|cam:CAM:0','fasi: '+JSON.stringify(r));
+    must(r.ag.join('|')==='Acconto strutture>Acconto strutture|Saldo strutture>Saldo strutture|Acustica>Acustica|Vecchio misto>-','agganci: '+JSON.stringify(r));
     must(r.disc==='strutture'&&r.tab==='avanzamento','responsabile di disciplina / scheda: '+JSON.stringify(r));
     /* rifarlo non duplica: i gruppi sono gia' fatti */
     must(await p.evaluate(pid=>gruppiCopiaFasi(pid).every(x=>x.fatto),pid),'ricopiando risultano da fare');
     /* la percentuale di esecuzione della fase arriva sullo scaglione */
-    const fid=await p.evaluate(pid=>fasiOf(pid).find(f=>f.disciplina==='strutture').id,pid);
+    const fid=await p.evaluate(pid=>fasiOf(pid).find(f=>f.nome==='Saldo strutture').id,pid);
     await p.evaluate(fid=>openFase(fid),fid); await p.fill('#fa-pct','40'); await p.click('#fa-save'); await p.waitForTimeout(800);
     must(await p.evaluate(fid=>__DB.commessa_fasi.find(f=>f.id===fid).percentuale_esecuzione,fid)==40,'percentuale non salvata');
     must(/eseguita 40%/.test(await p.textContent('#page')),'la vista semplice non mostra la percentuale');
     await p.evaluate(pid=>goProject(pid,'fatture'),pid); await p.waitForTimeout(300);
     const txt=await p.textContent('#page');
-    must(/matura con: Strutture[^]*eseguita 40%[^]*800,00/.test(txt),'lo scaglione non mostra esecuzione e maturato');
+    must(/matura con: Saldo strutture[^]*eseguita 40%[^]*800,00/.test(txt),'lo scaglione non mostra esecuzione e maturato');
     /* eliminare la fase: via le attivita', scaglioni staccati */
     await p.evaluate(async fid=>{ await SB.from('tasks').insert({project_id:byId(S.fasi,fid).project_id,commessa_fase_id:fid,title:'Calcolo',status:'da_fare'}); await loadAll(true); },fid);
     await p.evaluate(fid=>openFase(fid),fid);

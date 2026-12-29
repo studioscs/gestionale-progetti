@@ -884,10 +884,12 @@ capisce si apre da solo quando se ne fa una commessa, un addendum, le fasi o
 gli scaglioni: scelta la disciplina e salvato, si continua da lì. Anche
 l'addendum crea uno scaglione per disciplina. La disciplina non esce sul
 documento. **Fasi e fatturazione coincidono**: creando la commessa nasce **una
-fase per disciplina** (nome della disciplina, nella descrizione le sue
-prestazioni, responsabile quello della disciplina), come gli scaglioni
-proposti, che sono sempre **uno per disciplina** e si agganciano alla fase
-della loro disciplina (l'acconto alla firma resta staccato). In una commessa già fatta c'è «＋ Fasi
+fase per ogni scaglione** delle modalità di pagamento (art. 5), anche quando la
+disciplina è la stessa: tre rate della stessa disciplina sono tre fasi
+(«Perizie, stime e consulenze — Acconto alla firma»…). Nella descrizione ci
+sono le prestazioni, mai gli importi. Una disciplina con una rata sola, o un
+preventivo senza modalità di pagamento leggibili, dà una fase con il nome della
+disciplina. Gli scaglioni proposti si agganciano ciascuno alla sua fase. In una commessa già fatta c'è «＋ Fasi
 dal preventivo».
 
 **Percentuale di esecuzione** (062): nella finestra ⚙ della fase il
@@ -901,11 +903,14 @@ resp. … · eseguita 40% (≈ € … maturati)».
 sono uscite e gli scaglioni non si dividono più, le discipline si scrivono solo
 negli scaglioni (o nel riparto dei conti, 061) e poi «🧩 Copia nelle fasi»
 (Fatturazione, solo amministrazione; anche «🧩 Copia dalla fatturazione» in
-Avanzamento) crea una fase per disciplina con il suo responsabile. Si possono
+Avanzamento) crea **una fase per ogni scaglione**, anche della stessa
+disciplina, con il suo responsabile. Se più scaglioni stavano sulla stessa
+fase, il primo la tiene e gli altri ne ricevono una loro, con lo stesso stato e
+la stessa percentuale (non proposto se la fase ha attività, che non si spostano).
+I nomi tengono quello che distingue gli scaglioni, o il loro numero. Si possono
 cambiare nome, disciplina e responsabile, o scegliere una fase che c'è già.
-Gli scaglioni di una sola disciplina si agganciano alla fase; quelli divisi fra
-più discipline danno una fase per ciascuna e restano staccati; quelli già
-agganciati non si toccano. Il responsabile scelto diventa anche responsabile
+Quelli divisi fra più discipline restano staccati e danno una fase alle
+discipline che non ne hanno; quelli già soli sulla loro fase non si toccano. Il responsabile scelto diventa anche responsabile
 della disciplina, se non ce n'era uno. Gli scaglioni senza disciplina
 prendono quella scelta nella finestra, così il loro importo entra nei conti; in
 Avanzamento la fase mostra l'importo dei suoi scaglioni (solo amministrazione).
