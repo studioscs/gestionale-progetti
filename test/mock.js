@@ -162,6 +162,17 @@
       const fa=DB.commessa_fasi.find(x=>x.id===f.fase_id);
       if(!fa||fa.stato!=='completata') togliRichiestaFase(f); });
   }
+  /* Migrazione 069: un collaboratore non crea fasi (salvo nella commessa creata da
+     lui) e non ne cambia titolo, disciplina e responsabile; le squadre le scrive
+     solo l'amministrazione */
+  function soloAdmin(table,righe,upd){
+    if(typeof S==='undefined'||!S.prof||S.prof.role!=='collaboratore') return null;
+    if(table==='commessa_discipline') return {message:'new row violates row-level security policy for table "commessa_discipline"',code:'42501'};
+    if(table!=='commessa_fasi') return null;
+    if(!upd) return righe.every(r=>(DB.projects.find(p=>p.id===r.project_id)||{}).created_by===UID)?null:{message:"Le fasi le aggiunge solo l'amministrazione",code:'42501'};
+    const K=['nome','descrizione','icona','disciplina','responsabile_id','ordine','fase_key','project_id','sostituita_da'];
+    return righe.some(r=>K.some(k=>k in upd&&(upd[k]??null)!==(r[k]??null)))?{message:"Titolo, disciplina e responsabile di una fase li cambia solo l'amministrazione",code:'42501'}:null;
+  }
   function maturaFase(fa){
     if(fa.stato!=='completata') return controllaRichiesteDiFase();
     DB.commessa_fatture.filter(f=>f.fase_id===fa.id&&f.stato==='da_emettere'&&!f.richiesta_at).forEach(f=>{
@@ -247,6 +258,7 @@
       maybeSingle(){ maybe=true; return api; },
       insert(v){ const err=verificaColonne(v); if(err){ api._err=err; return api; }
         let arr=Array.isArray(v)?v:[v];
+        { const e=soloAdmin(table,arr); if(e){ api._err=e; return api; } }
         /* PostgREST costruisce UN SOLO insert con l'unione delle chiavi di tutte
            le righe: dove una chiave manca ci mette NULL, non il default della
            colonna. Una riga costruita a mano, con meno campi delle altre, fa
@@ -327,7 +339,7 @@
         try{
           if(api._err) return res({data:null,error:api._err});
           if(api._upd){ api._stampaChiusura();
-            { const v=verificaVincoli(table,api._upd); if(v) return res({data:null,error:v}); }
+            { const v=verificaVincoli(table,api._upd)||soloAdmin(table,DB[table].filter(r=>flt.every(f=>f(r))),api._upd); if(v) return res({data:null,error:v}); }
             const toccate=[];
             DB[table].forEach(r=>{ if(flt.every(f=>f(r))){ const prima=r.status; Object.assign(r,api._upd); toccate.push(r);
               if(table==='tasks') praticaDaAttivita(r,prima); } });

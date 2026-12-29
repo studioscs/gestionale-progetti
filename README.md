@@ -86,6 +86,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 65. [`sql/066_squadra_fasi.sql`](sql/066_squadra_fasi.sql) — `commessa_discipline.fase_id`: la squadra propria di una fase, diversa da quella della disciplina
 66. [`sql/067_verifica_costi.sql`](sql/067_verifica_costi.sql) — `commessa_verifiche`: costo previsto e costo finale verificato di ogni commessa
 67. [`sql/068_modello_3d.sql`](sql/068_modello_3d.sql) — modello 3D e computo: `commessa_modelli`, `bim_libreria` (materiali, pacchetti e infissi dello studio), `prezzari` e l'archivio privato «modelli» per prezzari, foto e disegni
+68. [`sql/069_fasi_nuove.sql`](sql/069_fasi_nuove.sql) — `commessa_fasi.sostituita_da` (la fase nuova al posto della vecchia); fasi e squadre: titolo, disciplina, responsabile e fasi nuove solo all'amministrazione, l'avanzamento a tutto lo staff
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -681,7 +682,8 @@ metà giro e il rumore che ne segue nasconderebbe i guasti veri.
 
 Una casa inventata disegnata in PDF e una scansione inventata: riconoscimento,
 misure, computo, libreria, 3D, foto, esportazioni, due persone sullo stesso
-modello, sola lettura. Circa un minuto.
+modello, planimetria DOCFA, sola lettura. Circa un minuto. Con
+`SOLO=parola node e2e.js` si lanciano solo le prove di `e2e.js` che la contengono.
 
 ### `mobile.js` — iPad e iPhone
 
@@ -944,6 +946,38 @@ alle fasi giuste del template in uso.
 
 La pagina **Da fatturare** raccoglie tutto lo studio: pronte da emettere, in
 attesa di maturare, emesse non ancora incassate.
+
+### Scaglione o contratto modificato: fasi nuove (migrazione 069)
+
+Quando l'amministrazione cambia **descrizione, importo, voci o disciplina** di uno
+scaglione, lo divide, ne aggiunge uno, o modifica **oggetto, importo, tipo o
+stato** di un atto del contratto, il gestionale crea da solo le **fasi nuove**
+(per l'atto: quelle dei suoi scaglioni non ancora fatturati). Date, numeri, note e
+incassi non rifanno niente.
+
+- La fase nuova riprende stato, date e percentuale di quella di prima, e lo
+  scaglione è già agganciato alla nuova.
+- La vecchia resta, con l'etichetta «fase vecchia», e si apre la finestra **Fasi
+  nuove al posto delle vecchie**: mesi, squadra propria, attività, pratiche, ore e
+  note passano alla nuova (si può scegliere un'altra fase) e la vecchia si
+  cancella. Togliendo la spunta i dati si perdono, dopo conferma.
+- **Decido dopo** lascia tutto com'è: l'avviso resta in Avanzamento. **Tieni le
+  vecchie** torna indietro.
+- Non si rifanno: le fasi di un percorso (PFTE, esecutivo, deposito…), quelle
+  scelte a mano nello scaglione in quel momento, gli scaglioni divisi fra più
+  discipline. Una fase nuova ancora vuota si aggiorna, non si raddoppia.
+
+### Titolo della fase e scaglioni agganciati a mano
+
+Con ⚙ sulla fase l'amministrazione cambia il **titolo** e spunta gli **scaglioni
+agganciati**. Anche **＋ Fase** permette di sceglierne uno: titolo e disciplina si
+propongono da lì. Uno scaglione matura con una fase sola: spuntarlo qui lo toglie
+da quella di prima.
+
+I **collaboratori** aggiornano stato, percentuale, date, ore e note. Non creano né
+importano fasi e non cambiano titolo, disciplina, responsabile, squadre e
+scaglioni; lo impedisce anche il database. Unica eccezione: la commessa che hanno
+creato loro, dove le fasi nascono con il percorso.
 
 ### Copiare la descrizione dall'incarico
 
@@ -1785,6 +1819,25 @@ la libreria, **non** i file dell'archivio (foto, disegni, prezzari).
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
 `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
 `vista3d`, `importa`, `stampe`, `stile.css`.
+
+### Planimetria per il DOCFA (scheda «Docfa» della commessa)
+
+Dalla pianta del progetto finale (PDF o DXF) al DXF spoglio da caricare nel DOCFA:
+solo linee di muri, porte, finestre e scale, nomi dei locali, piano, altezza e
+nord. Niente arredi, quote, campiture. Foglio A4 o A3, scala 1:200 (1:100 e 1:500
+se servono).
+
+1. Si carica la pianta, oppure si usa il modello della commessa.
+2. L'**anteprima** mostra il foglio. I nomi dei locali partono da quelli del
+   progetto e si cambiano, si tolgono, si aggiungono e si trascinano; qui non
+   cambiano quelli del modello. Si disegnano balconi e linee, si esclude un
+   locale, si indica l'ingresso e il **nord**.
+3. **Genera il DXF** chiede sempre se si vogliono cambiare i nomi, elenca le cose
+   da controllare e solo dopo scarica il file.
+
+Il riconoscimento dei muri va controllato: dove un locale non si chiude si
+corregge nella scheda «Modello 3D e computo». Regole in `bim/docfa.js`, finestre
+in `bim/catasto.js`.
 
 ## Testatine degli elaborati (migrazione 055)
 

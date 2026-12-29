@@ -45,3 +45,9 @@
 .bim-alt .fc { padding:5px 8px; text-align:right; } .bim-alt td:first-child .fc { text-align:left; } .bim-alt td { vertical-align:middle; } .bim-det { margin:10px 0; font-size:12.5px; } .bim-det summary { cursor:pointer; font-weight:600; }
 .bim-cosa button.on { border-color:var(--navy); box-shadow:0 0 0 1px var(--navy); background:var(--bluelt); }
 @media (max-width:700px) { .bim-corr { grid-template-columns:minmax(0,1fr); } .bim-corr-b { justify-content:flex-start; } .bim-gr-d { flex-wrap:wrap; } }
+
+/* planimetria per il Docfa */
+.bim-dfp { border-top:1px solid var(--bord); padding-top:6px; margin-top:8px; } .bim-dfn { display:flex; align-items:center; gap:8px; margin:4px 0; } .bim-dfn .fc { flex:1; min-width:0; padding:5px 8px; } .bim-dfn small { flex:0 0 78px; color:var(--mut); font-size:11px; }
+.bim-dfs { background:var(--bluelt); border-radius:8px; padding:10px 12px; margin-bottom:14px; } .bim-docfa [data-d] { cursor:pointer; } .bim-docfa [data-d^="nome"] { cursor:move; } .bim-docfa [data-d]:hover { fill:rgba(46,117,182,.14); }
+.bim-dfr { margin:8px 0; font-size:13px; line-height:2; } .bim-dfr span { background:var(--bg); border:1px solid var(--bord); border-radius:5px; padding:2px 7px; margin-right:4px; white-space:nowrap; } .bim-dfr i { color:var(--mut); }
+.bim-dfm { display:flex; gap:10px; overflow-x:auto; } .bim-dfm svg { height:46vh; max-width:100%; border:1px solid var(--bord); }

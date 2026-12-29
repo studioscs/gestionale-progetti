@@ -47,7 +47,7 @@ console.log('\n— DISCIPLINE —');
   t('il percorso per discipline contiene tutte le attività dell opera pubblica',!persi.length,persi);
   const kk=ctx.DISCIPLINE.map(d=>d.k);
   t('ogni fase ha una disciplina esistente o è generale',N.fasi.every(f=>!f.disc||kk.includes(f.disc)),N.fasi.filter(f=>!kk.includes(f.disc)).map(f=>f.k));
-  t('ogni disciplina ha almeno una fase (le perizie no: non sono lavori pubblici)',kk.every(k=>k==='perizie'||N.fasi.some(f=>f.disc===k)),kk.filter(k=>!N.fasi.some(f=>f.disc===k)));
+  t('ogni disciplina ha almeno una fase (verifica e perizie no: non sono fasi di lavori pubblici)',kk.every(k=>k==='perizie'||k==='verifica'||N.fasi.some(f=>f.disc===k)),kk.filter(k=>!N.fasi.some(f=>f.disc===k)));
   t('chiavi delle fasi senza doppioni',new Set(N.fasi.map(f=>f.k)).size===N.fasi.length,null);
   const senza=Object.keys(ctx.TEMPLATES).filter(k=>k!=='vuoto'&&k!=='lavori_pubblici').flatMap(k=>ctx.TEMPLATES[k].fasi.filter(f=>!ctx.discDaChiave(f.k)).map(f=>k+':'+f.k));
   t('sono generali solo incarico, firme, pareri, titoli, gara e chiusura',senza.every(x=>/:(avvio|firme|titolo|chiusura|pareri|presentazione|enti|cds|verifica|gara|collaudo|istanze|pratica_edilizia)$/.test(x)),senza);

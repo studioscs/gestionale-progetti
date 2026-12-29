@@ -115,5 +115,7 @@ function lineaTipica(dn, d) { const c = {}; for (let i = 0; i < d.length; i++) i
 function binaria(id) { const n = id.width * id.height, d = new Uint8Array(n), p = id.data; for (let i = 0, j = 0; i < n; i++, j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (p[j + 3] > 128 && 0.3 * r + 0.59 * g + 0.11 * b < 140 && Math.max(r, g, b) - Math.min(r, g, b) < 70) d[i] = 1; } return { w: id.width, h: id.height, d }; }
 /* la cornice blu delle visure ha una tacca ogni 10 metri: da' la scala vera */
 function scalaCornice(dis) { if (!dis.testi.some(t => /10\s*metri/i.test(t.t))) return null; const blu = dis.linee.filter(l => /^#0000[c-f]/i.test(l.c)), xs = [...new Set(blu.filter(l => Math.abs(l.a[0] - l.b[0]) < 0.1 && Math.abs(l.a[1] - l.b[1]) < 10).map(l => Math.round(l.a[0] * 10) / 10))].sort((a, b) => a - b), dd = xs.slice(1).map((x, i) => x - xs[i]).filter(x => x > 20).sort((a, b) => a - b); if (!dd.length) return null; const m = dd[Math.floor(dd.length / 2)]; return 10 / m / (25.4 / 72 / 1000); }
-return { distanza, leggi, riconosci, binaria, scalaCornice, componenti, contorni, raddrizza };
+/* contorni di una maschera, coi lati diritti (in pixel) */
+function poligoni(m, w, h) { const L = contorni(m, w, h).map(c => raddrizza(c, 1.35)).filter(Boolean); allinea(L, 2); return L.map(spigoli).filter(p => p.length > 2); }
+return { distanza, poligoni, leggi, riconosci, binaria, scalaCornice, componenti, contorni, raddrizza };
 });

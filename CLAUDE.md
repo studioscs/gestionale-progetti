@@ -206,6 +206,15 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   in `correlate.js`. Campi nuovi nel JSON: i modelli vecchi devono funzionare. Le voci proposte vanno sempre confermate.
   Mai nel repository prezzari, planimetrie o relazioni vere: nei test solo dati
   inventati.
+- **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
+  `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
+  generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa
+  (`piano.docfa`) non cambiano quelli del modello.
+- **Fasi rifatte** (069): cambiato uno scaglione (`firmaScaglione`) o un atto,
+  `rifaiFasiEChiedi` crea la fase nuova e segna la vecchia (`sostituita_da`); i dati
+  si **spostano** (`spostaDatiFase`), mai duplicati. Le fasi dei percorsi non si
+  rifanno. Fasi nuove, titolo, disciplina, responsabile, squadre e scaglioni: solo
+  admin (trigger `tg_fasi_solo_admin`); i collaboratori solo avanzamento e note.
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,
   `perizie`, `ctu`, `gare`, `propedeutiche`; dal preventivo la sezione si
   sceglie sempre.

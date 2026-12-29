@@ -94,7 +94,8 @@ function launchOpts(){
     await p.evaluate(()=>{ if(typeof closeAll==='function') closeAll();
                            document.querySelectorAll('.ov.show').forEach(o=>o.classList.remove('show')); });
   }catch(e){} };
-  const t=async(n,fn)=>{ try{ await fn(); ok.push(n); }
+  /* SOLO=parola node e2e.js: solo le prove che la contengono */
+  const t=async(n,fn)=>{ if(process.env.SOLO&&!new RegExp(process.env.SOLO,"i").test(n)) return; try{ await fn(); ok.push(n); }
                          catch(e){ bad.push(n+' → '+e.message.split('\n').slice(0,6).join(' | ')); await ripulisci(); } };
   const must=(c,m)=>{ if(!c) throw new Error(m||'falso'); };
 
@@ -3975,7 +3976,10 @@ function launchOpts(){
     const r=await p.evaluate(([pid,id])=>{ const a=_prima,b=ricaviDiscipline(pid),v=(x,k)=>(x[k]||{fatturato:0}).fatturato,f=byId(S.fatture,id);
       return {n:fattureOf(pid).length===_n,num:f.numero_fattura,imp:impFattura(f),s:v(b,'strutture')-v(a,'strutture'),ac:v(b,'acustica')-v(a,'acustica'),chip:document.querySelector('tr[data-fatt="'+id+'"]').textContent}; },[DPID,id]);
     must(r.n&&r.num==='FE 77/2026'&&r.imp===1000&&r.s===600&&r.ac===400&&/Acustica/.test(r.chip),'conti: '+JSON.stringify(r));
-    await p.evaluate(async pid=>{ await SB.from('commessa_fatture').delete().eq('project_id',pid); await loadAll(true); goProject(pid,'avanzamento'); },DPID); await p.waitForTimeout(200);
+    /* gli scaglioni divisi hanno ricevuto ognuno la sua fase (069): si tolgono, le prove dopo partono dal percorso pulito */
+    const nate=await p.evaluate(async pid=>{ const nn=__DB.commessa_fasi.filter(f=>f.project_id===pid&&/^nuova_/.test(f.fase_key)), d=nn.map(f=>f.disciplina).sort().join(), una=nn.every(f=>__DB.commessa_fatture.filter(x=>x.fase_id===f.id).length===1);
+      await SB.from('commessa_fatture').delete().eq('project_id',pid); await SB.from('commessa_fasi').delete().in('id',nn.map(f=>f.id)); await loadAll(true); goProject(pid,'avanzamento'); return {d,una}; },DPID); await p.waitForTimeout(200);
+    must(nate.d==='antincendio,antincendio,strutture,strutture'&&nate.una,'fasi degli scaglioni divisi: '+JSON.stringify(nate));
   });
   await t('le fasi si vedono per disciplina o in ordine di tempo, nella vista semplice e in quella dettagliata',async()=>{
     await p.click('[data-ordinefasi="cronologico"]'); await p.waitForTimeout(200);
@@ -4395,6 +4399,63 @@ function launchOpts(){
     await p.evaluate(pid=>{ S.prof.role='collaboratore'; openFase(fasiOf(pid)[0].id); },pid);
     must(!(await p.isVisible('#fa-del')),'Elimina fase visibile al collaboratore');
     await p.evaluate(()=>{ closeM('m-fase'); S.prof.role='admin'; });
+  });
+  await t('scaglione modificato: nasce la fase nuova, i dati si copiano e la vecchia si cancella',async()=>{
+    await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true; const u=S.profs[0].id;
+      const {data:pr}=await SB.from('projects').insert({codice:'FN_01',name:'FN_01_PROVA',status:'attivo',client:'Ente di Prova',template_key:'vuoto',amount:3000}).select().single(); const pid=pr.id;
+      const ins=async(tb,r)=>(await SB.from(tb).insert(Object.assign({project_id:pid},r)).select().single()).data;
+      const f=await ins('commessa_fasi',{fase_key:'fatt_strutture_1',nome:'Strutture',disciplina:'strutture',responsabile_id:u,ordine:1,stato:'in_corso',percentuale_esecuzione:30,note:'nota vecchia'});
+      const d=await ins('commessa_fasi',{fase_key:'esecutivo',nome:'Progetto esecutivo',disciplina:'architettonica',ordine:2,stato:'non_avviata'});
+      const x=await ins('commessa_fatture',{descrizione:'Calcolo strutture',imponibile:1000,disciplina:'strutture',fase_id:f.id,stato:'da_emettere',ordine:0,isa_tipo:ISA_TIPI[0][0],anno_competenza:2026,data_prevista:'2026-12-31'});
+      const y=await ins('commessa_fatture',{descrizione:'Esecutivo',imponibile:2000,disciplina:'architettonica',fase_id:d.id,stato:'da_emettere',ordine:1,isa_tipo:ISA_TIPI[0][0],anno_competenza:2026,data_prevista:'2026-12-31'});
+      await ins('commessa_tempi',{fase_id:f.id,mesi:1.5}); await ins('tasks',{title:'Relazione di calcolo',status:'da_fare',commessa_fase_id:f.id});
+      window.__FN={pid,f:f.id,d:d.id,x:x.id,y:y.id}; await loadAll(true); goProject(pid,'fatture'); });
+    const st=()=>p.evaluate(()=>{ const q=__FN,x=__DB.commessa_fatture.find(z=>z.id===q.x),n=__DB.commessa_fasi.find(z=>z.id===x.fase_id)||{},v=__DB.commessa_fasi.find(z=>z.id===q.f);
+      return {n:n.id,nome:n.nome,k:n.disciplina,s:n.stato,pc:n.percentuale_esecuzione,note:n.note,v:v&&v.sostituita_da,tot:__DB.commessa_fasi.filter(z=>z.project_id===q.pid).length,
+        te:(__DB.commessa_tempi.find(z=>z.project_id===q.pid)||{}).fase_id,at:(__DB.tasks.find(z=>z.project_id===q.pid)||{}).commessa_fase_id,fin:!!document.querySelector('#m-fasinuove.show')}; });
+    const salva=async(id,fn)=>{ await p.evaluate(id=>openFatt(id),id); await p.evaluate(fn); await p.click('#fa-save2'); await p.waitForTimeout(900); };
+    /* cambiano solo le note: la fase resta la sua */
+    await salva(await p.evaluate(()=>__FN.x),()=>{ el('fa-note2').value='solo una nota'; });
+    let r=await st(); must(r.n===await p.evaluate(()=>__FN.f)&&r.tot===2&&!r.fin,'le note rifanno la fase: '+JSON.stringify(r));
+    /* cambia l'importo: fase nuova con stato e percentuale, la vecchia aspetta */
+    await salva(await p.evaluate(()=>__FN.x),()=>{ el('fa-imp').value='1200'; });
+    r=await st(); must(r.tot===3&&r.v===r.n&&r.k==='strutture'&&r.s==='in_corso'&&Number(r.pc)===30&&r.fin,'fase nuova: '+JSON.stringify(r));
+    must(/tempo 1,5 mesi/.test(await p.textContent('#mfn-body'))&&/1 attività/.test(await p.textContent('#mfn-body')),'non dice che cosa si copia: '+await p.textContent('#mfn-body'));
+    /* «tieni le vecchie» torna indietro */
+    await p.click('#mfn-no'); await p.waitForTimeout(900);
+    r=await st(); must(r.n===await p.evaluate(()=>__FN.f)&&r.tot===2&&!r.v,'annulla: '+JSON.stringify(r));
+    await salva(await p.evaluate(()=>__FN.x),()=>{ el('fa-imp').value='1300'; }); await p.evaluate(()=>{ closeM('m-fasinuove'); S.tab='avanzamento'; render(); });
+    /* deciso dopo: l'avviso resta in Avanzamento */
+    must(await p.isVisible('[data-act="fasinuove"]'),'manca l avviso della fase vecchia'); await p.click('[data-act="fasinuove"]'); await p.click('#mfn-ok'); await p.waitForTimeout(1100);
+    r=await st(); must(r.tot===2&&r.te===r.n&&r.at===r.n&&r.note==='nota vecchia'&&r.v===undefined,'copia e cancella: '+JSON.stringify(r));
+    /* la fase di un percorso non si rifà */
+    await salva(await p.evaluate(()=>__FN.y),()=>{ el('fa-imp').value='2100'; });
+    must(await p.evaluate(()=>__DB.commessa_fatture.find(z=>z.id===__FN.y).fase_id===__FN.d&&__DB.commessa_fasi.filter(z=>z.project_id===__FN.pid).length===2),'rifatta la fase del percorso');
+  });
+  await t('contratto modificato: fasi nuove per i suoi scaglioni aperti',async()=>{
+    const r=await p.evaluate(async()=>{ const pid=__FN.pid; const {data:c}=await SB.from('commessa_contratti').insert({project_id:pid,numero:1,tipo:'incarico',oggetto:'Incarico',importo:3000,stato:'accettato'}).select().single();
+      await loadAll(true); goProject(pid,'fatture'); const prima=__DB.commessa_fatture.find(z=>z.id===__FN.x).fase_id; openContratto(pid,c.id); el('mc-note').value='nota'; await salvaContratto(); const nota=__DB.commessa_fatture.find(z=>z.id===__FN.x).fase_id;
+      openContratto(pid,c.id); el('mc-imp').value='3300'; await salvaContratto(); const x=__DB.commessa_fatture.find(z=>z.id===__FN.x); const o={nota:nota===prima,nuova:x.fase_id!==prima,seg:__DB.commessa_fasi.find(f=>f.id===prima).sostituita_da===x.fase_id,fin:!!document.querySelector('#m-fasinuove.show'),y:__DB.commessa_fatture.find(z=>z.id===__FN.y).fase_id===__FN.d}; await confermaFasiNuove(); o.tot=__DB.commessa_fasi.filter(f=>f.project_id===pid).length; return o; });
+    must(r.nota&&r.nuova&&r.seg&&r.fin&&r.y&&r.tot===2,JSON.stringify(r));
+  });
+  await t('titolo della fase modificabile e scaglioni agganciati a mano, solo dall’amministrazione',async()=>{
+    const fid=await p.evaluate(()=>{ goProject(__FN.pid,'avanzamento'); return __DB.commessa_fatture.find(z=>z.id===__FN.x).fase_id; });
+    await p.evaluate(f=>openFase(f),fid); must(await p.$$eval('#fs-sca input',x=>x.length)===2,'elenco scaglioni'); await p.fill('#fs-nome','Titolo scelto da me'); await p.click('#fa-save'); await p.waitForTimeout(800);
+    must(await p.evaluate(f=>__DB.commessa_fasi.find(z=>z.id===f).nome,fid)==='Titolo scelto da me','titolo non salvato');
+    /* fase a mano con il suo scaglione: titolo e disciplina si propongono */
+    await p.click('[data-act="nuovafase"]'); await p.check('#nf-sca input[value="'+await p.evaluate(()=>__FN.y)+'"]');
+    must(await p.inputValue('#nf-nome')==='Esecutivo'&&await p.inputValue('#nf-disc')==='architettonica','proposta: '+await p.inputValue('#nf-nome')+' '+await p.inputValue('#nf-disc'));
+    await p.click('#nf-ok'); await p.waitForTimeout(800);
+    must(await p.evaluate(()=>{ const f=__DB.commessa_fasi.find(z=>z.id===__DB.commessa_fatture.find(q=>q.id===__FN.y).fase_id); return f.fase_key.indexOf('libera')===0&&f.nome==='Esecutivo'; }),'scaglione non agganciato alla fase a mano');
+    /* il collaboratore: avanzamento e note si', titolo, disciplina, fasi nuove e scaglioni no */
+    const c=await p.evaluate(async fid=>{ const o={}; S.prof.role='collaboratore'; S.prof.vede_tutto=false; render(); o.bt=['nuovafase','importafasi','copiafasi','fasinuove'].filter(a=>document.querySelector('[data-act="'+a+'"]')).join();
+      openFase(fid); o.no=[el('fs-nome').disabled,el('fs-disc').disabled,el('fa-resp').disabled,el('fs-sca-box').style.display==='none',el('fa-stato').disabled].join(); el('fa-note').value='nota del collaboratore'; el('fa-pct').value='55'; await saveFase();
+      const f=__DB.commessa_fasi.find(z=>z.id===fid); o.ok=f.note==='nota del collaboratore'&&Number(f.percentuale_esecuzione)===55&&f.nome==='Titolo scelto da me'&&f.disciplina==='strutture';
+      o.db=!!(await SB.from('commessa_fasi').update({nome:'x'}).eq('id',fid)).error; S.prof.role='admin'; S.prof.vede_tutto=true; render(); return o; },fid);
+    must(c.bt===''&&c.no==='true,true,true,true,false'&&c.ok&&c.db,'collaboratore: '+JSON.stringify(c));
+  });
+  await t('disciplina «Verifica preventiva della progettazione»',async()=>{
+    must(await p.evaluate(()=>indovinaDisciplina('Consulenza alla Verifica della Progettazione ai fini della Validazione')==='verifica'&&indovinaDisciplina('Verifica statica della parete')==='strutture'&&indovinaDisciplina('Consulenza strutturale')==='strutture'&&/Verifica preventiva della progettazione/.test(discOpzioni('verifica'))),'disciplina');
   });
   await t('fasi: importare da più percorsi in una commessa libera, vista semplice, completare e informare il cliente',async()=>{
     const pid=await p.evaluate(async()=>{ S.prof.role='admin'; S.prof.vede_tutto=true;

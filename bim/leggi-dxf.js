@@ -48,7 +48,8 @@ function leggi(txt) {
   const k = u * PT, m = 20, Z = q => [(q[0] - x0) * k + m, (y1 - q[1]) * k + m], den = q => q[0] >= x0 - 1e-6 && q[0] <= x1 + 1e-6 && q[1] >= y0 - 1e-6 && q[1] <= y1 + 1e-6, st = {}; const conta = l => { st[l] = (st[l] || 0) + 1; };
   const out = { w: (x1 - x0) * k + 2 * m, h: (y1 - y0) * k + 2 * m, campiture: [], linee: [], curve: [], testi: [], maschere: [], immagini: 0, img: [], unita: u, certa, dxf: true };
   D.camp.forEach(x => { if (!x.p.some(den)) return; conta(x.l); out.campiture.push({ p: x.p.map(Z), c: x.c, curva: false, l: x.l, retino: x.retino }); }); D.linee.forEach(x => { if (!den(x.a) && !den(x.b)) return; conta(x.l); out.linee.push({ a: Z(x.a), b: Z(x.b), c: x.c, lw: 0.5, d: x.d, l: x.l }); }); D.curve.forEach(x => { if (!x.p.some(den)) return; conta(x.l); const p = x.p.map(Z); out.curve.push({ p, c: x.c, lw: 0.5, l: x.l }); for (let j = 1; j < p.length; j++) out.linee.push({ a: p[j - 1], b: p[j], c: x.c, lw: 0.5, d: false, l: x.l, curva: true }); });
-  D.testi.forEach(x => { if (!den(x.q)) return; conta(x.l); const q = Z(x.q); out.testi.push({ t: x.t, x: q[0], y: q[1], h: x.h * k, w: x.w * k, ang: -x.ang, l: x.l }); });
+  /* le scritte lontane dal disegno restano fuori dal foglio, ma il titolo e l'altezza scritti a margine servono */
+  out.fuori = []; D.testi.forEach(x => { const q = Z(x.q), r = { t: x.t, x: q[0], y: q[1], h: x.h * k, w: x.w * k, ang: -x.ang, l: x.l }; if (!den(x.q)) return out.fuori.push(r); conta(x.l); out.testi.push(r); });
   out.strati = Object.keys(st).map(n => ({ nome: n, n: st[n], c: (LAY[n] || {}).c || '#000000' })).sort((a, b) => b.n - a.n); return out; }
 /* gli strati che di solito portano i muri, le aperture, le demolizioni e le parti nuove */
 const MURI = /mur|wall|paret|tramezz|struttur|pilast|portant|tampon|partiz|a-?wal/i, APER = /port|infiss|serram|finest|door|wind|apert/i, DEMO = /demol|giall|rimoz|rimoss/i, NUOVO = /nuov|costruz|ricostr|ross|new\b/i;

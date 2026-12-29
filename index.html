@@ -317,6 +317,11 @@ tbody tr:hover td { background:#f0f4f9; }
 .cf { display:flex; gap:12px; padding:14px; border:1px solid var(--bord); border-radius:8px; margin-bottom:10px; }
 .cf > input { width:18px; height:18px; margin-top:2px; flex-shrink:0; }
 .cf-c { flex:1; min-width:0; }
+.sca-l { max-height:190px; overflow:auto; border:1px solid var(--bord); border-radius:8px; }
+.sca-r { display:flex; gap:9px; align-items:flex-start; padding:7px 10px; font-size:12.5px; cursor:pointer; }
+.sca-r + .sca-r { border-top:1px solid #eef1f5; }
+.sca-r span { flex:1; }
+.sca-r b { white-space:nowrap; }
 .cf-r { display:flex; gap:16px; align-items:flex-start; margin-bottom:8px; }
 .cf-d { flex:1; min-width:0; font-size:13.5px; line-height:1.45; overflow-wrap:anywhere; }
 .cf-e { text-align:right; white-space:nowrap; }
@@ -862,6 +867,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         <div class="fg"><label class="fl">Data inizio</label><input type="date" class="fc" id="nf-di"></div>
         <div class="fg"><label class="fl">Fine prevista</label><input type="date" class="fc" id="nf-df"></div>
       </div>
+      <div class="fg"><label class="fl">Scaglione di fatturazione da agganciare</label><div id="nf-sca"></div></div>
     </div>
     <div class="mf"><button class="btn" data-close="m-nfase">Annulla</button><button class="btn btn-p" id="nf-ok">Aggiungi</button></div>
   </div>
@@ -883,6 +889,16 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
     <div class="mf"><span class="left" id="mcf-n" style="font-size:12.5px;color:var(--mut)"></span>
       <button class="btn" data-close="m-copiafasi">Annulla</button>
       <button class="btn btn-p" id="mcf-ok">Crea le fasi</button></div>
+  </div>
+</div>
+<!-- Fasi nate da uno scaglione o da un contratto modificato: dati da copiare e fasi vecchie da cancellare -->
+<div class="ov" id="m-fasinuove">
+  <div class="modal modal-lg">
+    <div class="mh"><h3>Fasi nuove al posto delle vecchie</h3><button class="mx" data-close="m-fasinuove">&#10005;</button></div>
+    <div class="mb" id="mfn-body"></div>
+    <div class="mf"><button class="btn left" id="mfn-no" title="Cancella le fasi nuove e riaggancia gli scaglioni a quelle di prima">Tieni le vecchie</button>
+      <button class="btn" data-close="m-fasinuove">Decido dopo</button>
+      <button class="btn btn-p" id="mfn-ok">Copia i dati e cancella le vecchie</button></div>
   </div>
 </div>
 <!-- Informativa al cliente: fase completata -->
@@ -1783,6 +1799,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
   <div class="modal modal-sm">
     <div class="mh"><h3 id="mf-t">Fase</h3><button class="mx" data-close="m-fase">&#10005;</button></div>
     <div class="mb">
+      <div class="fg"><label class="fl" for="fs-nome">Titolo della fase</label><input class="fc" id="fs-nome"></div>
       <div class="fg"><label class="fl">Stato</label>
         <select class="fc" id="fa-stato">
           <option value="non_avviata">Non avviata</option><option value="in_corso">In corso</option>
@@ -1798,6 +1815,7 @@ body.ro .ov:not(.ro-ok) .mb::before { content:'Sola lettura: puoi consultare e s
         <div class="fg"><label class="fl">Data inizio</label><input type="date" class="fc" id="fa-di"></div>
         <div class="fg"><label class="fl">Fine prevista</label><input type="date" class="fc" id="fa-df"></div>
       </div>
+      <div class="fg" id="fs-sca-box"><label class="fl">Scaglioni di fatturazione agganciati</label><div id="fs-sca"></div></div>
       <div class="fg"><label class="fl">Note</label><textarea class="fc" id="fa-note" rows="3"></textarea></div>
       <div class="hint">Impostando la fase su <b>Completata</b> vengono spuntate anche le attivit&agrave;
       ancora aperte che contiene: una fase chiusa non deve lasciare arretrati sullo scadenzario.
@@ -2015,7 +2033,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.29.3';
+const VERSIONE = '2026.12.29.4';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -2298,6 +2316,7 @@ const MIGRAZIONI = {
   '062_esecuzione_fasi':     ['percentuale_esecuzione'],
   '060_discipline':          ['commessa_discipline','commessa_discipline_costi','disciplina','stipendio_mensile'],
   '064_tempi_fasi':          ['commessa_tempi'],
+  '069_fasi_nuove':          ['sostituita_da'],
   '067_verifica_costi':      ['commessa_verifiche'],
   '068_modello_3d':          ['commessa_modelli','bim_libreria','prezzari']
   /* 041_cliente_propaga: solo un trigger, nessuna colonna da controllare */
@@ -3326,6 +3345,7 @@ const DISCIPLINE = [
   { k:'coerenza',       l:'Controllo di coerenza generale', ic:'🧩', d:'coordinamento fra le discipline' },
   { k:'dl_sicurezza',   l:'Direzione lavori e sicurezza',   ic:'👷', d:'DL, contabilità, CSP e CSE' },
   { k:'catasto',        l:'Accatastamento',                 ic:'🗺️', d:'DOCFA, Pregeo, aggiornamenti catastali' },
+  { k:'verifica',       l:'Verifica preventiva della progettazione', ic:'🔬', d:'verifica del progetto per la validazione, supporto al RUP' },
   { k:'perizie',        l:'Perizie, stime e consulenze',    ic:'⚖️', d:'perizie, stime immobiliari, CTU, consulenze' }
 ];
 const discInfo = k => DISCIPLINE.find(d => d.k === k) || null;
@@ -3359,6 +3379,8 @@ const discFase = f => f ? (discInfo(f.disciplina) ? f.disciplina : discDaChiave(
    proposta, si conferma o si cambia nel preventivo. */
 const DISC_PAROLE = [
   ['catasto',        /accatast|(aggiornament|variazion)\w* catast|docfa|pregeo|frazionament|tipo mappale/i],
+  /* «Consulenza alla Verifica della Progettazione»: prima delle consulenze e dei calcoli */
+  ['verifica',       /verific\w*\s+(preventiva\s+)?(della\s+|del\s+|dei\s+)?progett|validazione del(la)? progett|supporto al r\.?u\.?p/i],
   /* «accesso agli atti al Genio civile» e' un accesso agli atti, non una pratica sismica */
   ['preliminari',    /^\s*(accesso|riliev[oi])\b/i],
   /* la «perizia di variante» e' un atto dei lavori, non una perizia */
@@ -4933,7 +4955,7 @@ function checklist(pid) {
   const fasi = fasiOf(pid);
   if (!fasi.length) {
     return '<div class="card"><div class="empty"><i>📐</i><p>Nessuna fase pianificata per questa commessa.</p>'
-      + (canW() ? '<div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn btn-p" data-act="importafasi">Importa fasi da un percorso</button>'
+      + (isAd() ? '<div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn btn-p" data-act="importafasi">Importa fasi da un percorso</button>'
           + '<button class="btn" data-act="nuovafase">＋ Fase</button></div>' : '')
       + '</div></div>';
   }
@@ -7886,6 +7908,8 @@ async function confermaAddendum() {
   const px = byId(S.projects, pid) || {};
   if ((pv.voci || []).some(v => v.disciplina) && ['pubblico', 'lavori_pubblici'].indexOf(px.template_key) < 0) await creaFasiDaPreventivo(pv, pid);
   closeM('m-addendum'); await loadAll(true);
+  /* i suoi scaglioni si agganciano alle fasi appena nate, o ne ricevono una */
+  await rifaiFasi(pid, S.fatture.filter(f => f.contratto_id === a.id && !f.fase_id).map(f => f.id)); await loadAll(true);
   goProject(pid, 'fatture');
   toast('Preventivo ' + numeroPreventivo(pv) + ' inserito nel contratto come '
     + (a.tipo === 'incarico' ? 'incarico originario' : 'integrazione n. ' + a.numero) + '.', 'success');
@@ -8589,6 +8613,7 @@ async function salvaContratto() {
   setLoading('mc-save', true);
   try {
     let cid = id;
+    const era = byId(S.contratti, id), cambiato = !era || ['oggetto', 'tipo', 'stato'].some(k => (era[k] || '') !== (pay[k] || '')) || r2(era.importo) !== r2(pay.importo);
     if (id) {
       const { error } = await SB.from('commessa_contratti').update(pay).eq('id', id);
       if (error) return sbErr(error, 'contratto');
@@ -8611,7 +8636,8 @@ async function salvaContratto() {
       }
     }
     closeM('m-contr'); await loadAll(true); render();
-    toast('Atto salvato', 'success');
+    const c = byId(S.contratti, cid), ids = !c || !cambiato || c.stato !== 'accettato' ? [] : id ? scaglioniAtto(c) : S.fatture.filter(f => f.contratto_id === cid).map(f => f.id);
+    toast('Atto salvato' + (ids.length ? await rifaiFasiEChiedi(pay.project_id, ids) : ''), 'success');
   } finally { setLoading('mc-save', false); }
 }
 
@@ -9939,7 +9965,7 @@ async function separaScaglione() {
   if (!confirm('Al posto di questo scaglione ce ne saranno ' + kk.length + ':\n\n' + kk.map(k => '• ' + discNome(k) + ': ' + feuro(q[k])).join('\n')
       + '\n\nIl totale resta ' + feuro(DV.tot) + '. Procedo?')) return;
   setLoading('mdv-separa', true);
-  const nuovi = [], nome = k => f.descrizione + ' — ' + discNome(k);
+  const nuovi = [], nome = k => f.descrizione + ' — ' + discNome(k); let fatti = null;
   try {
     let ordine = Math.max(0, ...fattureOf(f.project_id).map(x => Number(x.ordine) || 0)) + 1;
     /* prima si creano tutti i nuovi (se uno non riesce si torna indietro), poi
@@ -9967,8 +9993,8 @@ async function separaScaglione() {
     }
     const { error } = await SB.from('commessa_fatture').update({ descrizione: nome(kk[0]), percentuale: null, imponibile: q[kk[0]], disciplina: kk[0], riparto_discipline: null }).eq('id', f.id);
     if (error) return sbErr(error, 'scaglione di partenza');
-    closeM('m-dividi'); toast('Scaglione separato in ' + kk.length, 'success');
-  } finally { setLoading('mdv-separa', false); await loadAll(true); render(); }
+    closeM('m-dividi'); toast('Scaglione separato in ' + kk.length, 'success'); fatti = [f.id].concat(nuovi.map(x => x.id));
+  } finally { setLoading('mdv-separa', false); await loadAll(true); render(); if (fatti) await rifaiFasiEChiedi(f.project_id, fatti); }
 }
 
 /* --- LE FASI RAGGRUPPATE ------------------------------------------------- */
@@ -9993,7 +10019,7 @@ function testataDisciplina(pid, k, fasi) {
       + '<span class="ds-r">Responsabile di commessa <b>' + (ow ? esc(un(ow)) : 'da indicare') + '</b></span></div>'; }
   const conto = vedeEco() ? contoDiscipline(pid).find(x => x.k === k) : null;
   const div = fasi.filter(faseDiversa), prop = fasi.filter(f => squadraFase(f.id).length).length;
-  const uni = !canW() || !fasi.length || !rr ? '' : !div.length ? '<span class="ds-u" title="Responsabile e squadra della disciplina valgono per ogni fase">✓ uguale per tutte le fasi</span>'
+  const uni = !isAd() || !fasi.length || !rr ? '' : !div.length ? '<span class="ds-u" title="Responsabile e squadra della disciplina valgono per ogni fase">✓ uguale per tutte le fasi</span>'
     : isAd() || !prop ? '<button class="btn btn-xs" data-uniforma="' + k + '" title="Applica responsabile e squadra della disciplina a tutte le sue fasi">⇊ Applica a tutte le fasi (' + div.length + (div.length === 1 ? ' diversa' : ' diverse') + ')</button>' : '';
   return '<div class="ds-h"><span class="ds-t">' + i.ic + ' ' + esc(i.l) + (i.dett ? ' <span style="font-weight:400">(' + esc(i.d) + ')</span>' : '') + '<span class="ds-s">'
       + (fasi.length ? fatte + ' di ' + fasi.length + (fasi.length === 1 ? ' fase' : ' fasi') : 'nessuna fase')
@@ -10001,7 +10027,7 @@ function testataDisciplina(pid, k, fasi) {
       + (coll.length ? ' · con ' + coll.map(a => esc(nomeAssegnato(a))).join(', ') : '')
       + (conto && (conto.ricavo || conto.costo) ? ' · <span class="eco">ricavo ' + feuro(conto.ricavo) + ' · costo ' + feuro(conto.costo) + '</span>' : '')
       + '</span></span>'
-    + '<span class="ds-r">Responsabile di fase ' + (canW() && !(rr && rr.esterno)
+    + '<span class="ds-r">Responsabile di fase ' + (isAd() && !(rr && rr.esterno)
         ? '<select class="fc" data-discresp="' + k + '" title="Responsabile di fase"><option value="">— da indicare —</option>'
           + activeProfs().concat(rr && rr.profile_id && !activeProfs().some(u => u.id === rr.profile_id) ? S.profs.filter(u => u.id === rr.profile_id) : [])
             .map(u => '<option value="' + u.id + '"' + (rr && rr.profile_id === u.id ? ' selected' : '') + '>' + esc(u.full_name) + '</option>').join('') + '</select>'
@@ -10017,7 +10043,7 @@ function fasiASezioni(pid, riga, involucro) {
     return '<div class="ds">' + testataDisciplina(pid, z.k, z.fasi) + (righe ? involucro(righe) : '') + '</div>';
   }).join('');
 }
-const chipDisciplina = f => { const i = S.ordineFasi === 'cronologico' && discInfo(discFase(f));
+const chipDisciplina = f => { if (faseVecchia(f)) return '<span class="chip chip-a" title="Sostituita da «' + esc(byId(S.fasi, f.sostituita_da).nome) + '»">fase vecchia</span>'; const i = S.ordineFasi === 'cronologico' && discInfo(discFase(f));
   return i ? '<span class="chip chip-n">' + i.ic + ' ' + esc(i.l) + '</span>' : ''; };
 
 /* Una fase e' «diversa» se ha una squadra sua o un responsabile che non e'
@@ -10025,7 +10051,7 @@ const chipDisciplina = f => { const i = S.ordineFasi === 'cronologico' && discIn
 const faseDiversa = f => squadraFase(f.id).length > 0 || (!!f.responsabile_id && f.responsabile_id !== respDisciplina(f.project_id, discFase(f)));
 /* Applica a tutte le fasi della disciplina il suo responsabile e la sua squadra */
 async function uniformaFasi(pid, k) {
-  if (!canW()) return;
+  if (!isAd()) return;
   const ff = fasiOf(pid).filter(f => discFase(f) === k && faseDiversa(f)), righe = ff.reduce((a, f) => a.concat(squadraFase(f.id)), []);
   if (!ff.length || (righe.length && !isAd())) return;
   const squadra = discDi(pid, k).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile')).map(nomeAssegnato).join(', ');
@@ -10073,7 +10099,7 @@ function apriSquadraFase(fid) {
     if (!r) DS.righe.unshift(rigaSquadra(null, 'responsabile'));
     else if (r.mesi === '') r.mesi = mesiInFase(f, mie.find(a => a.id === r.id)) || ''; }
   el('mdi-t').textContent = 'Squadra della fase «' + f.nome.slice(0, 90) + '»';
-  el('mdi-ok').style.display = canW() ? 'inline-flex' : 'none';
+  el('mdi-ok').style.display = isAd() ? 'inline-flex' : 'none';
   disegnaDisciplina(); openM('m-disc');
 }
 /* «Squadra propria»: si parte da chi c'e' nella disciplina, senza i mesi */
@@ -10098,7 +10124,7 @@ function apriDisciplina(pid, k) {
     /* chi ha un tempo nelle fasi e non e' ancora nella squadra: gia' proposto */
     .concat(squadraDi(pid, k).filter(a => a.virtuale && !a.soloFasi && a.profile_id).map(a => ({ ruolo:'collaboratore', tipo:'interno', profile_id:a.profile_id, esterno:'', percentuale:'', mesi:'', costo_contratto:'' }))) };
   el('mdi-t').textContent = discNome(k);
-  el('mdi-ok').style.display = canW() ? 'inline-flex' : 'none';
+  el('mdi-ok').style.display = isAd() ? 'inline-flex' : 'none';
   disegnaDisciplina(); openM('m-disc');
 }
 /* Il tempo che la persona ha gia' scritto nelle fasi di questa disciplina */
@@ -10240,10 +10266,32 @@ async function salvaDisciplina() {
 
 /* --- FASI: UNA A MANO, O DALLE VOCI DEL PREVENTIVO ----------------------- */
 function apriNuovaFase() {
-  if (!canW()) return;
+  if (!isAd()) return;
   el('nf-nome').value = ''; el('nf-di').value = ''; el('nf-df').value = '';
   el('nf-disc').innerHTML = discOpzioni('');
+  elencoScaglioniFase('nf-sca', S.projId, null);
+  /* scelto lo scaglione, titolo e disciplina si propongono da li' */
+  el('nf-sca').onchange = () => { const f = byId(S.fatture, scaglioniScelti('nf-sca')[0]); if (!f) return;
+    const k = Object.keys(quoteDiscipline(f)).filter(Boolean)[0] || ''; if (!el('nf-disc').value) el('nf-disc').value = k;
+    if (!el('nf-nome').value.trim()) el('nf-nome').value = titoloVoce(f.descrizione); };
   openM('m-nfase');
+}
+/* L'elenco degli scaglioni da agganciare a una fase (solo amministrazione).
+   Ognuno matura con una fase sola: spuntarlo qui lo toglie da quella di prima. */
+function elencoScaglioniFase(box, pid, fid) {
+  const ss = vedeEco() ? fattureOf(pid).filter(x => x.stato !== 'annullata') : [];
+  el(box).innerHTML = ss.length ? '<div class="sca-l">' + ss.map(x => { const a = x.fase_id && x.fase_id !== fid ? byId(S.fasi, x.fase_id) : null;
+      return '<label class="sca-r"><input type="checkbox" value="' + x.id + '"' + (fid && x.fase_id === fid ? ' checked' : '') + (isAd() ? '' : ' disabled') + '><span>' + esc(titoloVoce(x.descrizione))
+        + (a ? ' <span style="color:var(--mut)">— ora con «' + esc(a.nome) + '»</span>' : '') + '</span><b>' + feuro(impFattura(x)) + '</b></label>'; }).join('') + '</div>'
+      + '<div class="hint">Quando la fase è completata, lo scaglione aperto diventa richiesta di fatturazione.</div>'
+    : '<div class="hint">La commessa non ha ancora scaglioni.</div>';
+}
+const scaglioniScelti = box => qsa('#' + box + ' input:checked').map(x => x.value);
+async function agganciaScaglioni(box, fid) {
+  const si = scaglioniScelti(box), piu = si.filter(id => (byId(S.fatture, id) || {}).fase_id !== fid);
+  const meno = qsa('#' + box + ' input').map(x => x.value).filter(id => si.indexOf(id) < 0 && (byId(S.fatture, id) || {}).fase_id === fid);
+  for (const [ids, v] of [[piu, fid], [meno, null]]) if (ids.length) { const { error } = await SB.from('commessa_fatture').update({ fase_id: v }).in('id', ids); if (error) return error; }
+  return null;
 }
 const prossimoOrdineFase = pid => Math.max(0, ...fasiOf(pid).map(f => Number(f.ordine) || 0)) + 1;
 const chiaveFaseLibera = (pid, base) => { const c = fasiOf(pid).map(f => f.fase_key); let i = 1; while (c.indexOf(base + '_' + i) >= 0) i++; return base + '_' + i; };
@@ -10252,10 +10300,11 @@ async function creaFaseLibera() {
   if (!nome) return toast('Scrivi il nome della fase.', 'error');
   if (di && df && df < di) return toast('La fine prevista è prima dell’inizio.', 'error');
   const k = el('nf-disc').value;
-  const { error } = await SB.from('commessa_fasi').insert({ project_id: pid, fase_key: chiaveFaseLibera(pid, 'libera'), nome,
+  const { data, error } = await SB.from('commessa_fasi').insert({ project_id: pid, fase_key: chiaveFaseLibera(pid, 'libera'), nome,
     icona: k ? discInfo(k).ic : '📌', disciplina: k || null, ordine: prossimoOrdineFase(pid), stato: 'non_avviata',
-    data_inizio: di || null, data_fine_prevista: df || null });
+    data_inizio: di || null, data_fine_prevista: df || null }).select().single();
   if (error) return sbErr(error, 'nuova fase');
+  const eS = await agganciaScaglioni('nf-sca', data.id); if (eS) sbErr(eS, 'scaglioni della fase');
   closeM('m-nfase'); await loadAll(true); render(); toast('Fase aggiunta', 'success');
 }
 /* Il nome della fase: la prima riga della prestazione, senza i dettagli */
@@ -10316,6 +10365,131 @@ async function importaFasiPreventivo(pid) {
       + ff.map(x => '• ' + (x.k ? x.nome : discNome(x.k) + ': ' + x.nome)).join('\n') + '\n\nLe fasi che ci sono già non si toccano. Procedo?')) return;
   const n = await creaFasiDaPreventivo(pv, pid);
   await loadAll(true); render(); if (n) toast('Aggiunte ' + n + ' fasi', 'success');
+}
+
+/* --- SCAGLIONE O CONTRATTO MODIFICATO: FASI NUOVE (069) --------------------
+   Cambiato uno scaglione (descrizione, importo, voci, disciplina) o un atto del
+   contratto, la fase dello scaglione si rifa' da capo. Quella di prima resta, segnata
+   (sostituita_da), finche' non si sono portati di la' i mesi, la squadra, le
+   attivita' e le note: poi si cancella. Una fase nata cosi' e ancora vuota non si
+   raddoppia: si aggiorna. */
+const faseVecchia = f => !!(f && f.sostituita_da && byId(S.fasi, f.sostituita_da));
+const fasiVecchie = pid => fasiOf(pid).filter(faseVecchia);
+/* quello che una fase ha dentro, a parole */
+function datiFase(f) {
+  const t = tempoRiga('f', f.id), sq = squadraFase(f.id).length, tt = tasksFase(f.id), nt = tt.filter(x => tempoRiga('t', x.id)).length, pr = praticheOf(f.project_id).filter(p => p.fase_id === f.id).length;
+  return [t && Number(t.mesi) ? 'tempo ' + mesiTesto(Number(t.mesi)) : '', sq ? 'squadra propria (' + sq + (sq === 1 ? ' persona)' : ' persone)') : '',
+    tt.length ? tt.length + ' attività' + (nt ? ' (' + nt + ' con il tempo)' : '') : '', pr ? pr + (pr === 1 ? ' pratica' : ' pratiche') : '',
+    Number(f.ore_stimate) || Number(f.ore_effettive) ? 'ore scritte sulla fase' : '', f.note ? 'note' : ''].filter(Boolean);
+}
+/* Le fasi di questi scaglioni: ritorna { nuove, vecchie } o null se si e' fermato */
+async function rifaiFasi(pid, ids) {
+  const out = { nuove: 0, vecchie: 0 }; if (!isAd() || !ids.length) return out;
+  const ss = ids.map(id => byId(S.fatture, id)).filter(x => x && x.project_id === pid && x.stato !== 'annullata' && Object.keys(quoteDiscipline(x)).filter(Boolean).length < 2);
+  if (!ss.length) return out;
+  const gruppi = gruppiCopiaFasi(pid).filter(g => !g.soloDivisi), usati = fasiOf(pid).map(f => f.fase_key), presi = new Set(), nomi = new Set(fasiOf(pid).map(f => f.nome));
+  let ordine = prossimoOrdineFase(pid);
+  for (const x of ss) {
+    const g = gruppi.find(q => q.scaglioni[0].f.id === x.id); if (!g) continue;
+    const k = g.k || null, da = byId(S.fasi, x.fase_id), altri = da ? S.fatture.filter(q => q.fase_id === da.id && q.stato !== 'annullata' && ids.indexOf(q.id) < 0) : [], ic = k ? discInfo(k).ic : '📌';
+    /* senza fase: c'e' gia' quella con il suo nome, ancora libera? */
+    const pronta = !da && g.esistente && !presi.has(g.esistente) && !faseVecchia(byId(S.fasi, g.esistente)) ? byId(S.fasi, g.esistente) : null;
+    if (pronta) { presi.add(pronta.id); const { error } = await SB.from('commessa_fatture').update({ fase_id: pronta.id }).eq('id', x.id); if (error) { sbErr(error, 'aggancia lo scaglione'); return null; } continue; }
+    /* gia' rifatta e ancora vuota: si aggiorna quella */
+    if (da && !altri.length && !presi.has(da.id) && /^nuova_/.test(da.fase_key) && !datiFase(da).length) {
+      presi.add(da.id); if ((discFase(da) || null) === k) continue;
+      const vk = discNome(discFase(da)), nome = da.nome.indexOf(vk) === 0 && k ? discNome(k) + da.nome.slice(vk.length) : da.nome;
+      const { error } = await SB.from('commessa_fasi').update({ disciplina: k, icona: ic, nome, responsabile_id: null }).eq('id', da.id); if (error) { sbErr(error, 'fase dello scaglione'); return null; }
+      continue; }
+    /* le fasi di un percorso (PFTE, esecutivo, deposito...) non nascono dallo scaglione: restano quelle */
+    if (da && !/^(nuova|fatt|voce|libera)_/.test(da.fase_key)) continue;
+    let n = 1; while (usati.indexOf('nuova_' + (k || 'fase') + '_' + n) >= 0) n++; const key = 'nuova_' + (k || 'fase') + '_' + n; usati.push(key);
+    let nome = g.nomeNuova, v = 1; if (da && nome === da.nome) nomi.delete(nome); while (nomi.has(nome)) nome = g.nomeNuova + ' (' + (++v) + ')'; nomi.add(nome);
+    const stessa = da && (discFase(da) || null) === k;
+    const { data, error } = await SB.from('commessa_fasi').insert({ project_id: pid, fase_key: key, nome, icona: ic, disciplina: k, ordine: da ? Number(da.ordine) || 0 : ordine++,
+      responsabile_id: stessa ? da.responsabile_id || null : null, stato: da ? da.stato : 'non_avviata', data_inizio: da ? da.data_inizio || null : null, data_fine_prevista: da ? da.data_fine_prevista || null : null,
+      data_completamento: da ? da.data_completamento || null : null, percentuale_esecuzione: da && da.percentuale_esecuzione != null ? da.percentuale_esecuzione : null }).select().single();
+    if (error) { sbErr(error, 'fase nuova dello scaglione'); return null; }
+    out.nuove++;
+    const { error: e2 } = await SB.from('commessa_fatture').update({ fase_id: data.id }).eq('id', x.id); if (e2) { sbErr(e2, 'aggancia lo scaglione'); return null; }
+    /* nessun altro scaglione su quella di prima: e' da sostituire (se erano in piu' d'uno, con la prima) */
+    if (da && !altri.length && !presi.has(da.id)) { presi.add(da.id); out.vecchie++;
+      const { error: e3 } = await SB.from('commessa_fasi').update({ sostituita_da: data.id }).eq('id', da.id); if (e3) { sbErr(e3, 'fase di prima'); return null; }
+      /* chi aspettava di passare sulla fase appena sostituita ora passa su questa */
+      const prima = S.fasi.filter(q => q.sostituita_da === da.id).map(q => q.id); if (prima.length) await SB.from('commessa_fasi').update({ sostituita_da: data.id }).in('id', prima); }
+  }
+  return out;
+}
+/* Da chiamare dopo un salvataggio: rifa' le fasi, rilegge e, se ci sono fasi
+   vecchie, apre la finestra per copiare i dati */
+async function rifaiFasiEChiedi(pid, ids) {
+  const r = await rifaiFasi(pid, ids); if (!r) { await loadAll(true); render(); return ''; }
+  await loadAll(true); render(); if (r.vecchie) apriFasiNuove(pid);
+  return r.nuove ? '. ' + (r.nuove === 1 ? 'Creata la sua fase nuova' : 'Create ' + r.nuove + ' fasi nuove') : '';
+}
+/* gli scaglioni ancora da fatturare di un atto: i suoi e, per l'incarico
+   originario, quelli che non sono legati a nessun atto */
+const scaglioniAtto = c => S.fatture.filter(f => f.project_id === c.project_id && fattAperta(f) && (f.contratto_id === c.id || (c.tipo === 'incarico' && !f.contratto_id && !f.sal_id))).map(f => f.id);
+/* cambiato qualcosa che cambia il lavoro: non le date, il numero, l'incasso, le note */
+const firmaScaglione = f => f ? JSON.stringify([String(f.descrizione || '').trim(), impFattura(f), f.disciplina || '', righeFattura(f.id).map(r => [String(r.descrizione || '').trim(), Number(r.importo) || 0, r.disciplina || '']).sort()]) : '';
+function avvisoFasiVecchie(pid) {
+  const v = isAd() ? fasiVecchie(pid) : []; if (!v.length) return '';
+  return '<div class="wbox mb16 spread" style="gap:10px;flex-wrap:wrap"><span><b>' + (v.length === 1 ? 'Una fase vecchia' : v.length + ' fasi vecchie') + ' da sistemare.</b> Lo scaglione o il contratto è cambiato e la fase è stata rifatta: '
+    + 'copia nella nuova i dati già scritti e cancella la vecchia.</span><button class="btn btn-sm btn-p" data-act="fasinuove">Copia i dati…</button></div>';
+}
+let FN = null;
+function apriFasiNuove(pid) {
+  const vv = isAd() ? fasiVecchie(pid) : []; if (!vv.length) return;
+  FN = { pid, vv };
+  el('mfn-body').innerHTML = '<div class="ibox" style="font-size:12.5px;margin-bottom:12px">Gli scaglioni sono già agganciati alle fasi <b>nuove</b>, che hanno ripreso stato, date e percentuale. '
+    + 'Qui sotto c’è quello che era scritto sulle <b>vecchie</b>: passa alla nuova (spunta tolta = si perde), poi la vecchia si cancella.</div>'
+    + vv.map((f, i) => { const d = datiFase(f), n = byId(S.fasi, f.sostituita_da);
+      return '<div class="cf"><input type="checkbox" id="mfn-ck-' + i + '"' + (d.length ? ' checked' : ' disabled') + ' title="Copia questi dati"><div class="cf-c"><div class="cf-r"><span class="cf-d"><s>' + esc(f.nome) + '</s> → <b>' + esc(n.nome) + '</b></span></div>'
+        + '<div style="font-size:12.5px;margin-top:4px">' + (d.length ? 'Si copiano: ' + esc(d.join(' · ')) : '<span style="color:var(--mut)">Niente da copiare.</span>') + '</div>'
+        + (d.length ? '<div class="fg" style="margin-top:6px"><label class="fl" for="mfn-in-' + i + '">Nella fase</label><select class="fc" id="mfn-in-' + i + '">' + fasiOf(pid).filter(x => !faseVecchia(x)).map(x => '<option value="' + x.id + '"' + (x.id === n.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>').join('') + '</select></div>' : '') + '</div></div>'; }).join('');
+  openM('m-fasinuove');
+}
+/* I dati si spostano (non si duplicano): niente si conta due volte nei costi */
+async function spostaDatiFase(f, n) {
+  const k = discFase(n) || null, passi = [];
+  if (!tempoRiga('f', n.id)) passi.push(() => SB.from('commessa_tempi').update({ fase_id: n.id }).eq('fase_id', f.id));
+  if (k && !squadraFase(n.id).length) passi.push(() => SB.from('commessa_discipline').update({ fase_id: n.id, disciplina: k }).eq('fase_id', f.id));
+  passi.push(() => SB.from('tasks').update({ commessa_fase_id: n.id }).eq('commessa_fase_id', f.id), () => SB.from('commessa_pratiche').update({ fase_id: n.id }).eq('fase_id', f.id));
+  const c = {}; ['note', 'descrizione', 'ore_stimate', 'ore_effettive', 'data_inizio', 'data_fine_prevista'].forEach(q => { if (f[q] && !n[q]) c[q] = f[q]; });
+  if (Object.keys(c).length) passi.push(() => SB.from('commessa_fasi').update(c).eq('id', n.id));
+  for (const p of passi) { const { error } = await p(); if (error) return error; }
+  return null;
+}
+async function confermaFasiNuove() {
+  if (!FN || !isAd()) return;
+  const righe = FN.vv.map((f, i) => ({ f, copia: el('mfn-ck-' + i).checked, n: byId(S.fasi, (el('mfn-in-' + i) || {}).value || f.sostituita_da), d: datiFase(f) }));
+  const perse = righe.filter(r => r.d.length && !r.copia);
+  /* tempo o squadra gia' scritti sulla nuova: non si sovrascrivono in silenzio */
+  const urto = righe.filter((r, i) => r.copia && ((tempoRiga('f', r.f.id) && (tempoRiga('f', r.n.id) || righe.some((q, j) => j < i && q.copia && q.n.id === r.n.id && tempoRiga('f', q.f.id))))
+    || (squadraFase(r.f.id).length && (squadraFase(r.n.id).length || !discFase(r.n) || righe.some((q, j) => j < i && q.copia && q.n.id === r.n.id && squadraFase(q.f.id).length)))));
+  if (urto.length) return toast('Su «' + urto[0].n.nome + '» ci sono già un tempo o una squadra, o manca la disciplina: scegli un’altra fase o togli la spunta a «' + urto[0].f.nome + '».', 'error');
+  if (perse.length && !confirm('Si perdono i dati di:\n\n' + perse.map(r => '• ' + r.f.nome + ' (' + r.d.join(', ') + ')').join('\n') + '\n\nProcedo?')) return;
+  setLoading('mfn-ok', true);
+  try {
+    for (const r of righe) {
+      if (r.copia) { const e = await spostaDatiFase(r.f, r.n); if (e) return sbErr(e, 'copia dei dati della fase'); }
+      const { error } = await SB.from('commessa_fasi').delete().eq('id', r.f.id); if (error) return sbErr(error, 'elimina la fase vecchia');
+    }
+    closeM('m-fasinuove'); FN = null; toast(righe.length === 1 ? 'Dati copiati, fase vecchia cancellata' : 'Dati copiati, ' + righe.length + ' fasi vecchie cancellate', 'success');
+  } finally { setLoading('mfn-ok', false); await loadAll(true); render(); }
+}
+/* Ripensamento: gli scaglioni tornano sulla fase di prima e le nuove, se vuote, se ne vanno */
+async function annullaFasiNuove() {
+  if (!FN || !isAd()) return;
+  if (!confirm('Gli scaglioni tornano sulle fasi di prima e le fasi nuove si cancellano. Procedo?')) return;
+  setLoading('mfn-no', true);
+  try {
+    for (const f of FN.vv) { const n = byId(S.fasi, f.sostituita_da); if (!n) continue;
+      const { error } = await SB.from('commessa_fatture').update({ fase_id: f.id }).eq('fase_id', n.id); if (error) return sbErr(error, 'riaggancia gli scaglioni');
+      const { error: e2 } = await SB.from('commessa_fasi').update({ sostituita_da: null }).eq('id', f.id); if (e2) return sbErr(e2, 'fase di prima');
+      if (!datiFase(n).length) { const { error: e3 } = await SB.from('commessa_fasi').delete().eq('id', n.id); if (e3) return sbErr(e3, 'fase nuova'); } }
+    closeM('m-fasinuove'); FN = null; toast('Restano le fasi di prima', 'success');
+  } finally { setLoading('mfn-no', false); await loadAll(true); render(); }
 }
 
 /* --- DALLA FATTURAZIONE ALLE FASI ------------------------------------------
@@ -10570,13 +10744,13 @@ function lineaFase(f, list) {
   const rd = respDisciplina(f.project_id, discFase(f)), nelle = list.map(t => tempoRiga('t', t.id)).filter(Boolean);
   const mesi = nelle.reduce((a, x) => a + Number(x.mesi), 0);
   const tempo = !vedeEco() ? '' : nelle.length ? '<span>Tempo dalle attività: <b>' + mesiTesto(mesi) + '</b></span>' : campiTempo('f', f.id);
-  const chi = canW() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>' : '';
+  const chi = isAd() ? '<label>Responsabile ' + sceltaPersona('data-faseresp', f.id, f.responsabile_id, rd ? un(rd) + ' (disciplina)' : '— da indicare —') + '</label>' : '';
   const altri = discDi(f.project_id, discFase(f) || '').filter(a => a.ruolo !== 'responsabile').map(nomeAssegnato);
   const con = altri.length ? '<span title="Dalla squadra della disciplina">con ' + altri.map(esc).join(', ') + '</span>' : '';
   return chi || tempo ? '<div class="fs-l">' + chi + con + tempo + (vedeEco() ? etichettaCompetenza(f) : '') + tastoSquadra(f) + '</div>' : '';
 }
 async function setResponsabileFase(id, uid) {
-  const f = byId(S.fasi, id); if (!f || !canW()) return;
+  const f = byId(S.fasi, id); if (!f || !isAd()) return;
   const { error } = await SB.from('commessa_fasi').update({ responsabile_id: uid || null }).eq('id', id);
   if (error) { render(); return sbErr(error, 'responsabile della fase'); }
   f.responsabile_id = uid || null; scordaImpegno(); await ridisegnaFermo();
@@ -10636,7 +10810,7 @@ function fasiSemplici(pid) {
           + (respFase(f) ? ' · ' + esc(un(respFase(f))) : '')
           + (!na ? ' · <b title="' + (esecuzioneFase(f).aMano ? 'Scritta dal responsabile' : 'Calcolata dalle attività fatte') + '">eseguita ' + esecuzioneFase(f).pct + '%</b>' : '') + importoFase(f) + '</span></span>'
         + chipDisciplina(f) + bdg(f.stato, ST_FASE)
-        + '<span class="fs-a">' + azioni + (canW() ? '<button class="btn btn-xs" data-fase="' + f.id + '" title="Disciplina, date, responsabile">⚙</button>' : '') + '</span>'
+        + '<span class="fs-a">' + azioni + (canW() ? '<button class="btn btn-xs" data-fase="' + f.id + '" title="Titolo, stato, date, note">⚙</button>' : '') + '</span>'
       + '</div>'
       + (na ? '' : lineaFase(f, list))
       + ('<div class="fs-b">' + (list.length ? list.map(t => '<div class="fs-it' + (t.status === 'completato' ? ' ok' : '') + '">'
@@ -13005,7 +13179,7 @@ async function saveFatt() {
   if (gruppi.length) pay.anno_competenza = annoPrincipale(anniDelleVoci());
   setLoading('fa-save2', true);
   let fid = id;
-  const statoPrima = id ? (byId(S.fatture, id) || {}).stato : null;
+  const statoPrima = id ? (byId(S.fatture, id) || {}).stato : null, firmaPrima = id ? firmaScaglione(byId(S.fatture, id)) : '', fasePrima = id ? (byId(S.fatture, id) || {}).fase_id || null : null, giaC = new Set(S.fatture.map(f => f.id));
   if (id) {
     const { error } = await SB.from('commessa_fatture').update(pay).eq('id', id);
     if (error) { setLoading('fa-save2', false); return sbErr(error, 'scaglione'); }
@@ -13024,10 +13198,14 @@ async function saveFatt() {
   setLoading('fa-save2', false);
   if (eRighe) return sbErr(eRighe, 'servizi della fattura');
   closeM('m-fatt'); await loadAll(true);
+  /* fase scelta a mano adesso: si rispetta. Altrimenti lo scaglione nuovo o
+     cambiato, e quelli nati dalla divisione, hanno la loro fase nuova */
+  const scelta = pay.fase_id && pay.fase_id !== fasePrima, rifare = fattureOf(pay.project_id).filter(f => f.id === fid ? !scelta && firmaScaglione(f) !== firmaPrima : !giaC.has(f.id)).map(f => f.id);
+  const detto = rifare.length ? await rifaiFasiEChiedi(pay.project_id, rifare) : '';
   const fine = pay.stato === 'incassata' && statoPrima !== 'incassata' ? await chiudiSeTuttoIncassato(pay.project_id) : null;
   render();
   if (fine) return toast(fine.testo, fine.tipo);
-  toast(gruppi.length ? 'Scaglione salvato e diviso: ' + gruppi.map(g => 'competenza ' + g.anno + ' a sé').join(', ') : 'Scaglione salvato', 'success');
+  toast(gruppi.length ? 'Scaglione salvato e diviso: ' + gruppi.map(g => 'competenza ' + g.anno + ' a sé').join(', ') + detto : 'Scaglione salvato' + detto, 'success');
 }
 /* INCASSATA L'ULTIMA FATTURA, LA COMMESSA E' FINITA
    Quando si segna incassata una fattura e non resta altro da incassare ne' da
@@ -14586,6 +14764,7 @@ function rProject() {
     ['anagrafica',  'Anagrafica', null],
     ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
     ['modello',     'Modello 3D e computo', null],
+    ['docfa',       'Docfa', null],
     ['ore',         'Costi - redditività', null]
   ].filter(t => vedeEco() || ['fatture', 'contabilita', 'ore'].indexOf(t[0]) < 0);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'avanzamento';
@@ -14623,7 +14802,7 @@ function rProject() {
       + '<button class="' + (S.ordineFasi === 'cronologico' ? 'on' : '') + '" data-ordinefasi="cronologico">In ordine di tempo</button></div>';
     const pvF = vedeEco() ? preventivoDellaCommessa(p.id) : null;
     const daPrev = pvF && canW() && p.template_key !== 'pubblico' && p.template_key !== 'lavori_pubblici' && fasiDelPreventivo(pvF, p.id).length;
-    if (p.template_key === 'pubblico' && canW() && fasiOf(p.id).length)
+    if (p.template_key === 'pubblico' && isAd() && fasiOf(p.id).length)
       body += '<div class="ibox mb16 spread" style="gap:10px;flex-wrap:wrap;font-size:12.5px"><span>PFTE ed esecutivo di questa commessa sono fasi uniche. '
         + 'Si possono <b>dividere per disciplina</b> senza perdere il lavoro fatto.</span>'
         + '<button class="btn btn-sm btn-p" data-act="riorganizza">Dividi per disciplina</button></div>';
@@ -14631,12 +14810,12 @@ function rProject() {
         + (semplice ? '' : '<span style="font-size:12px;color:var(--mut)">Clicca la casella per spuntare.</span>') + '</div>'
         + '<div class="row">' + (semplice ? '' : '<button class="btn btn-xs" data-act="expand">Espandi tutto</button>'
         + '<button class="btn btn-xs" data-act="collapse">Comprimi</button>')
-        + (canW() ? '<button class="btn btn-xs" data-act="importafasi" title="Aggiungi fasi e attività da uno o più percorsi: pubblico, privato, CILA, strutture...">＋ Importa fasi</button>'
+        + (isAd() ? '<button class="btn btn-xs" data-act="importafasi" title="Aggiungi fasi e attività da uno o più percorsi: pubblico, privato, CILA, strutture...">＋ Importa fasi</button>'
           + '<button class="btn btn-xs" data-act="nuovafase" title="Una fase scritta a mano">＋ Fase</button>'
           + (daPrev ? '<button class="btn btn-xs" data-act="fasiprev" title="Una fase per ogni scaglione di pagamento del preventivo ' + esc(numeroPreventivo(pvF)) + '">＋ Fasi dal preventivo</button>' : '')
           + (isAd() && fattureOf(p.id).some(f => f.stato !== 'annullata') ? '<button class="btn btn-xs" data-act="copiafasi" title="Una fase per ogni scaglione di fatturazione, con il suo responsabile">🧩 Copia dalla fatturazione</button>' : '') : '')
         + '</div></div>'
-      + (semplice ? fasiSemplici(p.id) : checklist(p.id));
+      + avvisoFasiVecchie(p.id) + (semplice ? fasiSemplici(p.id) : checklist(p.id));
   } else if (S.tab === 'pratiche') {
     body += pratichePanel(p.id);
   } else if (S.tab === 'fatture') {
@@ -14647,7 +14826,7 @@ function rProject() {
     body += datiSciaPanel(p) + anagraficaPanel(p);
   } else if (S.tab === 'testatine') {
     body += testatinePanel(p);
-  } else if (S.tab === 'modello') {
+  } else if (S.tab === 'modello' || S.tab === 'docfa') {
     body += '<div id="bim-posto"><div class="empty"><p>Apro il modello…</p></div></div>';
   } else if (S.tab === 'ore') {
     const anno = annoEco(p.id);
@@ -14657,14 +14836,14 @@ function rProject() {
   }
   el('page').innerHTML = body;
   if (S.tab === 'testatine') legaTestatine();
-  if (S.tab === 'modello') apriBim(p.id);
+  if (S.tab === 'modello' || S.tab === 'docfa') apriBim(p.id);
 }
 /* ===========================================================================
    MODELLO 3D E COMPUTO (migrazione 068)
    Dalla pianta in PDF al modello, alle tavole, all'IFC e al computo. Tutto sta
    nella cartella bim/, che si scarica solo quando si apre questa scheda.
    =========================================================================== */
-const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'modello', 'segni', 'catalogo', 'disegna', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'importa', 'stampe'];
+const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'modello', 'segni', 'docfa', 'catalogo', 'disegna', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'importa', 'catasto', 'stampe'];
 let BIMP = null;
 function caricaBim() {
   if (!BIMP) BIMP = (async () => {
@@ -14679,9 +14858,9 @@ async function apriBim(pid) {
   try { await caricaBim(); }
   catch (e) { const x = el('bim-posto'); if (x) x.innerHTML = '<div class="wbox">Non riesco a scaricare questa sezione: controlla la connessione e riapri la scheda.</div>'; return; }
   const posto = el('bim-posto');
-  if (!posto || S.projId !== pid || S.tab !== 'modello') return;
+  if (!posto || S.projId !== pid || (S.tab !== 'modello' && S.tab !== 'docfa')) return;
   posto.innerHTML = '';
-  window.BIM_UI.monta(posto, pid);
+  window.BIM_UI.monta(posto, pid, S.tab === 'docfa');
 }
 /* ===========================================================================
    TESTATINE DEGLI ELABORATI (migrazione 055)
@@ -21321,6 +21500,10 @@ function openFase(id) {
   const f = byId(S.fasi, id); if (!f) return;
   el('mf-t').textContent = f.nome;
   el('fa-id').value = id;
+  /* titolo, disciplina, responsabile e scaglioni li decide l'amministrazione:
+     gli altri aggiornano stato, percentuale, date e note (069) */
+  el('fs-nome').value = f.nome; el('fs-nome').disabled = !isAd();
+  elencoScaglioniFase('fs-sca', f.project_id, f.id); el('fs-sca-box').style.display = isAd() ? '' : 'none';
   el('fa-stato').value = f.stato;
   el('fa-di').value = f.data_inizio || '';
   el('fa-df').value = f.data_fine_prevista || '';
@@ -21328,6 +21511,7 @@ function openFase(id) {
   el('fs-disc').innerHTML = discOpzioni(discFase(f));
   el('fa-resp').value = ''; squadraInScheda(f, f.responsabile_id);
   el('fs-disc').onchange = () => squadraInScheda(f, el('fa-resp').value);
+  el('fs-disc').disabled = !isAd(); if (!isAd()) el('fa-resp').disabled = true;
   el('fa-pct').value = f.percentuale_esecuzione != null ? f.percentuale_esecuzione : '';
   el('fa-del').style.display = isAd() ? '' : 'none';
   openM('m-fase');
@@ -21339,9 +21523,11 @@ async function saveFase() {
   if (di && df && df < di) return toast('La fine prevista è prima dell’inizio.', 'error');
   const pctS = el('fa-pct').value.trim(), pct = pctS === '' ? null : Number(pctS);
   if (pct !== null && (isNaN(pct) || pct < 0 || pct > 100)) return toast('La percentuale di esecuzione va da 0 a 100.', 'error');
+  const nome = el('fs-nome').value.trim();
+  if (isAd() && !nome) return toast('Scrivi il titolo della fase.', 'error');
   const pay = {
     percentuale_esecuzione: pct,
-    stato, responsabile_id: el('fa-resp').value || null, disciplina: el('fs-disc').value || null,
+    stato, ...(isAd() ? { nome, responsabile_id: el('fa-resp').value || null, disciplina: el('fs-disc').value || null } : {}),
     data_inizio: di || null,
     data_fine_prevista: df || null,
     /* le ore stimate ed effettive si scrivono solo nella vista Dettagliata (salvaPiano): qui non si toccano */
@@ -21359,8 +21545,10 @@ async function saveFase() {
   setLoading('fa-save', true);
   const { error } = await SB.from('commessa_fasi').update(pay).eq('id', id);
   if (error) { setLoading('fa-save', false); return sbErr(error, 'salva fase'); }
+  const eS = isAd() ? await agganciaScaglioni('fs-sca', id) : null;
   if (stato === 'completata') await chiudiAttivitaDellaFase(id);
   setLoading('fa-save', false);
+  if (eS) sbErr(eS, 'scaglioni della fase');
   const f = byId(S.fasi, id);
   const era = f ? f.stato : null;
   const pid = f ? f.project_id : S.projId;
@@ -21951,7 +22139,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   el('fa-save').onclick = saveFase;
   el('fa-del').onclick = () => eliminaFase(el('fa-id').value);
-  el('mcf-ok').onclick = eseguiCopiaFasi;
+  el('mcf-ok').onclick = eseguiCopiaFasi; el('mfn-ok').onclick = confermaFasiNuove; el('mfn-no').onclick = annullaFasiNuove;
   el('isa-stampa').onclick = stampaIsa;
   el('isa-senza').onclick = () => { const a = el('isa-anno').value;
     closeM('m-isa'); apriStampa(reportSenzaIsa(a), nomeFilePdf('ISA-senza-tipologia', a)); };
@@ -22255,6 +22443,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (a === 'importafasi') return apriImportaFasi(S.projId);
       if (a === 'nuovafase') return apriNuovaFase();
       if (a === 'fasiprev') return importaFasiPreventivo(S.projId);
+      if (a === 'fasinuove') return apriFasiNuove(S.projId);
       if (a === 'copiafasi') return apriCopiaFasi(S.projId);
       if (a === 'riorganizza') return riorganizzaPerDisciplina(S.projId);
       if (a === 'ripristina') return archiviaProj(S.projId, false);

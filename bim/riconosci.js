@@ -52,6 +52,11 @@ function tratti(multi, opz) {
     if (out.some(o => Math.abs(o.s - b.d) < 0.006 && dist(o.a, a) < 0.02 && dist(o.b, c) < 0.02)) return; out.push({ a, b: c, s: b.d, l, u: vers(sub(c, a)) }); });
   return out; }
 
+/* nomi dei locali e altezze scritte: testi [{t, p:[x,y] in metri}] */
+const nomiDa = testi => testi.filter(t => /[a-zà-ù]{2,}/i.test(t.t) && NOMI.test(t.t) && t.t.length < 32).map(t => ({ nome: t.t.replace(/\s+/g, ' ').replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + (b === b.toUpperCase() ? b.toLowerCase() : b)), x: t.p[0], y: t.p[1] }));
+const altezzeDa = testi => testi.map(t => { const m = t.t.match(/\bh\.?\s*(?:int\.?|netta|media)?\s*[=:]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(cm|m)?\b/i); if (!m) return null; let v = Number(m[1].replace(',', '.')); if (m[2] === 'cm' || v > 20) v /= 100; return v >= 2 && v <= 12 ? v : null; }).filter(Boolean);
+const piuVista = alt => alt.length ? alt.slice().sort((a, b) => alt.filter(x => x === b).length - alt.filter(x => x === a).length)[0] : null;
+
 function riconosci(dis, opz) {
   opz = Object.assign({ min: 0.045, max: 0.95, ang: 0.0006, dl: 0.018, dy: 0.02 }, dis.segni ? { ang: 0.0025, dl: 0.045, dy: 0.04, vuotoPorta: true } : null, opz); const z = opz.zona, k = MM * (opz.scala || scalaScritta(dis, z) || 100), T = p => [p[0] * k, -p[1] * k];
   const cc = colori(dis, z), col = new Set(opz.colori && opz.colori.length ? opz.colori : cc.filter((c, i) => i === 0).map(c => c.c));
@@ -142,10 +147,10 @@ function riconosci(dis, opz) {
     m.ap.forEach(o => { let l = o.x1 - o.x0; const c = P(m.r, (o.x0 + o.x1) / 2); const q = quoteF.filter(q => q.l > 0.5 * l && q.l < 1.7 * l && dist(q.p, c) < 1.6 && Math.abs(dot(sub(q.p, c), m.r.u)) < 0.6).sort((x, y) => dist(x.p, c) - dist(y.p, c))[0];
       const x = { id: 'a' + (++na), muro: id, pos: (o.x0 + o.x1) / 2 - m.x0, l: Math.round(l * 200) / 200, tipo: o.tipo }; if (o.dubbio) x.dubbio = true; if (q) { x.l = q.l; x.h = q.h; x.letta = true; if (q.h < 1.75) x.tipo = 'finestra'; else if (o.tipo === 'finestra' && q.h >= 1.95) x.tipo = 'portafinestra'; }
       if (o.verso) { x.lato = o.verso.lato; x.cerniera = o.verso.cerniera; } aperture.push(x); }); });
-  const nomi = testi.filter(t => /[a-zà-ù]{2,}/i.test(t.t) && NOMI.test(t.t) && t.t.length < 32).map(t => ({ nome: t.t.replace(/\s+/g, ' ').replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + (b === b.toUpperCase() ? b.toLowerCase() : b)), x: t.p[0], y: t.p[1] }));
-  const alt = testi.map(t => { const m = t.t.match(/\bh\.?\s*(?:int\.?|netta|media)?\s*[=:]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(cm|m)?\b/i); if (!m) return null; let v = Number(m[1].replace(',', '.')); if (m[2] === 'cm' || v > 20) v /= 100; return v >= 2 && v <= 12 ? v : null; }).filter(Boolean);
+  const nomi = nomiDa(testi);
+  const alt = altezzeDa(testi);
   let scale = []; if (!dis.segni) try { scale = SC.componi(SC.rampe(linee)); } catch (e) { /* senza scale si va avanti */ }
-  return { muri: out, aperture, scale, pilastri, nomi, altezza: alt.length ? alt.sort((a, b) => alt.filter(x => x === b).length - alt.filter(x => x === a).length)[0] : null, avvisi, colori: cc, usati: [...col], scala: opz.scala || scalaScritta(dis, z), k, quote: testi.filter(t => numero(t.t) !== null).map(t => ({ v: numero(t.t), p: t.p })), pieni: multi };
+  return { muri: out, aperture, scale, pilastri, nomi, altezza: piuVista(alt), avvisi, colori: cc, usati: [...col], scala: opz.scala || scalaScritta(dis, z), k, quote: testi.filter(t => numero(t.t) !== null).map(t => ({ v: numero(t.t), p: t.p })), pieni: multi };
 }
-return { riconosci, colori, scalaScritta, lum, MM };
+return { riconosci, nomiDa, altezzeDa, piuVista, colori, scalaScritta, lum, MM };
 });
