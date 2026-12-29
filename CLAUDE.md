@@ -200,7 +200,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   pacchetti, voci), `bim_libreria`, `prezzari`, bucket privato `modelli`
   (`prezzari/…`, `<commessa>/foto|sfondi/…`). Lo usa tutto lo staff e i prezzi li
   vedono tutti. Ogni modifica passa da `U.fai` (annulla e salvataggio). Il muro
-  nuovo chiede sempre il pacchetto. Le voci proposte vanno sempre confermate.
+  nuovo chiede sempre il pacchetto. Stato di un elemento in `st`: assente =
+  esistente, `D` = da demolire (giallo), `N` = nuovo (rosso); misure e tavole
+  passano da `MD.vista(M, 'fatto'|'progetto'|'confronto')`. Lavorazioni collegate
+  in `correlate.js`. Campi nuovi nel JSON: i modelli vecchi devono funzionare. Le voci proposte vanno sempre confermate.
   Mai nel repository prezzari, planimetrie o relazioni vere: nei test solo dati
   inventati.
 - **Sezioni delle commesse** (053): `projects.sezione` = `progetti`,

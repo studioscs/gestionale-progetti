@@ -7,7 +7,7 @@
    uguali in fila sono i gradini di una scala. I tramezzi disegnati con un solo
    tratto grosso si tengono come pieni. Il risultato ha la stessa forma di
    quello del PDF vettoriale: da li' in poi il riconoscitore e' lo stesso. */
-(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js')); else radice.BIM_RAS = fab(radice.BIM_GEO); })(this, function (G) {
+(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js'), require('./scale.js')); else radice.BIM_RAS = fab(radice.BIM_GEO, radice.BIM_SCA); })(this, function (G, SC) {
 'use strict';
 /* componenti connesse (4 vicini) dei punti uguali a v */
 function componenti(img, w, h, v) { const otto = v === 1;   /* il nero si tocca anche in diagonale, il bianco no */ const lab = new Int32Array(w * h), st = new Int32Array(w * h), out = [null]; let n = 0;
@@ -87,7 +87,7 @@ function leggi(img, mpp, f, zona, opz) {
   const segni = [], via = {}, baric = {}; const med = g => { let sx = 0, sy = 0, n = 0; const ids = new Set(g.map(r => r.id)); const o = g.reduce((a, r) => ({ x0: Math.min(a.x0, r.o.x0), y0: Math.min(a.y0, r.o.y0), x1: Math.max(a.x1, r.o.x1), y1: Math.max(a.y1, r.o.y1) }), { x0: w, y0: h, x1: 0, y1: 0 }); for (let y = o.y0; y <= o.y1; y++) for (let x = o.x0; x <= o.x1; x++) if (ids.has(b.lab[y * w + x])) { sx += x; sy += y; n++; } return [(sx / n + ox + 0.5) * f, (sy / n + oy + 0.5) * f]; };
   const scale = [];
   gruppi.forEach(g => { const largo = g.reduce((a, r) => a + r.s, 0); const lm = Math.max(...g.map(r => r.l));
-    if (g.length >= 4 && g.filter(r => r.s > 0.17 && r.s < 0.42).length >= 4) { g.forEach(r => via[r.id] = 1); scale.push({ p: med(g) }); return; }
+    if (g.length >= 4 && g.filter(r => r.s > 0.17 && r.s < 0.42).length >= 4) { g.forEach(r => via[r.id] = 1); scale.push(g.filter(r => r.s > 0.17 && r.s < 0.42).map(r => ({ p: med([r]), l: r.l, s: r.s }))); return; }
     if (g.length <= 5 && largo < 0.95 && lm > 0.35 && lm < 5) { g.forEach(r => via[r.id] = 1); segni.push({ tipo: 'finestra', p: med(g), l: lm }); } });
   reg.forEach(r => { if (!r || via[r.id]) return; const alt = r.vic.filter(v => !via[v.r.id] && v.n < 1.7 * r.s + 0.05 && v.r.l > r.l * 0.8); if (r.l > 0.5 && r.l < 1.7 && r.s > 0.05 && alt.length >= 2 && r.l * r.s > 0.72 * (r.o.x1 - r.o.x0) * (r.o.y1 - r.o.y0) * mpp * mpp * 0.6) { r.porta = 1; } });
   reg.forEach(r => { if (r && r.porta && !r.vic.some(v => v.r.porta)) { via[r.id] = 1; segni.push({ tipo: 'porta', p: med([r]), l: r.l }); } });
@@ -101,12 +101,12 @@ function leggi(img, mpp, f, zona, opz) {
 }
 /* La larghezza che separa un muro da un corridoio cambia da casa a casa: si prova con piu'
    misure e si tiene quella che chiude meglio la pianta (piu' muri, piu' locali) */
-function riconosci(img, mpp, f, zona, opz, RIC) { let best = null; (opz && opz.maxMuro ? [opz.maxMuro] : [0.3, 0.42, 0.55, 0.66, 0.78]).forEach(mm => { const q = leggi(img, mpp, f, zona, { maxMuro: mm }), r = RIC.riconosci(q, Object.assign({}, opz, { zona, colori: ['#000000'], max: mm + 0.1 }));
+function riconosci(img, mpp, f, zona, opz, RIC) { let best = null; (opz && opz.maxMuro ? [opz.maxMuro] : [0.3, 0.42, 0.55, 0.66, 0.78]).forEach(mm => { const q = Object.assign(leggi(img, mpp, f, zona, { maxMuro: mm }), opz && opz.vettori), r = RIC.riconosci(q, Object.assign({}, opz, { zona, colori: ['#000000'], max: mm + 0.1 }));
     const rr = r.muri.map(m => { const u = G.vers(G.sub(m.b, m.a)), n = G.per([-u[1], u[0]], m.s / 2), e = G.per(u, m.s / 2), a = G.sub(m.a, e), b = G.som(m.b, e); return [G.som(a, n), G.som(b, n), G.sub(b, n), G.sub(a, n)]; }), un = G.unione(rr); let loc = 0; un.forEach(p => p.slice(1).forEach(b => { const o = G.riqOrientato(b); if (o && G.area(b) > 1 && o.w > 0.85) loc++; }));
     const lm = r.muri.reduce((a, m) => a + G.dist(m.a, m.b), 0), dub = r.aperture.filter(a => a.dubbio).length, punti = lm + 5 * loc - 1.2 * dub; if (!best || punti > best.punti) best = { punti, maxMuro: mm, r, q, loc }; });
   /* la faccia del muro e' la mezzeria della linea, non il suo bordo esterno: senza, i locali verrebbero piu' piccoli del vero */
   const t = tratto(img) * mpp; best.r.muri.forEach(m => { if (m.s > 3 * t) m.s = Math.round((m.s - t) * 1000) / 1000; });
-  best.r.maxMuro = best.maxMuro; best.r.locali = best.loc; best.r.scale = best.q.scale; return best.r; }
+  best.r.maxMuro = best.maxMuro; best.r.locali = best.loc; const kk = mpp / f; best.r.scale = SC.componi(best.q.scale.map(g => SC.rampaDaStrisce(g.map(s => ({ p: [s.p[0] * kk, -s.p[1] * kk], l: s.l, s: s.s })))).filter(Boolean)); return best.r; }
 /* larghezza del tratto in pixel: la mediana dei passaggi neri brevi di una riga */
 function tratto(img) { const c = new Array(12).fill(0); let n = 0; for (let y = 0; y < img.h; y += 2) { let r = 0; for (let x = 0; x <= img.w; x++) { if (x < img.w && img.d[y * img.w + x]) r++; else { if (r && r < 12) { c[r]++; n++; } r = 0; } } } let s = 0; for (let k = 1; k < 12; k++) { s += c[k]; if (s >= n / 2) return k; } return 1; }
 /* spessore del tratto normale: la meta' piu' frequente */
@@ -115,5 +115,5 @@ function lineaTipica(dn, d) { const c = {}; for (let i = 0; i < d.length; i++) i
 function binaria(id) { const n = id.width * id.height, d = new Uint8Array(n), p = id.data; for (let i = 0, j = 0; i < n; i++, j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (p[j + 3] > 128 && 0.3 * r + 0.59 * g + 0.11 * b < 140 && Math.max(r, g, b) - Math.min(r, g, b) < 70) d[i] = 1; } return { w: id.width, h: id.height, d }; }
 /* la cornice blu delle visure ha una tacca ogni 10 metri: da' la scala vera */
 function scalaCornice(dis) { if (!dis.testi.some(t => /10\s*metri/i.test(t.t))) return null; const blu = dis.linee.filter(l => /^#0000[c-f]/i.test(l.c)), xs = [...new Set(blu.filter(l => Math.abs(l.a[0] - l.b[0]) < 0.1 && Math.abs(l.a[1] - l.b[1]) < 10).map(l => Math.round(l.a[0] * 10) / 10))].sort((a, b) => a - b), dd = xs.slice(1).map((x, i) => x - xs[i]).filter(x => x > 20).sort((a, b) => a - b); if (!dd.length) return null; const m = dd[Math.floor(dd.length / 2)]; return 10 / m / (25.4 / 72 / 1000); }
-return { leggi, riconosci, binaria, scalaCornice, componenti };
+return { distanza, leggi, riconosci, binaria, scalaCornice, componenti, contorni, raddrizza };
 });

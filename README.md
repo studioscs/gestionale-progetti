@@ -1722,38 +1722,69 @@ Scheda «Modello 3D e computo» della commessa: dalla pianta al modello, alle
 tavole, alle misure e al computo. La usa tutto lo staff; chi è in sola lettura
 vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto).
 
-1. **Carica pianta**: PDF del CAD, planimetria catastale (anche scansione) o
-   foto. Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
+1. **Carica pianta**: PDF del CAD, DXF (si scelgono gli strati; i DWG vanno
+   salvati prima in DXF), planimetria catastale (anche scansione) o foto. Si dice
+   che cosa c'è sul disegno: **stato di fatto**, **progetto con rossi e gialli**,
+   **stato futuro**, **pianta della copertura**. Il colore dei muri si sceglie uno
+   alla volta (nero, grigio, rosso carminio). Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
    dei locali se sono testo. La scala si legge dal disegno o dalla cornice della
    visura, altrimenti è presunta (1:200 per il catasto) e va controllata con
    «Correggi con una misura nota». Più piante diventano più piani sovrapposti.
-2. **Di che cosa sono fatti?**: il pacchetto per gruppi di muri uguali, infissi,
-   solai, copertura e finiture. Il catalogo viene dalle relazioni ex Legge 10
+   - *Rossi e gialli*: rosso = muro nuovo; campitura gialla = si demolisce il
+     tratto colorato; croce gialla = si demolisce il tratto di muro fino al primo
+     incrocio (o fino alla porta, se la croce riempie quel pezzo).
+   - *Stato futuro*: si sovrappone allo stato di fatto e le differenze diventano
+     demolizioni e nuove opere, oppure si fa un modello a parte.
+   - *Copertura*: ogni zona chiusa da linee è una falda; il verso viene dalle
+     frecce o dai coppi, la pendenza dalla scritta «%» (se manca si indica).
+2. **Piani e altezze**: numero di piani, interpiano (da pavimento a pavimento),
+   spessore totale di ogni solaio, tipo di copertura. L'altezza interna viene da
+   sola.
+3. **Di che cosa sono fatti?**: il pacchetto per gruppi di muri uguali, infissi,
+   solai, copertura e finiture. Con «👆 Scegli quali» si accendono e spengono i
+   singoli muri sulla pianta: quelli lasciati fuori fanno un gruppo a parte. Il catalogo viene dalle relazioni ex Legge 10
    dello studio (senza dati dei clienti) più alcune stratigrafie tipiche con
    valori indicativi. Si creano pacchetti e materiali nuovi (λ o R, massa,
    calore specifico, μ) e si salvano nella libreria dello studio.
-3. **Pianta**: si corregge e si disegna. Il muro nuovo chiede prima il
+4. **Pianta**: si corregge e si disegna. Il muro nuovo chiede prima il
    pacchetto; mentre si disegna si scrive la misura e si preme Invio.
-4. **Computo**: ogni pacchetto o infisso ha le sue voci di prezzario, cercate o
+   - *Stati*: ogni muro, apertura, pilastro o scala è **esistente**, **da
+     demolire** o **nuovo** (🎨); si guarda lo stato di fatto, il confronto
+     (giallo e rosso) o il progetto, in pianta, in 3D e nelle tavole.
+   - *Scale*: si contano i gradini, l'alzata viene dall'interpiano; dritte, con
+     pianerottolo, a L, a U, a chiocciola. Bucano il solaio di sopra.
+   - *Copertura*: piana, falda unica, doppia falda, padiglione, volte (botte,
+     crociera, padiglione, vela, schifo), cupola; poi colmo, gronda e gli altri
+     punti si trascinano o se ne scrive l'altezza.
+5. **Computo**: ogni pacchetto o infisso ha le sue voci di prezzario, cercate o
    proposte dagli strati (sempre da confermare). Vuoti detratti secondo le regole
    dei prezzari Marche e Cratere. I prezzari XPWE si caricano una volta.
-5. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
-6. **Esporta**: IFC4, PDF delle tavole quotate e delle sezioni, DXF, Excel delle
+   Con demolizioni o nuove opere si misurano anche le **lavorazioni collegate**
+   (macerie, discarica, riprese di intonaco e pavimento, architravi, infissi da
+   togliere e da mettere, controtelai, sigillature, finiture, ponteggio…): per
+   ognuna si sceglie la voce del prezzario o «Non serve». Regole in
+   `correlate.js`; nel computo entrano solo le opere nuove, o tutto l'edificio.
+6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
+7. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
    misure, XPWE, PDF del computo e della documentazione fotografica.
 
 Si salva da solo; se due persone lavorano insieme, chi salva per secondo può
 tenere la sua versione come copia.
 
 **Limiti.** Le planimetrie disegnate a mano o tratteggiate si riconoscono in
-parte o per niente: il disegno resta in sottofondo e si ricalca. Tetti
-semplificati, niente scale modellate. Trasmittanza senza ponti termici: non
+parte o per niente: il disegno resta in sottofondo e si ricalca. Le
+coperture con corpi ad altezze diverse si leggono come un tetto solo: le quote
+vanno corrette a mano. Le lavorazioni collegate sono un promemoria con quantità
+stimate, da controllare. Trasmittanza senza ponti termici: non
 sostituisce la relazione energetica. La copia di sicurezza contiene i modelli e
 la libreria, **non** i file dell'archivio (foto, disegni, prezzari).
 
 **Com'è fatto.** Cartella `bim/`, scaricata solo aprendo la scheda: `geometria`,
-`leggi-pdf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
-`catalogo`, `disegna`, `esporta`, e l'interfaccia `app`, `libreria`, `vista3d`,
-`importa`, `stampe`, `stile.css`.
+`scale`, `coperture`, `correlate` (lavorazioni collegate), `leggi-pdf`,
+`leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
+`segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
+`esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
+`vista3d`, `importa`, `stampe`, `stile.css`.
 
 ## Testatine degli elaborati (migrazione 055)
 

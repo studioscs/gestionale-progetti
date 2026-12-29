@@ -28,6 +28,8 @@ function clip(op, multi) {
     try { const m = multi.map(mp => mp.map(p => p.map(r => tondo(r, k))).filter(p => p[0].length > 3 && area(p[0]) > 1e-7)).filter(m => m.length);
       if (!m.length) return []; return PC[op](...(op === 'union' ? [m.reduce((a, x) => a.concat(x), [])] : m)); } catch (e) { /* si riprova */ }
   }
+  /* lati che passano esattamente per un vertice: si sposta il secondo di mezzo millimetro */
+  if (op !== 'union') for (const e of [3e-4, -4e-4, 9e-4]) { try { const s = (mp, d) => mp.map(p => p.map(r => tondo(r.map(q => [q[0] + d, q[1] + d * 0.7]), 1e5))); return PC[op](s(multi[0], 0), ...multi.slice(1).map(m => s(m, e))); } catch (x) { /* si riprova */ } }
   return op === 'union' ? multi.reduce((a, x) => a.concat(x), []) : multi[0];
 }
 const unione = poli => { if (!poli.length) return [];   /* a gruppi, che e' piu' veloce e piu' solido */

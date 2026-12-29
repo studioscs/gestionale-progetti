@@ -4,7 +4,7 @@
    coppia nasce un muro (asse e spessore). Dove il muro si interrompe si guarda
    cosa c'e' nel vuoto: linee parallele = finestra, un arco = porta. Le scritte
    danno nomi dei locali, altezze («h = 306 cm») e misure dei fori («1,30/1,47»). */
-(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js')); else radice.BIM_RIC = fab(radice.BIM_GEO); })(this, function (G) {
+(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js'), require('./scale.js')); else radice.BIM_RIC = fab(radice.BIM_GEO, radice.BIM_SCA); })(this, function (G, SC) {
 'use strict';
 const { sub, som, per, dot, cross, lung, dist, vers } = G;
 const lum = c => { const n = parseInt(c.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
@@ -69,7 +69,7 @@ function riconosci(dis, opz) {
   /* un arco fatto di lineette: tratti corti in catena */
   const corte = linee.filter(l => l.l < 0.35 && l.l > 0.02);
   const vuoto = (r, x0, x1) => { const w = x1 - x0; if (w < 0.35 || w > 8) return null;
-    const sg = segni.filter(s => { const x = dot(sub(s.p, r.o), r.u), y = Math.abs(dot(sub(s.p, r.o), r.n)); return y < r.s / 2 + 0.12 && x > x0 - 0.05 && x < x1 + 0.05; })[0]; if (sg) return { tipo: sg.tipo }; if (opz.vuotoPorta) return w >= 0.55 && w <= 1.7 ? { tipo: 'porta', dubbio: true } : null;
+    const sg = segni.filter(s => { const x = dot(sub(s.p, r.o), r.u), y = Math.abs(dot(sub(s.p, r.o), r.n)); return y < r.s / 2 + 0.12 && x > x0 - 0.05 && x < x1 + 0.05; })[0]; if (sg && sg.tipo !== 'porta') return { tipo: sg.tipo }; const forse = sg ? { tipo: sg.tipo } : opz.vuotoPorta && w >= 0.55 && w <= 1.7 ? { tipo: 'porta', dubbio: true } : null; if (opz.vuotoPorta && !curve.length && !linee.length) return forse;
     const giu = r.s / 2 + 0.06; let coperto = 0; const seg = [];
     linee.forEach(l => { if (Math.abs(cross(vers(sub(l.b, l.a)), r.u)) > 0.03) return; const ya = dot(sub(l.a, r.o), r.n), yb = dot(sub(l.b, r.o), r.n); if (Math.abs(ya) > giu || Math.abs(yb) > giu) return;
       const s = Math.max(x0, Math.min(dot(sub(l.a, r.o), r.u), dot(sub(l.b, r.o), r.u))), t = Math.min(x1, Math.max(dot(sub(l.a, r.o), r.u), dot(sub(l.b, r.o), r.u))); if (t - s > 0.05) seg.push([s, t, (ya + yb) / 2]); });
@@ -78,7 +78,7 @@ function riconosci(dis, opz) {
       || corte.filter(l => { const m = per(som(l.a, l.b), 0.5), y = Math.abs(dot(sub(m, r.o), r.n)), x = dot(sub(m, r.o), r.u); if (y < r.s / 2 + 0.02 || y > w + 0.25 || x < x0 - 0.1 || x > x1 + 0.1) return false; const u = vers(sub(l.b, l.a)); return Math.abs(cross(u, r.u)) > 0.09 && Math.abs(dot(u, r.u)) > 0.09 && ca.some(q => Math.abs(dist(m, q) - w) < 0.14 * w); }).length >= 4);
     let verso = null; if (arco) { const pp = curve.filter(c => c.some(p => { const x = dot(sub(p, r.o), r.u); return x > x0 - 0.1 && x < x1 + 0.1 && Math.abs(dot(sub(p, r.o), r.n)) < w + 0.3; })).reduce((a, c) => a.concat(c), []);
       const lato = pp.reduce((a, p) => a + dot(sub(p, r.o), r.n), 0) >= 0 ? 1 : -1, lontano = pp.slice().sort((p, q) => Math.abs(dot(sub(q, r.o), r.n)) - Math.abs(dot(sub(p, r.o), r.n)))[0]; verso = { lato, cerniera: lontano && Math.abs(dot(sub(lontano, r.o), r.u) - x0) > w / 2 ? 'b' : 'a' }; }
-    return arco && !(coperto >= 2 && w > 1.7) ? { tipo: 'porta', verso } : coperto >= 2 ? { tipo: 'finestra' } : null; };
+    return arco && !(coperto >= 2 && w > 1.7) ? { tipo: 'porta', verso } : coperto >= 2 && !sg ? { tipo: 'finestra' } : forse; };
   const unisci = t => { const o = []; t.slice().sort((a, b) => a[0] - b[0]).forEach(x => { const u = o[o.length - 1]; if (u && x[0] <= u[1] + 0.005) u[1] = Math.max(u[1], x[1]); else o.push([x[0], x[1]]); }); return o; };
   let muri = [], ap = [];
   righe.forEach(r => { const t = unisci(r.t), pienoTra = (a, b) => { const n = Math.max(3, Math.ceil((b - a) / 0.05)); let ok = 0; for (let i = 0; i < n; i++) if (pieno(P(r, a + (b - a) * (i + 0.5) / n))) ok++; return ok / n; };
@@ -144,7 +144,8 @@ function riconosci(dis, opz) {
       if (o.verso) { x.lato = o.verso.lato; x.cerniera = o.verso.cerniera; } aperture.push(x); }); });
   const nomi = testi.filter(t => /[a-zà-ù]{2,}/i.test(t.t) && NOMI.test(t.t) && t.t.length < 32).map(t => ({ nome: t.t.replace(/\s+/g, ' ').replace(/^(.)(.*)$/, (m, a, b) => a.toUpperCase() + (b === b.toUpperCase() ? b.toLowerCase() : b)), x: t.p[0], y: t.p[1] }));
   const alt = testi.map(t => { const m = t.t.match(/\bh\.?\s*(?:int\.?|netta|media)?\s*[=:]?\s*(\d{1,3}(?:[.,]\d{1,3})?)\s*(cm|m)?\b/i); if (!m) return null; let v = Number(m[1].replace(',', '.')); if (m[2] === 'cm' || v > 20) v /= 100; return v >= 2 && v <= 12 ? v : null; }).filter(Boolean);
-  return { muri: out, aperture, pilastri, nomi, altezza: alt.length ? alt.sort((a, b) => alt.filter(x => x === b).length - alt.filter(x => x === a).length)[0] : null, avvisi, colori: cc, usati: [...col], scala: opz.scala || scalaScritta(dis, z), k, quote: testi.filter(t => numero(t.t) !== null).map(t => ({ v: numero(t.t), p: t.p })), pieni: multi };
+  let scale = []; if (!dis.segni) try { scale = SC.componi(SC.rampe(linee)); } catch (e) { /* senza scale si va avanti */ }
+  return { muri: out, aperture, scale, pilastri, nomi, altezza: alt.length ? alt.sort((a, b) => alt.filter(x => x === b).length - alt.filter(x => x === a).length)[0] : null, avvisi, colori: cc, usati: [...col], scala: opz.scala || scalaScritta(dis, z), k, quote: testi.filter(t => numero(t.t) !== null).map(t => ({ v: numero(t.t), p: t.p })), pieni: multi };
 }
 return { riconosci, colori, scalaScritta, lum, MM };
 });
