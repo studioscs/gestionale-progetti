@@ -1832,7 +1832,20 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    ognuna si sceglie la voce del prezzario o «Non serve». Regole in
    `correlate.js`; nel computo entrano solo le opere nuove, o tutto l'edificio.
 6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
-7. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
+7. **Relazione**: la **relazione tecnica illustrativa** scritta dai dati del
+   modello: stato di fatto, demolizioni e nuove opere piano per piano, stato di
+   progetto con il confronto delle superfici, materiali, rapporti
+   aeroilluminanti, importo dei lavori. Dove il modello non sa resta
+   **[da completare: …]**, in giallo nel PDF. Ogni sezione si corregge, si esclude o
+   si rifà dal modello; se il modello cambia dopo una correzione, un avviso lo dice.
+8. **Elaborati**: tavole, relazione, computo e foto con numero, categoria e titolo,
+   ognuno **con la testatina** della commessa. Una tavola per lo stato di fatto, una
+   per il progetto, una per il raffronto, sul foglio più piccolo che basta (da A3 ad
+   A0), con la testatina A4 in basso a destra; gli altri documenti l'hanno come
+   prima pagina. Tutto in un PDF o un PDF per elaborato; «Metti nell'elenco delle
+   testatine» li aggiunge o li aggiorna senza doppioni. In «Tavole» la testatina si
+   può togliere: torna il cartiglio piccolo.
+9. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
    misure, XPWE, PDF del computo e della documentazione fotografica.
 
 Si salva da solo; se due persone lavorano insieme, chi salva per secondo può

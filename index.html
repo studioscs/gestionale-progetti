@@ -2033,7 +2033,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.29.7';
+const VERSIONE = '2026.12.29.8';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14844,7 +14844,7 @@ function rProject() {
    Dalla pianta in PDF al modello, alle tavole, all'IFC e al computo. Tutto sta
    nella cartella bim/, che si scarica solo quando si apre questa scheda.
    =========================================================================== */
-const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'modello', 'segni', 'docfa', 'catalogo', 'disegna', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'importa', 'catasto', 'stampe'];
+const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'modello', 'segni', 'docfa', 'catalogo', 'disegna', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'importa', 'catasto', 'stampe', 'relazione', 'elaborati'];
 let BIMP = null;
 function caricaBim() {
   if (!BIMP) BIMP = (async () => {
@@ -14981,19 +14981,25 @@ function caricaImmagineTestatina(file) {
 }
 
 /* --- l'anteprima: SVG con le linee che si trascinano --- */
-function svgTestatina(d, img, p) {
-  const L = ttLayout(d), G = geomTestatina(L), el1 = (d.elaborati || [])[0] || {};
+/* solo = un elaborato: la testatina finita, da mettere in una tavola (senza maniglie, con i testi a capo) */
+function svgTestatina(d, img, p, solo) {
+  const L = ttLayout(d), G = geomTestatina(L), el1 = solo || (d.elaborati || [])[0] || {};
   const r = (x, y, w, h, extra) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="none" stroke="#222" stroke-width="0.35"' + (extra || '') + '/>';
   const ln = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#222" stroke-width="0.3"/>';
   const tx = (x, y, s, size, extra) => '<text x="' + x + '" y="' + y + '" font-size="' + (size || 3) + '" ' + (extra || '') + '>' + esc(s) + '</text>';
-  const man = (k, x1, y1, x2, y2, cur) => '<line class="tt-man" data-man="' + k + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2
+  const man = (k, x1, y1, x2, y2, cur) => solo ? '' : '<line class="tt-man" data-man="' + k + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2
     + '" stroke="rgba(31,56,100,.0)" stroke-width="4" style="cursor:' + cur + '"/>'
     + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#2F6FD6" stroke-width="0.6" stroke-dasharray="2 1.5" pointer-events="none"/>';
   const cent = (x, w, y, s, size, extra) => '<text x="' + (x + w / 2) + '" y="' + y + '" font-size="' + (size || 3) + '" text-anchor="middle" ' + (extra || '') + '>' + esc(s) + '</text>';
-  return '<svg id="tt-svg" viewBox="0 0 210 297" style="width:100%;max-width:520px;background:#fff;border:1px solid var(--bord);touch-action:none;font-family:Helvetica,Arial,sans-serif">'
-    + r(G.X0, G.Y0, G.W, G.H)
+  /* i testi lunghi vanno a capo: quante righe entrano nel riquadro */
+  const capo = (x, y, w, h, s, size, extra) => { const max = Math.floor(w / size / 0.52), righe = []; String(s || '').split(/\s+/).forEach(k => { const u = righe[righe.length - 1]; if (u !== undefined && (u + ' ' + k).length <= max) righe[righe.length - 1] = u + ' ' + k; else righe.push(k); });
+    const n = Math.max(1, Math.floor(h / size / 1.25)); return righe.slice(0, n).map((r, i) => tx(x, y + i * size * 1.25, i === n - 1 && righe.length > n ? r + '…' : r, size, extra)).join(''); };
+  const wT = G.X0 + G.W - G.xR - 24, logo = (f, y, h) => '<image href="icons/' + f + '" x="' + (G.X0 + 6) + '" y="' + y + '" width="' + (G.xR - G.X0 - 12) + '" height="' + h + '" preserveAspectRatio="xMidYMid meet"/>';
+  if (solo) return '<g font-family="Helvetica,Arial,sans-serif"><rect width="210" height="297" fill="#fff"/>' + corpo() + '</g>';
+  return '<svg id="tt-svg" viewBox="0 0 210 297" style="width:100%;max-width:520px;background:#fff;border:1px solid var(--bord);touch-action:none;font-family:Helvetica,Arial,sans-serif">' + corpo() + '</svg>';
+  function corpo() { return r(G.X0, G.Y0, G.W, G.H)
     + (img ? '<image href="' + img + '" x="' + (G.X0 + 1) + '" y="' + (G.Y0 + 1) + '" width="' + (G.W - 2) + '" height="' + (L.img - 2) + '" preserveAspectRatio="xMidYMid meet"/>'
-           : cent(G.X0, G.W, G.Y0 + L.img / 2, 'Spazio per l’immagine', 4, 'fill="#9AA5B1"'))
+           : solo ? '' : cent(G.X0, G.W, G.Y0 + L.img / 2, 'Spazio per l’immagine', 4, 'fill="#9AA5B1"'))
     + ln(G.X0, G.yMid, G.X0 + G.W, G.yMid)
     + ln(G.xR, G.yMid, G.xR, G.yTab)
     + ln(G.xR, G.yLoc, G.X0 + G.W, G.yLoc) + ln(G.xR, G.yCom, G.X0 + G.W, G.yCom) + ln(G.xR, G.yElab, G.X0 + G.W, G.yElab)
@@ -15005,25 +15011,26 @@ function svgTestatina(d, img, p) {
     + ln(G.X0, G.yPiede, G.X0 + G.W, G.yPiede)
     + tx(G.xR + 3, G.yMid + 5, 'Comune:  ' + (d.comune || ''), 2.8) + tx(G.xR + 3, G.yMid + 9.5, 'Luogo:  ' + (d.luogo || ''), 2.8)
     + tx(G.xR + 3, G.yMid + 14, 'Catasto:  ' + (d.catasto || ''), 2.8)
-    + tx(G.xR + 3, G.yLoc + 6, 'Committente:  ' + ((p && p.client) || ''), 2.8)
-    + tx(G.xR + 3, G.yCom + 6, 'Oggetto:  ' + String(d.oggetto || '').slice(0, 70) + (String(d.oggetto || '').length > 70 ? '…' : ''), 2.6)
-    + tx(G.xR + 3, G.yElab + 6, 'Elaborato:  ' + (el1.categoria || ''), 3) + tx(G.xR + 21, G.yElab + 11, el1.titolo || '', 2.6, 'font-style="italic"')
+    + (solo ? tx(G.xR + 3, G.yLoc + 6, 'Committente:', 2.8) + capo(G.xR + 21, G.yLoc + 6, wT, L.com - 5, String((p && p.client) || '').toUpperCase(), 2.8) : tx(G.xR + 3, G.yLoc + 6, 'Committente:  ' + ((p && p.client) || ''), 2.8))
+    + (solo ? tx(G.xR + 3, G.yCom + 6, 'Oggetto:', 2.8) + capo(G.xR + 21, G.yCom + 6, wT, G.ogg - 5, d.oggetto, 2.8, 'font-style="italic"') : tx(G.xR + 3, G.yCom + 6, 'Oggetto:  ' + String(d.oggetto || '').slice(0, 70) + (String(d.oggetto || '').length > 70 ? '…' : ''), 2.6))
+    + (solo ? tx(G.xR + 3, G.yElab + 6, 'Elaborato:', 2.8) + capo(G.xR + 21, G.yElab + 6, wT, 4.5, el1.categoria, 3.6) + capo(G.xR + 21, G.yElab + 11, wT, L.elab - 11, el1.titolo, 2.9, 'font-style="italic"') : tx(G.xR + 3, G.yElab + 6, 'Elaborato:  ' + (el1.categoria || ''), 3) + tx(G.xR + 21, G.yElab + 11, el1.titolo || '', 2.6, 'font-style="italic"'))
     + cent(G.X0, G.xR - G.X0, G.yMid + 30, 'Progettisti', 3)
     + String(d.progettisti || '').split('\n').filter(Boolean).slice(0, 12).map((n, i) => tx(G.X0 + 4, G.yMid + 36 + i * 5, n, 2.6)).join('')
-    + cent(G.X0, G.xR - G.X0, G.yMid + 14, 'LOGO STUDIO', 3, 'fill="#9AA5B1"') + cent(G.X0, G.xR - G.X0, G.yTab - 8, 'LOGO CERTIFICAZIONE', 2.6, 'fill="#9AA5B1"')
+    + (solo ? logo('logo-scs.png', G.yMid + 4, 26) + logo('logo-certificazione.png', G.yTab - 26, 22) : cent(G.X0, G.xR - G.X0, G.yMid + 14, 'LOGO STUDIO', 3, 'fill="#9AA5B1"') + cent(G.X0, G.xR - G.X0, G.yTab - 8, 'LOGO CERTIFICAZIONE', 2.6, 'fill="#9AA5B1"'))
     + ['Commessa', 'Scala disegni', 'Data', 'Elaborato'].map((s, i) => cent(G.cx[i], G.cx[i + 1] - G.cx[i], G.yTab + 5.5, s, 3)).join('')
     + cent(G.cx[0], G.cx[1] - G.cx[0], G.yVal + G.hHead, (p && p.codice) || '', 5, 'font-weight="bold"')
     + cent(G.cx[1], G.cx[2] - G.cx[1], G.yVal + G.hHead, scalaElaborato(d, el1), 3)
     + cent(G.cx[2], G.cx[3] - G.cx[2], G.yVal + G.hHead, d.data ? fdate(d.data) : '', 3)
-    + cent(G.cx[3], G.cx[4] - G.cx[3], G.yVal + 18, el1.numero || 'N.', 6, 'font-weight="bold"')
+    + cent(G.cx[3], G.cx[4] - G.cx[3], G.yVal + 18, el1.numero || (solo ? '' : 'N.'), 6, 'font-weight="bold"')
+    + (solo ? (() => { const xr = [G.X0, G.xRev, G.cx[1], G.cx[2], G.cx[3]], dt = v => v ? fdate(v).replace(/\/(\d{2})(\d{2})$/, '/$2') : '', riga = (y, L) => L.map((v, i) => cent(xr[i], xr[i + 1] - xr[i], y, v || '', 2.4)).join('');
+        return riga(G.yRevH + 4, ['Revisione', 'Data', 'Motivo revisione', 'Esecutore']) + (d.revisioni || []).slice(0, 4).map((x, i) => riga(G.yRevH + 6 + (i + 0.5) * G.hRiga + 0.9, [x.rev, dt(x.data), x.motivo, x.esecutore])).join(''); })() : '')
     /* le maniglie: si trascinano */
     + man('img', G.X0, G.yMid, G.X0 + G.W, G.yMid, 'ns-resize')
     + man('sx', G.xR, G.yMid, G.xR, G.yTab, 'ew-resize')
     + man('loc', G.xR, G.yLoc, G.X0 + G.W, G.yLoc, 'ns-resize')
     + man('com', G.xR, G.yCom, G.X0 + G.W, G.yCom, 'ns-resize')
     + man('elab', G.xR, G.yElab, G.X0 + G.W, G.yElab, 'ns-resize')
-    + man('tab', G.X0, G.yTab, G.X0 + G.W, G.yTab, 'ns-resize')
-    + '</svg>';
+    + man('tab', G.X0, G.yTab, G.X0 + G.W, G.yTab, 'ns-resize'); }
 }
 /* Trascinando una linea cambia la misura del riquadro che le sta sopra (o accanto) */
 function legaManiglieTestatina() {

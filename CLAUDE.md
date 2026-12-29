@@ -219,6 +219,13 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   `M.griglia` = `{o, b, passo}` per tutti i piani; possono mancare e servono solo a
   disegnare (mai in tavole, misure, esportazioni). Ogni strumento a mano si aggancia
   con `aggancia`, `agganciaPil`, `agganciaAp`; le linee da mostrare stanno in `A.gui`.
+- **Tavole finite, relazione, elaborati** (`bim/stampe.js`, `relazione.js`,
+  `elaborati.js`): dati comuni solo da `commessa_testatine`; numeri e titoli in
+  `M.elab`, scelte delle tavole in `M.tav`, correzioni della relazione in `M.rel`
+  (possono mancare). Testatina nel foglio = la stessa `paginaTestatina`, spostata;
+  anteprima = `svgTestatina(…, elaborato)`. La relazione dice solo quello che il
+  modello sa: il resto è «[da completare: …]», mai testo inventato o conformità date
+  per certe. Nelle testatine gli elaborati del modello hanno `mod`: gli altri non si toccano.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa
