@@ -4210,6 +4210,22 @@ function launchOpts(){
     must(g.fin.join()==='6000'&&g.tutte.join()==='6000,5000'&&!g.y26.length&&g.anno.join()==='6000','terminate/anno: '+JSON.stringify(g));
     must(Math.abs(g.y25.costo-24000)<60,'costo di un anno di stipendio: '+g.y25.costo);
   });
+  await t('percentuali vuote: il guadagno si divide da mesi × costo del mese, contratti compresi',async()=>{
+    const g=await p.evaluate(async()=>{ const v=(...x)=>{ const r=partiSquadra(x); return [r.parti.map(y=>Math.round(y*1000)/10).join(),r.calcolata,r.provvisoria].join('|'); }, i=(mesi,costo,percentuale)=>({mesi,costo,percentuale});
+      const r={ solo:v(i(1,2000)), scritte:v(i(1,2000,70),i(1,2000,30)), valore:v(i(1,3000),i(2,2000)), est:v(i(1,3000),{esterno:true,costo:1000}), una:v(i(1,3000,40),i(1,1000),i(1,2000)), senzaT:v(i(1,2000),i(0,0)), nulla:v(i(0,0),i(0,0)), stip:v(i(1,2000),{mesi:3,costo:0,manca:true}), soloMesi:v({mesi:1,costo:0,manca:true},{mesi:3,costo:0,manca:true}) };
+      const {pid,a,b}=__REN, dd=S.disc.filter(d=>d.project_id===pid&&d.disciplina==='architettonica');
+      for(const d of dd) await SB.from('commessa_discipline_costi').update({percentuale:null}).eq('assegnazione_id',d.id);
+      const terzo=activeProfs().find(u=>u.id!==a&&u.id!==b).id; await SB.from('projects').update({owner_id:terzo}).eq('id',pid); await loadAll(true);
+      r.rr=righeSquadre(pid).filter(x=>x.k==='architettonica').map(x=>[x.quota,x.calcolata,x.provvisoria].join()).join(' ');
+      goProject(pid,'ore'); r.t=el('conto-persone').textContent; apriDisciplina(pid,'architettonica'); r.ph=[...document.querySelectorAll('#mdi-body [data-k="percentuale"]')].map(x=>x.placeholder).join();
+      document.querySelector('[data-dsowner]').click(); r.ow=DS.righe.some(x=>x.profile_id===terzo)&&!document.querySelector('[data-dsowner]'); closeM('m-disc');
+      for(const d of dd) await SB.from('commessa_discipline_costi').update({percentuale:50}).eq('assegnazione_id',d.id);
+      await SB.from('projects').update({owner_id:null}).eq('id',pid); await loadAll(true); return r; });
+    const att={solo:'100|false|false',scritte:'70,30|false|false',valore:'60,40|true|false',est:'75,25|true|false',una:'40,20,40|true|false',senzaT:'100,0|true|true',nulla:'50,50|true|true',stip:'25,75|true|false',soloMesi:'25,75|true|false'};
+    Object.keys(att).forEach(k=>must(g[k]===att[k],k+': '+g[k]));
+    must(g.rr==='4000,true,false 8000,true,false','righe: '+g.rr); must(g.ph==='33,3 %,66,7 %','campo vuoto: '+g.ph);
+    must(/Responsabile di commessa/.test(g.t)&&/non è in nessuna squadra/.test(g.t),'riepilogo: '+g.t); must(g.ow,'non aggiunge il responsabile di commessa');
+  });
   await t('pagina Rendimento: riepilogo, filtro per persona, dalla riga alla commessa',async()=>{
     await p.evaluate(()=>go('rendimento')); await p.waitForTimeout(300);
     must(/REN_01/.test(await p.textContent('#page')),'manca la commessa');

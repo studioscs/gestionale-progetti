@@ -841,8 +841,15 @@ ore, per non contarla due volte.
 Sotto, «Chi ci ha lavorato e quanto rende» dice per ogni persona quota di
 guadagno, tempo, costo e **resa al mese** (quota ÷ mesi): metà e metà della
 stessa disciplina, uno in un mese e l'altro in due, il primo rende il doppio.
-Se in una squadra mancano le percentuali il guadagno si divide in base al tempo
-(o in parti uguali) ed è segnato «da indicare».
+Se in una squadra **mancano le percentuali** si calcolano da sole: mesi di ognuno ×
+il suo costo di un mese (per gli esterni il contratto), sul totale della squadra,
+responsabile di commessa compreso. Se ne è scritta solo qualcuna, vale, e il resto
+si divide fra gli altri allo stesso modo. Se manca lo stipendio di qualcuno si usa
+il costo medio degli altri; chi non ha né tempo né contratto per ora non prende
+niente ed è segnalato. Nella finestra della squadra la percentuale calcolata si
+legge in grigio nel campo vuoto, e un pulsante aggiunge il responsabile di
+commessa se non c'è. Sotto, «Quanto del ricavo della commessa è di ognuno» somma
+tutte le discipline.
 
 **Tempo su ogni fase e attività** (064). In Avanzamento › Semplice ogni fase e
 ogni sua attività ha il **collaboratore responsabile** (lo sceglie lo staff) e,
