@@ -246,6 +246,11 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   non deve mai cambiare misure o computo. Un retino con `q` segue l'area, non ne copia il contorno.
   Superficie, etichetta e legenda solo se richieste. Dal prospetto si cambia il modello vero:
   `PR.daiVano` (posizione, misure) e `PR.daiTetto` (colmo, gronda, imposta).
+- **Abachi** (`bim/abachi.js` solo conti e disegni, `bim/tabelle.js` schermate e PDF): quantità e
+  misure sempre dal modello; caratteristiche in `infisso.c`, `pacchetto.c`, `M.aba` (balconi, zona
+  climatica), `ante`, `apre` e `sig` sull'apertura (possono mancare). I valori proposti stanno in
+  `c.pr` e restano gialli finché una persona non li conferma; armature, copriferro ed esposizione non
+  si propongono mai. Le sigle (FE01, ME01, SO01…) sono dei tipi, non dei singoli F1, P1, M1.
 - **SOA e TOL** (`economia.js`): ogni voce ha `soa` e una sola `tol`; proposte da `soaDi` e
   `tolDi`, scelte della persona in `M.eco.app[ks]`, lavori edili in `M.eco.og`. La sicurezza del
   piano non ne ha: si ripartisce fra le TOL in proporzione. Le righe A del quadro vengono da

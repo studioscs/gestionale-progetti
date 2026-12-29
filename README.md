@@ -1857,6 +1857,23 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      superficie è quella in proiezione.
    - Ogni elemento è *esistente*, *da demolire* o *nuovo*, come i muri: si vede nelle
      tavole giuste, giallo o rosso nel raffronto. Non entra nel computo.
+   **Abachi** (scheda 📋; conti e disegni in `abachi.js`, schermate e PDF in `tabelle.js`):
+   tre abachi con sigle, scheda per scheda, dallo stato di progetto o da quello di fatto.
+   - *Infissi* (FE finestre, PF portefinestre, PE e PI porte esterne e interne): uguali per
+     misura, tipo, ante e apertura stanno insieme. Disegno con ante e verso di apertura,
+     luce netta, vano finito e foro grezzo (luce lorda), destre e sinistre, telaio, vetro, Uw, Ug, g,
+     acustica, aria-acqua-vento, resistenza al fuoco o «Non REI», chiusura automatica,
+     maniglione, antieffrazione, oscurante, posa, dove si trovano.
+   - *Murature* (ME, MI): strati disegnati e numerati, spessore, U, massa, metri, superfici,
+     volume, funzione, fuoco, acustica; per i setti i dati del cemento armato.
+   - *Solai e solette* (SO, SL balconi e solette piene, CO coperture): strati, superfici,
+     volume, peso, tipo, carichi, fuoco, calcestruzzo, acciaio, copriferro e armature.
+   Le caratteristiche stanno sull'infisso o sul pacchetto; «Proponi i valori tipici» riempie
+   solo i vuoti e restano **in giallo finché non si confermano**. Armature, copriferro ed
+   esposizione non si propongono mai. Avvisi: Uw oltre il limite della zona climatica (DM 26/6/2015 aggiornato
+   dal DM 28/10/2025), porte strette (DM 236/89), porte REI senza chiusura automatica,
+   vetri bassi. PDF con testatina (elaborati A.1, A.2, A.3), Excel, e a scelta le stesse
+   sigle sulle piante.
 6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
 7. **Relazione**: la **relazione tecnica illustrativa** scritta dai dati del
    modello: stato di fatto, demolizioni e nuove opere piano per piano, stato di
