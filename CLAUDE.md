@@ -215,6 +215,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   computo, Docfa e infissi leggono solo `ap`). Gli smussi delle finestre sono
   `sg = {lato, a, b, p}`, dal davanzale e alti come il vano. Il contorno in pianta è
   sempre `MD.sagomaVano` / `MD.vano`. Non cambiano superfici dei locali né quantità.
+- **Assi, fili e griglia** (`bim/allinea.js`, solo conti): `piano.assi` = `{id, a, b}`,
+  `M.griglia` = `{o, b, passo}` per tutti i piani; possono mancare e servono solo a
+  disegnare (mai in tavole, misure, esportazioni). Ogni strumento a mano si aggancia
+  con `aggancia`, `agganciaPil`, `agganciaAp`; le linee da mostrare stanno in `A.gui`.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa

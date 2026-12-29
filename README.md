@@ -1791,6 +1791,17 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    - *Dividere*: un muro si divide nel punto cliccato (✂️), dove lo toccano gli
      altri muri, in parti uguali o a una distanza dal punto A; un balcone nel
      punto cliccato. Porte e finestre restano nel loro pezzo.
+   - *Allineare mentre si disegna*: passando col mouse compaiono linee tratteggiate
+     con gli **assi** (centro) e i **fili** (lati) di muri e pilastri; muri, pilastri
+     e aperture nuovi o trascinati ci si agganciano, al centro o di lato. Si
+     accendono e spengono nel pannello; con Alt si disegna libero.
+     **Griglia** (casella in alto): passo a scelta; si centra o si mette a filo di un
+     muro o pilastro dal suo pannello (premendo ancora passa al filo dopo) e vale
+     per tutti i piani. **Assi fissi** (┼): un clic sul muro o pilastro, al centro o
+     sul filo, oppure due clic nel vuoto; si spostano e si copiano a distanza.
+     Il **muro** si può disegnare al centro o sul filo di sinistra o destra: le
+     misure scritte sono allora quelle del filo. Griglia e assi non vanno nelle
+     tavole, nelle misure né nel computo.
    - *Nicchie e sguinci*: si leggono dalla pianta le rientranze che non passano
      dall'altra parte del muro (larghezza e profondità) e le spallette smussate
      delle finestre. Gli smussi partono dal davanzale e sono alti come la finestra;
