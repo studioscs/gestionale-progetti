@@ -171,7 +171,8 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
 - **Costi e rendimento** (063): il **tempo** (mesi) fa il costo e si chiede
   sempre; la **percentuale** solo se nella disciplina si è in più d'uno e divide
   solo il guadagno (`partiSquadra`, `righeSquadre`). Percentuale vuota = calcolata da
-  mesi × costo del mese (contratto per gli esterni, `valoriSquadra`), mai salvata. Pagina «Rendimento»
+  mesi × costo del mese (contratto per gli esterni, `valoriSquadra`), mai salvata.
+  **Rendimento = costo ÷ quota di guadagno** in % (`resaDi`): basso è meglio, mai l'inverso. Pagina «Rendimento»
   (`rendimento`, `rRendimento`): prodotto = quote delle discipline terminate.
   I collaboratori non vedono Rendimento, la scheda «Costi - redditività», la
   fatturazione né le parcelle degli esterni (righe `time_entries.esterno`).

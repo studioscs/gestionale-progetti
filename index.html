@@ -2033,7 +2033,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.29.17';
+const VERSIONE = '2026.12.29.18';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9484,6 +9484,12 @@ function righeSquadre(pid, ricavi, anno) {
   return out;
 }
 const pctParte = x => (Math.round(x.parte * 1000) / 10).toString().replace('.', ',') + '%';
+/* IL RENDIMENTO, come lo vuole lo studio: costo di chi ha lavorato diviso la sua
+   quota di guadagno (scritta o calcolata), in percentuale. Piu' e' basso meglio
+   e'; sopra 100% il lavoro e' costato piu' di quanto vale. */
+const resaDi = (costo, quota) => costo > 0 && quota > 0 ? costo / quota * 100 : null;
+const resaTesto = v => v === null ? '—' : '<b style="color:' + (v > 100 ? 'var(--red)' : 'var(--grn)') + '">' + (Math.round(v * 10) / 10).toLocaleString('it-IT') + '%</b>';
+const resaRiga = x => costoNoto(x) ? resaTesto(resaDi(x.costo, x.quota)) : '—';
 const notaParte = x => x.provvisoria ? '<div>' + daDire('manca un tempo o un contratto') + '</div>' : x.calcolata ? '<div style="font-size:11px;color:var(--mut)">calcolata da mesi × costo</div>' : '';
 const mesiTesto = m => String(r2(m)).replace('.', ',') + (Number(m) === 1 ? ' mese' : ' mesi');
 const tdE = v => '<td style="text-align:right">' + v + '</td>';
@@ -9504,11 +9510,11 @@ function quotePersone(pid, rr, anno) {
   if (!tot || (pp.length < 2 && !fuori)) return '';
   pp.sort((a, b) => b.quota - a.quota); if (fuori) pp.push({ uid: ow, nome: un(ow), quota: 0, mesi: 0, costo: 0, fuori: true });
   const resto = r2(tot - pp.reduce((t, x) => t + x.quota, 0)), pct = v => (Math.round(v / tot * 1000) / 10).toString().replace('.', ',') + '%';
-  return '<div id="conto-persone" style="margin-top:16px"><b style="font-size:13px">Quanto del ricavo della commessa è di ognuno</b><div class="tw" style="margin-top:6px"><table class="tsm"><thead><tr><th>Chi</th><th style="text-align:right">Parte della commessa</th><th style="text-align:right">Quota</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th></tr></thead><tbody>'
+  return '<div id="conto-persone" style="margin-top:16px"><b style="font-size:13px">Quanto del ricavo della commessa è di ognuno</b><div class="tw" style="margin-top:6px"><table class="tsm"><thead><tr><th>Chi</th><th style="text-align:right">Parte della commessa</th><th style="text-align:right">Quota</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th><th style="text-align:right" title="Costo diviso quota di guadagno">Rendimento</th></tr></thead><tbody>'
     + pp.map(x => '<tr><td>' + esc(x.nome) + (ow && x.uid === ow ? ' <span class="chip chip-a">Responsabile di commessa</span>' : '')
         + (x.fuori ? '<div>' + daDire('non è in nessuna squadra: tocca una disciplina qui sopra, aggiungilo e scrivi il suo tempo') + '</div>' : '') + '</td>'
-        + tdE('<b>' + pct(x.quota) + '</b>') + tdE(feuro(x.quota)) + tdE(x.mesi ? mesiTesto(x.mesi) : '—') + tdE(x.costo ? feuro(x.costo) + (x.ok ? '' : '<div>' + daDire('non completo') + '</div>') : '—') + '</tr>').join('')
-    + (Math.abs(resto) > 0.05 ? '<tr><td><i>Discipline senza squadra</i></td>' + tdE(pct(resto)) + tdE(feuro(resto)) + '<td></td><td></td></tr>' : '') + '</tbody></table></div></div>';
+        + tdE('<b>' + pct(x.quota) + '</b>') + tdE(feuro(x.quota)) + tdE(x.mesi ? mesiTesto(x.mesi) : '—') + tdE(x.costo ? feuro(x.costo) + (x.ok ? '' : '<div>' + daDire('non completo') + '</div>') : '—') + tdE(x.ok ? resaTesto(resaDi(x.costo, x.quota)) : '—') + '</tr>').join('')
+    + (Math.abs(resto) > 0.05 ? '<tr><td><i>Discipline senza squadra</i></td>' + tdE(pct(resto)) + tdE(feuro(resto)) + '<td></td><td></td><td></td></tr>' : '') + '</tbody></table></div></div>';
 }
 /* Nella commessa: chi ha lavorato a ogni disciplina e quanto rende il suo tempo */
 function squadrePanel(pid, anno) {
@@ -9524,15 +9530,15 @@ function squadrePanel(pid, anno) {
     + '<button class="btn btn-xs" data-page2="rendimento">Rendimento di tutti</button></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Chi</th><th style="text-align:right">Parte del lavoro</th>'
     + '<th style="text-align:right">Quota di guadagno</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th>'
-    + '<th style="text-align:right">Resta</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
+    + '<th style="text-align:right">Resta</th><th style="text-align:right" title="Costo diviso quota di guadagno">Rendimento</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
     + rr.map((x, i) => { const inf = discInfo(x.k), primo = !i || rr[i - 1].k !== x.k;
         return '<tr data-disc="' + x.k + '" style="cursor:pointer"><td>' + (primo ? (inf ? inf.ic + ' ' + esc(inf.l) : '<i>Senza disciplina</i>') : '') + '</td><td>' + esc(x.nome) + '</td>'
           + tdE(x.squadra > 1 ? pctParte(x) + notaParte(x) : '<span style="color:var(--mut2)">da solo</span>')
           + tdE(feuro(x.quota)) + tdE(cellaTempo(x)) + tdE(cellaCosto(x))
-          + (costoNoto(x) ? tdMargine(r2(x.quota - x.costo)) : tdE('—'))
+          + (costoNoto(x) ? tdMargine(r2(x.quota - x.costo)) : tdE('—')) + tdE(resaRiga(x))
           + tdE(x.alMese ? feuro(x.alMese) + (top[x.k] === x.alMese ? '<div style="font-size:11px;color:var(--grn)">la resa più alta</div>' : '') : '—') + '</tr>'; }).join('')
     + '</tbody></table></div><div class="hint" style="margin-top:8px">La <b>parte del lavoro</b> divide il guadagno della disciplina; il <b>tempo</b> fa il costo. '
-    + '«Rende al mese» è la quota di guadagno divisa per i mesi lavorati: a parità di quota, chi ci mette meno rende di più.'
+    + 'Il <b>rendimento</b> è il costo diviso la quota di guadagno: più è basso meglio è, sopra 100% si è in perdita. «Rende al mese» è la quota di guadagno divisa per i mesi lavorati: a parità di quota, chi ci mette meno rende di più.'
     + (calcolate ? ' Dove la percentuale non è scritta la <b>calcola il gestionale</b>: mesi di ognuno × il suo costo di un mese (per gli esterni il contratto), sul totale della squadra.' : '')
     + (incerte ? ' Dove <b>manca un tempo o un contratto</b> la divisione è provvisoria: chi non ce l’ha per ora non prende niente.' : '') + '</div>' + quotePersone(pid, rr, anno) + '</div>';
 }
@@ -9811,15 +9817,14 @@ function rendimento(filtri) {
     const rr = mie.filter(x => x.uid === u.id), noti = rr.filter(costoNoto), som = (a, q) => r2(a.reduce((t, x) => t + x[q], 0));
     const prodotto = som(rr, 'quota'), costo = som(noti, 'costo'), studio = costoStudio(u.id, dal, al);
     return { u, righe: rr, prodotto, costo, mesi: som(rr, 'mesi'),
-      /* il rapporto si fa solo sulle righe di cui si conosce il costo */
-      rapporto: costo > 0 ? r2(som(noti, 'quota') / costo) : null, incomplete: rr.length - noti.length,
+      /* il rendimento si fa solo sulle righe di cui si conosce il costo */
+      resa: resaDi(costo, som(noti, 'quota')), incomplete: rr.length - noti.length,
       studio, differenza: studio ? r2(prodotto - studio.costo) : noti.length === rr.length ? r2(prodotto - costo) : null,
       inCorso: inCorso.filter(x => x.uid === u.id) };
   }).filter(x => F.chi || x.righe.length || x.inCorso.length || (x.studio && x.studio.costo));
   persone.sort((a, b) => b.prodotto - a.prodotto || String(a.u.full_name).localeCompare(b.u.full_name, 'it'));
   return { persone, senzaSquadra, anni: Object.keys(anni).concat(oggi.slice(0, 4)).filter((a, i, t) => t.indexOf(a) === i).sort().reverse() };
 }
-const volte = v => v === null ? '—' : '<b style="color:' + (v < 1 ? 'var(--red)' : 'var(--grn)') + '">' + v.toFixed(2).replace('.', ',') + '</b>';
 function rRendimento() {
   if (!vedeEco()) return go('oggi');
   const R = rendimento(RD), pp = R.persone, som = f => r2(pp.reduce((a, x) => a + f(x), 0));
@@ -9832,20 +9837,20 @@ function rRendimento() {
   const riga = x => '<tr data-rdchi="' + x.u.id + '" style="cursor:pointer"><td><span class="row">' + av(x.u.id, 22) + esc(x.u.full_name) + (eSocio(x.u.id) ? ' <span class="chip chip-a">admin</span>' : '') + '</span></td>'
     + tdE(feuro(x.prodotto)) + tdE(x.mesi ? mesiTesto(x.mesi) : '—')
     + tdE(feuro(x.costo) + (x.incomplete ? '<div>' + daDire(x.incomplete === 1 ? 'manca il tempo di 1 lavoro' : 'manca il tempo di ' + x.incomplete + ' lavori') + '</div>' : ''))
-    + tdE(volte(x.rapporto))
+    + tdE(resaTesto(x.resa))
     + tdE(x.studio ? feuro(x.studio.costo) + '<div style="font-size:11px;color:var(--mut)">' + (x.studio.dal ? mesiTesto(x.studio.mesi) + ' dal ' + fdate(x.studio.dal) : 'nessuno nel periodo') + '</div>'
         : '<span style="font-size:11.5px;color:var(--mut)">solo il lavoro svolto</span>')
     + (x.differenza === null ? tdE('—') : tdMargine(x.differenza)) + '</tr>';
 
   const scheda = x => '<div class="card mb16" data-rdscheda="' + x.u.id + '"><div class="card-h"><span class="card-t"><span class="row">' + av(x.u.id, 24) + esc(x.u.full_name) + '</span></span>'
-      + '<span style="font-size:12px;color:var(--mut)">prodotto <b>' + feuro(x.prodotto) + '</b> · costo del lavoro <b>' + feuro(x.costo) + '</b> · rapporto ' + volte(x.rapporto) + '</span></div>'
+      + '<span style="font-size:12px;color:var(--mut)">prodotto <b>' + feuro(x.prodotto) + '</b> · costo del lavoro <b>' + feuro(x.costo) + '</b> · rendimento ' + resaTesto(x.resa) + '</span></div>'
     + (x.righe.length ? '<div class="tw"><table class="tsm"><thead><tr><th>Commessa</th><th>Disciplina</th><th style="text-align:right">Guadagno disciplina</th><th style="text-align:right">Sua parte</th>'
-        + '<th style="text-align:right">Ha prodotto</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th><th style="text-align:right">Rapporto</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
+        + '<th style="text-align:right">Ha prodotto</th><th style="text-align:right">Tempo</th><th style="text-align:right">Costo</th><th style="text-align:right" title="Costo diviso quota di guadagno">Rendimento</th><th style="text-align:right">Rende al mese</th></tr></thead><tbody>'
         + x.righe.slice().sort((a, b) => String(b.data || '9').localeCompare(String(a.data || '9'))).map(y => { const p = byId(S.projects, y.pid) || {}, i = discInfo(y.k);
             return '<tr data-rdpid="' + y.pid + '" style="cursor:pointer"><td>' + esc(p.name || '-') + (p.codice ? '<div style="font-size:11px;color:var(--mut)">' + esc(p.codice) + '</div>' : '') + '</td>'
               + '<td>' + (i ? i.ic + ' ' + esc(i.l) : '<i>Senza disciplina</i>') + '<div style="font-size:11px;color:var(--mut)">' + (y.finita ? 'terminata' + (y.data ? ' il ' + fdate(y.data) : '') : 'in corso') + '</div></td>'
               + tdE(feuro(y.ricavo)) + tdE((y.squadra > 1 ? pctParte(y) + notaParte(y) : pctParte(y))) + tdE('<b>' + feuro(y.quota) + '</b>')
-              + tdE(cellaTempo(y)) + tdE(cellaCosto(y)) + tdE(costoNoto(y) && y.costo ? volte(r2(y.quota / y.costo)) : '—') + tdE(y.alMese ? feuro(y.alMese) : '—') + '</tr>'; }).join('')
+              + tdE(cellaTempo(y)) + tdE(cellaCosto(y)) + tdE(resaRiga(y)) + tdE(y.alMese ? feuro(y.alMese) : '—') + '</tr>'; }).join('')
         + '</tbody></table></div>'
       : '<div class="hint" style="margin:0">Nessuna disciplina ' + (RD.stato === 'finite' ? 'terminata ' : '') + 'a suo nome' + (RD.anno ? ' nel ' + RD.anno : '') + '.</div>')
     + (RD.stato === 'finite' && x.inCorso.length ? '<div class="hint" style="margin-top:8px">Ancora in corso, non contate qui: <b>' + x.inCorso.length + '</b> (sua quota prevista '
@@ -9859,14 +9864,14 @@ function rRendimento() {
     + avvisoCompetenza(S.fatture.filter(f => f.stato !== 'annullata' && impFattura(f)), true)
     + '<div class="kgrid mb16">'
       + kpi('Hanno prodotto', feuro(prodotto), 'quote dei lavori ' + (RD.stato === 'finite' ? 'terminati' : 'terminati e in corso'), 100, 'var(--navy)')
-      + kpi('Costo di quei lavori', feuro(costo), costo ? 'ogni euro speso ne ha reso ' + (noti / costo).toFixed(2).replace('.', ',') : 'tempo da indicare', noti ? costo / noti * 100 : 0, 'var(--blue)')
+      + kpi('Costo di quei lavori', feuro(costo), costo ? 'rendimento ' + (resaDi(costo, noti) === null ? '—' : (Math.round(resaDi(costo, noti) * 10) / 10).toLocaleString('it-IT') + '% della quota') : 'tempo da indicare', noti ? costo / noti * 100 : 0, 'var(--blue)')
       + kpi('Costo totale per lo studio', feuro(studio), 'stipendi del periodo', prodotto ? studio / prodotto * 100 : 0, 'var(--vio)')
       + kpi('Differenza', feuro(diff), diff < 0 ? 'costano più di quanto producono' : 'prodotto meno costo totale', prodotto ? Math.max(0, diff) / prodotto * 100 : 0, diff < 0 ? 'var(--red)' : 'var(--grn)') + '</div>'
     + '<div class="card mb16" id="rd-tutti"><div class="card-h"><span class="card-t">Riepilogo</span><span style="font-size:12px;color:var(--mut)">imponibili, senza cassa e IVA</span></div>'
       + '<div class="tw"><table class="tsm"><thead><tr><th>Chi</th><th style="text-align:right">Ha prodotto</th><th style="text-align:right">Tempo sui lavori</th><th style="text-align:right">Costo dei lavori</th>'
-      + '<th style="text-align:right">Rapporto</th><th style="text-align:right">Costo totale studio</th><th style="text-align:right">Differenza</th></tr></thead><tbody>'
+      + '<th style="text-align:right" title="Costo diviso quota di guadagno">Rendimento</th><th style="text-align:right">Costo totale studio</th><th style="text-align:right">Differenza</th></tr></thead><tbody>'
       + (pp.map(riga).join('') || '<tr><td colspan="7">Nessun dato con questi filtri.</td></tr>') + '</tbody></table></div>'
-      + '<div class="hint" style="margin-top:8px"><b>Ha prodotto</b>: la sua parte del guadagno delle discipline terminate. <b>Rapporto</b>: prodotto diviso costo dei lavori; sotto 1 il lavoro è costato più di quanto ha reso. '
+      + '<div class="hint" style="margin-top:8px"><b>Ha prodotto</b>: la sua parte del guadagno delle discipline terminate. <b>Rendimento</b>: costo dei lavori diviso la quota di guadagno; più è basso meglio è, sopra 100% il lavoro è costato più di quanto ha reso. '
       + '<b>Costo totale studio</b>: gli stipendi del periodo, dalla data «In vigore dal» scritta in Utenti, anche per i mesi non segnati su nessuna commessa. '
       + '<b>Differenza</b>: prodotto meno costo totale; per chi non ha uno stipendio mensile, meno il costo dei lavori.</div></div>'
     + pp.map(scheda).join('')

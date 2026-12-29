@@ -879,8 +879,11 @@ per collaboratore, anno di competenza e lavori terminati / anche in corso:
 - **Ha prodotto**: la sua parte del ricavo (imponibile) delle discipline
   **terminate**, cioè con tutte le fasi completate (o la commessa completata, se
   la disciplina non ha fasi);
-- **Costo dei lavori**: tempo indicato × stipendio; **Rapporto** = prodotto ÷
-  costo, solo sui lavori di cui si conosce il tempo;
+- **Costo dei lavori**: tempo indicato × stipendio; **Rendimento** = costo ÷ quota di
+  guadagno (scritta o calcolata), in percentuale, solo sui lavori di cui si conosce il
+  tempo: più è basso meglio è, sopra 100% il lavoro è costato più di quanto vale. Si
+  legge anche in «Costi - redditività», per disciplina e per persona, responsabile di
+  commessa ed esterni compresi;
 - **Costo totale studio**: gli stipendi mensili del periodo, da «In vigore dal»;
   chi non ha uno stipendio mensile costa solo il lavoro svolto;
 - **Differenza**: prodotto − costo totale.
