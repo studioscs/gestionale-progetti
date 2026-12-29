@@ -1856,11 +1856,19 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    prima pagina. Tutto in un PDF o un PDF per elaborato; «Metti nell'elenco delle
    testatine» li aggiunge o li aggiorna senza doppioni. In «Tavole» la testatina si
    può togliere: torna il cartiglio piccolo.
-   **Documenti economici** (dentro «Computo», quattro pagine; conti in
+   **Documenti economici** (dentro «Computo», cinque pagine; conti in
    `economia.js`, schermate e PDF in `documenti.js`):
    - *Computo* diviso per categorie, con voci dal modello, dal prezzario, scritte a
      mano o prese da un computo di PriMus (XPWE). Una voce segnata «sicurezza» (dal
      PSC) sta in una tabella a parte, non soggetta a ribasso.
+   - *Categorie SOA e TOL*: ogni voce ha una categoria di appalto (allegato II.12 del
+     D.Lgs. 36/2023) e una sola tipologia omogenea di lavorazioni (allegato II.2-bis),
+     proposte dalla descrizione e correggibili voce per voce o per tutta la categoria;
+     da un computo di PriMus si leggono quelle già scritte. Riepiloghi con importi e
+     percentuali, sicurezza del piano ripartita fra le TOL, riepilogo strutturale. Gli
+     importi arrivano **da soli nella parte A del quadro economico**: «Righe dei lavori»
+     sceglie se una riga per categoria SOA (lavori pubblici), per categoria del computo
+     (privati) o raccolte in poche voci.
    - *Categorie, manodopera e sicurezza*: le percentuali del prezzario; dove
      mancano il programma ne consiglia una, presa dalle voci simili dei prezzari
      caricati o, se non ce ne sono, dal valore tipico della categoria (indicativo).
@@ -1878,6 +1886,14 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      PDF ed Excel con le formule (foglio del quadro e foglio di confronto).
    - *Stampe*: computo, elenco prezzi con il prezzo in lettere, analisi, incidenze,
      costi della sicurezza, quadro; un Excel con le formule; XPWE per PriMus.
+   **Sicurezza** (scheda 🦺; domande, rischi e testi in `psc.js`, schermate e PDF in
+   `sicurezza.js`): il PSC si costruisce insieme, a domande. Dal computo nascono le
+   lavorazioni con uomini-giorno, durata, cronoprogramma, contemporaneità, rischi
+   (probabilità × danno), misure e DPI, tutti correggibili. Dalle risposte escono il testo
+   (allegato XV), l'elenco dei costi da cercare nel prezzario, messi nella categoria a
+   parte del computo, e il fascicolo dell'opera (allegato XVI). Tre PDF: PSC, analisi dei
+   rischi, fascicolo, anche fra gli elaborati (S.1, S.2, S.3). È una bozza che il
+   coordinatore controlla e firma; la planimetria di cantiere va aggiunta.
 9. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
    misure, XPWE, PDF del computo e della documentazione fotografica.
 

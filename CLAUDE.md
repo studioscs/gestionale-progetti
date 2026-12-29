@@ -240,6 +240,16 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   `EC.tabella`, `EC.confronto`) ha una sola tabella per schermo, PDF ed Excel (`fogliQuadro`): lo
   schema è quello dello studio, le righe con `di` o `con` sono già comprese in un'altra e non si
   sommano, e ogni formula di Excel deve dare lo stesso importo dell'app.
+- **SOA e TOL** (`economia.js`): ogni voce ha `soa` e una sola `tol`; proposte da `soaDi` e
+  `tolDi`, scelte della persona in `M.eco.app[ks]`, lavori edili in `M.eco.og`. La sicurezza del
+  piano non ne ha: si ripartisce fra le TOL in proporzione. Le righe A del quadro vengono da
+  `modoQ` (`qe.per`: `soa`, `cat`, `gr`) e la loro somma deve sempre dare il totale del computo:
+  una categoria nuova prende la sua riga, mai persa. Una TOL può contenere la parola
+  «sicurezza»: non è un costo della sicurezza (`leggiApp` prima del controllo).
+- **PSC** (`bim/psc.js` solo conti e testi, `bim/sicurezza.js` schermate e PDF): dati in `M.psc`
+  (`r` risposte, `f` lavorazioni, `sez` testi, `fas` fascicolo; può mancare). Lavorazioni dal
+  computo; un rischio tolto è `null`. Il testo segue le risposte finché non lo si corregge; quello
+  che non si sa resta «[da completare: …]». I costi vanno sempre in `extra` con `sic: true`.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa
