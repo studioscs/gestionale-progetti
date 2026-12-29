@@ -240,6 +240,12 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   `EC.tabella`, `EC.confronto`) ha una sola tabella per schermo, PDF ed Excel (`fogliQuadro`): lo
   schema è quello dello studio, le righe con `di` o `con` sono già comprese in un'altra e non si
   sommano, e ogni formula di Excel deve dare lo stesso importo dell'app.
+- **Disegno** (`bim/annota.js` e `prospetti.js` solo conti, `disegno.js` schermate): quello che si
+  aggiunge a mano sta in `M.dis[chiave]` (`p`+piano, `s`+sezione, `cop`, `f`+lato; può mancare), con
+  `st` come i muri. Per le tavole vale `U.stati`, per il computo solo `MD.haStati`: un segno a mano
+  non deve mai cambiare misure o computo. Un retino con `q` segue l'area, non ne copia il contorno.
+  Superficie, etichetta e legenda solo se richieste. Dal prospetto si cambia il modello vero:
+  `PR.daiVano` (posizione, misure) e `PR.daiTetto` (colmo, gronda, imposta).
 - **SOA e TOL** (`economia.js`): ogni voce ha `soa` e una sola `tol`; proposte da `soaDi` e
   `tolDi`, scelte della persona in `M.eco.app[ks]`, lavori edili in `M.eco.og`. La sicurezza del
   piano non ne ha: si ripartisce fra le TOL in proporzione. Le righe A del quadro vengono da

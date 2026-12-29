@@ -1842,6 +1842,21 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    togliere e da mettere, controtelai, sigillature, finiture, ponteggio…): per
    ognuna si sceglie la voce del prezzario o «Non serve». Regole in
    `correlate.js`; nel computo entrano solo le opere nuove, o tutto l'edificio.
+   **Disegno** (scheda ✏️; conti in `prospetti.js` e `annota.js`, schermate in
+   `disegno.js`): si sceglie una pianta, una sezione, la copertura o un prospetto e ci si
+   aggiungono quote, quote di livello, testi, linee, frecce, arredi, sanitari, retini e
+   legenda. Esce tutto in «Tavole», nel PDF e nel DXF.
+   - *Prospetti*: quattro, dal modello, con falde, porte, finestre, balconi, quote e livelli.
+     Il nome si cambia («Prospetto nord»). Con 🖱️ si trascinano o si ridimensionano porte e
+     finestre, e si cambiano le altezze del **colmo** (cambia la pendenza), della **gronda**
+     (cambia la sporgenza) e dell'**incontro con i muri** (cambia l'ultimo piano): il
+     modello, le misure e il computo seguono.
+   - *Retini*: un clic in un locale, in un muro o su una facciata, oppure una zona
+     disegnata. A scelta scrivono la superficie (al netto dei vuoti) e un'etichetta; la
+     legenda elenca da sola i retini del disegno e somma quelli uguali. Sui prospetti la
+     superficie è quella in proiezione.
+   - Ogni elemento è *esistente*, *da demolire* o *nuovo*, come i muri: si vede nelle
+     tavole giuste, giallo o rosso nel raffronto. Non entra nel computo.
 6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
 7. **Relazione**: la **relazione tecnica illustrativa** scritta dai dati del
    modello: stato di fatto, demolizioni e nuove opere piano per piano, stato di

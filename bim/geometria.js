@@ -39,6 +39,9 @@ const unione = poli => { if (!poli.length) return [];   /* a gruppi, che e' piu'
 const differenza = (a, b) => a.length && b.length ? clip('difference', [a, b]) : a;
 const alterna = rr => { let m = []; rr.forEach(r => { const x = [[anello(r)]]; m = m.length ? clip('xor', [m, x]) : clip('union', [x]); }); return m; };
 const intersezione = (a, b) => a.length && b.length ? clip('intersection', [a, b]) : [];
+/* la parte (o le parti) di un segmento che sta dentro a un insieme di poligoni */
+function dentroSeg(a, b, multi) { const d = sub(b, a), T = [0, 1], out = []; multi.forEach(p => p.forEach(r => { r = aper(r); r.forEach((c, i) => { const e = r[(i + 1) % r.length], f = sub(e, c), k = cross(d, f); if (Math.abs(k) < 1e-12) return; const t = cross(sub(c, a), f) / k, s = cross(sub(c, a), d) / k; if (t > 0 && t < 1 && s >= -1e-9 && s <= 1 + 1e-9) T.push(t); }); })); T.sort((x, y) => x - y);
+  for (let i = 1; i < T.length; i++) { if (T[i] - T[i - 1] < 1e-7) continue; if (!dentroMulti(som(a, per(d, (T[i] + T[i - 1]) / 2)), multi)) continue; const u = out[out.length - 1]; if (u && Math.abs(u[1] - T[i - 1]) < 1e-7) u[1] = T[i]; else out.push([T[i - 1], T[i]]); } return out.map(q => [som(a, per(d, q[0])), som(a, per(d, q[1]))]); }
 /* toglie i punti allineati */
 function pulisci(r, tol) { r = aper(r); tol = tol || 0.002; let cambia = true;
   while (cambia && r.length > 3) { cambia = false; for (let i = 0; i < r.length; i++) { const a = r[(i + r.length - 1) % r.length], b = r[i], c = r[(i + 1) % r.length];
@@ -57,6 +60,6 @@ function riqOrientato(pp) { pp = aper(pp); let best = null;
   if (best && best.w > best.l) { const b = best, r = riq(pp.map(z => [dot(z, b.v), -dot(z, b.u)])); best = { a: b.a, u: b.v, v: [-b.u[0], -b.u[1]], r, l: r[2] - r[0], w: r[3] - r[1] }; }
   if (best) { best.pt = (x, y) => som(per(best.u, x), per(best.v, y)); best.ang = [[0, 1], [2, 1], [2, 3], [0, 3]].map(([i, j]) => best.pt(best.r[i], best.r[j])); }
   return best; }
-return { usaClip, sub, som, per, dot, cross, lung, dist, vers, aper, anello, area, areaS, perim, dentro, dentroPoli, dentroMulti, riq, proiez, distSeg, incrocio,
+return { usaClip, dentroSeg, sub, som, per, dot, cross, lung, dist, vers, aper, anello, area, areaS, perim, dentro, dentroPoli, dentroMulti, riq, proiez, distSeg, incrocio,
   areaPoli, areaMulti, unione, alterna, differenza, intersezione, pulisci, centro, riqOrientato };
 });
