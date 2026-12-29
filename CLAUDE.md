@@ -236,7 +236,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   come la manodopera) e i **costi del PSC** (`extra` con `sic: true`), fuori da `C.voci` e
   `C.totale`, in `C.sicurezza` e `C.totSic`, non soggetti a ribasso. Manodopera mancante: si
   propone un valore, ma vale solo se la persona lo conferma. Il prezzo di un NP viene sempre
-  dall'analisi; un prezzo di prezzario dentro un'analisi si scorpora (`l`).
+  dall'analisi; un prezzo di prezzario dentro un'analisi si scorpora (`l`). Il quadro economico (`EC.quadro`,
+  `EC.tabella`, `EC.confronto`) ha una sola tabella per schermo, PDF ed Excel (`fogliQuadro`): lo
+  schema è quello dello studio, le righe con `di` o `con` sono già comprese in un'altra e non si
+  sommano, e ogni formula di Excel deve dare lo stesso importo dell'app.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa

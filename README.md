@@ -1868,8 +1868,14 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    - *Analisi nuovi prezzi*: materiali, manodopera, noli, trasporti, spese generali
      e utile, una domanda alla volta su quello che manca. Un prezzo di prezzario
      si scorpora di spese e utile, per non contarli due volte.
-   - *Quadro economico*: lavori, sicurezza, somme a disposizione, cassa e IVA. Per i
-     lavori pubblici mostra l'importo soggetto a ribasso senza la manodopera.
+   - *Quadro tecnico economico*: stesso schema e stessi colori del quadro dello studio
+     (a.1 lavori con le sottovoci, a.2 sicurezza, ribasso, importo contrattuale, somme
+     b.0–b.15, economie C). Le righe si aggiungono, tolgono, spostano e dividono in
+     «di cui»; un importo può essere una somma (`50.800+27.660`) o una percentuale di
+     una o più righe a scelta, e sigle e testi si aggiornano da soli. I lavori vengono
+     dal computo (le categorie si raccolgono in «Voci dei lavori») o si scrivono a mano.
+     «Conserva questa versione» tiene il quadro di oggi accanto a quello di variante.
+     PDF ed Excel con le formule (foglio del quadro e foglio di confronto).
    - *Stampe*: computo, elenco prezzi con il prezzo in lettere, analisi, incidenze,
      costi della sicurezza, quadro; un Excel con le formule; XPWE per PriMus.
 9. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
