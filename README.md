@@ -833,7 +833,8 @@ spese fatte per una sola commessa non vanno fra i costi generali.
 **Quanto** (solo amministrazione): il **tempo** di ciascuno, chiesto sempre
 perché è quello che fa il costo; la **percentuale del lavoro** solo quando c'è
 una squadra, e serve solo a dividere il guadagno (da soli è 100%). Per gli
-interni il costo è i **mesi pieni** lavorati × lo **stipendio mensile** (Utenti ›
+interni il costo è i **mesi** lavorati nel proprio orario (un mese di chi è
+part-time si scrive 1: il part-time è già nello stipendio) × lo **stipendio mensile** (Utenti ›
 Modifica; se manca, costo orario × ore del giorno × 21); per gli esterni il
 costo da contratto. In «Costi - redditività» la tabella «Quanto rende e quanto costa ogni
 disciplina» confronta il costo con gli scaglioni di quella disciplina. Se per

@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.2';
+const VERSIONE = '2026.12.30.3';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9462,6 +9462,7 @@ function finitaDisciplina(pid, k) {
 }
 /* Chi si divide che cosa, in una disciplina: ogni fase con squadra propria
    divide i suoi scaglioni, la squadra della disciplina tutto il resto */
+const daDividere = g => g.membri.length > 1 && g.soldi > 0.05;   /* un resto di centesimi non e' un lavoro */
 function gruppiSquadra(pid, k, aa, ricavo, anno) {
   const owner = (byId(S.projects, pid) || {}).owner_id;
   const valori = (membri, tempi, daSquadra) => membri.map((a, i) => { const c = costiAssegnato(a), base = { percentuale: c.percentuale };
@@ -9491,7 +9492,7 @@ function righeSquadre(pid, ricavi, anno) {
     gruppiSquadra(pid, k, aa, ricavo, anno).forEach(g => { if (!g.membri.length) return;
       const x = partiSquadra(g.valori);
       if (g.soldi || (g.base && !ricavo)) calcolata = calcolata || x.calcolata;
-      if (g.soldi) daScrivere = daScrivere || x.daScrivere;
+      if (daDividere(g)) daScrivere = daScrivere || x.daScrivere;
       g.membri.forEach((a, i) => { const c = chiave(a); quote[c] = (quote[c] || 0) + g.soldi * x.parti[i]; if (g.base) parteBase[c] = (parteBase[c] || 0) + x.parti[i]; }); });
     const persone = Array.from(new Set(aa.map(chiave)));
     persone.forEach(q => { const rr = aa.filter(a => chiave(a) === q), cc = rr.map(a => costoAssegnato(a, anno)), som = n => r2(cc.reduce((t, c) => t + c[n], 0));
@@ -9730,7 +9731,7 @@ async function fissaPrevisto(pid) {
 }
 /* --- LE PERCENTUALI DI FINE LAVORO -----------------------------------------
    Quanto ha fatto ognuno lo sa solo chi c'era: a lavoro finito, se si e' in piu'
-   d'uno, va scritto. Il gestionale propone (mesi x orario), una persona conferma
+   d'uno, va scritto. Il gestionale propone (partiSquadra), una persona conferma
    nella verifica dei costi o nell'elenco unico. La commessa si completa lo
    stesso: spesso la chiude un collaboratore, che le percentuali non le vede. */
 function squadreQuota(pid) {
@@ -9738,7 +9739,7 @@ function squadreQuota(pid) {
   Array.from(new Set(tutta.map(a => a.disciplina))).filter(Boolean).sort((a, b) => discOrd(a) - discOrd(b)).forEach(k => {
     const aa = tutta.filter(a => a.disciplina === k).sort((a, b) => (b.ruolo === 'responsabile') - (a.ruolo === 'responsabile'));
     const finita = p.status === 'completato' || finitaDisciplina(pid, k).finita;
-    gruppiSquadra(pid, k, aa, (ric[k] || { ricavo: 0 }).ricavo).forEach(g => { if (g.membri.length > 1 && g.soldi > 0) out.push(Object.assign(g, { pid, k, finita, x: partiSquadra(g.valori) })); }); });
+    gruppiSquadra(pid, k, aa, (ric[k] || { ricavo: 0 }).ricavo).forEach(g => { if (daDividere(g)) out.push(Object.assign(g, { pid, k, finita, x: partiSquadra(g.valori) })); }); });
   return out;
 }
 const percDaScrivere = pid => vedeEco() ? squadreQuota(pid).filter(g => g.finita && g.x.daScrivere) : [];
@@ -9755,6 +9756,12 @@ function propostaQuote(g) {
   q.map((v, i) => [v - n[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(x => { if (resto > 0) { n[x[1]]++; resto--; } });
   return n.map(v => numIt(v / 100));
 }
+/* Da dove vengono i numeri nei campi: la proposta, o le percentuali scritte riportate a 100 */
+function testoProposta(g) {
+  const pp = g.valori.map(v => v.percentuale), scritte = pp.filter(v => v !== null && v !== undefined && v !== ''), tot = r2(scritte.reduce((t, v) => t + Number(v), 0));
+  if (!scritte.length) return 'Proposta: ' + propostaTesto(g.valori) + '. Correggila se qualcuno ha fatto di più o di meno.';
+  return scritte.length === pp.length ? 'Le percentuali scritte facevano ' + numIt(tot) + '%: qui sono riportate a 100% in proporzione. Controllale.' : 'Mancava la percentuale di qualcuno: qui c’è una proposta con quello che restava. Controllala.';
+}
 const preparaQuote = gg => gg.map(g => Object.assign(g, { vals: propostaQuote(g), si: false }));
 const numQuota = t => { t = String(t).trim().replace('%', '').replace(',', '.'); const n = t === '' ? null : Number(t); return n === null || isNaN(n) || n < 0 || n > 100 ? null : r2(n); };
 const quoteOk = g => g.vals.every(v => numQuota(v) !== null) && Math.abs(g.vals.reduce((t, v) => t + numQuota(v), 0) - 100) <= 0.05;
@@ -9765,7 +9772,7 @@ function quoteHtml(gg, elenco) {
       + '<div class="row" style="gap:14px;flex-wrap:wrap">' + g.membri.map((a, i) => { const v = g.valori[i];
           return '<label style="font-size:13px;display:flex;align-items:center;gap:6px">' + esc(nomeAssegnato(a)) + ' <input class="fc" type="text" inputmode="decimal" style="width:70px;text-align:right" data-pq="' + n + '" data-pi="' + i + '" value="' + g.vals[i] + '" placeholder="%"> %'
             + '<span style="font-size:11px;color:var(--mut)">' + (v.esterno ? 'a contratto' : v.doppio ? '' : v.pieni ? mesiTesto(v.pieni) + ' a tempo pieno' : 'tempo non scritto') + '</span></label>'; }).join('') + '</div>'
-      + (g.x.daScrivere ? '<div style="font-size:11.5px;color:var(--mut);margin-top:6px">' + 'Proposta: ' + propostaTesto(g.valori) + '. Correggila se qualcuno ha fatto di più o di meno.' + '</div>' : '')
+      + (g.x.daScrivere ? '<div style="font-size:11.5px;color:var(--mut);margin-top:6px">' + testoProposta(g) + '</div>' : '')
       + (elenco ? '<label style="font-size:13px;display:inline-flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-pqsi="' + n + '"> Confermo queste percentuali</label>' : '') + '</div></div>').join('');
 }
 function scriviQuota(gg, e, box) {
@@ -9809,7 +9816,7 @@ function apriVerificaCosti(pid) {
   S.verPid = pid; const vecchie = ((verificaDi(pid) || {}).righe || []);
   VC = { pid, costo: esitoCommessa(pid).costo, voci: vociCosto(pid).map(v => { const w = vecchie.find(y => y.id === v.id); return Object.assign(v, { prima: w ? Number(w.prima) || 0 : v.val, nuovo: v.val ? numIt(v.val) : '' }); }), quote: preparaQuote(squadreQuota(pid)) };
   el('mvc-t').textContent = 'Verifica dei costi finali — ' + p.name;
-  el('mvc-body').innerHTML = '<div class="ibox" style="margin-bottom:12px">Il lavoro è finito: per ognuno scrivi <b>quanto è costato davvero</b>, i mesi lavorati per gli interni (una settimana = 0,25; un giorno = 0,05) e la cifra finale per gli esterni. Quello che c’era prima resta come previsione.</div>'
+  el('mvc-body').innerHTML = '<div class="ibox" style="margin-bottom:12px">Il lavoro è finito: per ognuno scrivi <b>quanto è costato davvero</b>, i mesi lavorati per gli interni (una settimana = 0,25; un giorno = 0,05; un mese di chi è part-time = 1) e la cifra finale per gli esterni. Quello che c’era prima resta come previsione.</div>'
     + (VC.voci.length ? VC.voci.map((v, i) => '<div class="cf"><div style="flex:1;min-width:0;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap"><div style="flex:1 1 220px;min-width:0"><b>' + esc(v.chi) + '</b><div style="font-size:12px;color:var(--mut)">' + esc(v.dove) + '</div>'
           + '<div style="font-size:12px;color:var(--mut)">previsto: ' + (v.prima ? voceInMesi(v) ? mesiTesto(v.prima) : feuro(v.prima) : 'non indicato') + '</div></div>'
         + '<div class="fg" style="margin:0;width:130px"><label class="fl" for="mvc-' + i + '">' + (voceInMesi(v) ? 'Mesi finali' : v.tipo === 'parcella' ? 'Parcella finale €' : 'Costo finale €') + '</label><input class="fc" type="text" inputmode="decimal" id="mvc-' + i + '" data-vci="' + i + '" value="' + v.nuovo + '" placeholder="' + (voceInMesi(v) ? 'es. 0,5' : '€') + '"></div>'
@@ -10336,7 +10343,7 @@ function disegnaDisciplina() {
     if (pp.length) testa = '<div class="ibox" style="font-size:12.5px;margin-bottom:8px">' + (squadraVale(DS.pid, DS.k) ? (pp.length === 1 ? 'Una fase ha' : pp.length + ' fasi hanno') + ' una squadra propria e si contano a parte: <b>' + pp.map(f => esc(f.nome.slice(0, 60))).join('</b>, <b>') + '</b>. Qui scrivi mesi e contratti delle altre fasi.'
       : 'Tutte le fasi hanno una squadra propria: mesi e contratti scritti qui <b>non entrano nei conti</b>.') + '</div>'; }
   el('mdi-body').innerHTML = testa + '<div class="hint" style="margin:0 0 6px">Un responsabile e chi ci lavora, dello studio o esterno.'
-    + (eco ? ' Per ognuno scrivi <b>quanto tempo ci ha lavorato</b>, in mesi pieni: è quello che fa il costo '
+    + (eco ? ' Per ognuno scrivi <b>quanto tempo ci ha lavorato</b>, in mesi del suo orario: chi è part-time e ci lavora un mese scrive <b>1</b>, perché il part-time è già nello stipendio. È quello che fa il costo '
         + '(due settimane = 0,5; una settimana = 0,25; un giorno = 0,05).'
         + (squadra ? ' La <b>percentuale</b> dice quanta parte del guadagno viene da ciascuno: va scritta entro la fine del lavoro.' : '')
         + ' Tempi, percentuali e costi li vede solo l’amministrazione.' : '') + '</div>'
@@ -10881,7 +10888,7 @@ function campiTempo(tipo, id) {
   if (!vedeEco()) return '';
   const x = tempoRiga(tipo, id), k = tipo + ':' + id;
   if (!isAd()) return x ? '<span>' + mesiTesto(x.mesi) + '</span>' : '';
-  return '<label>Mesi <input class="fc" type="text" inputmode="decimal" data-tk="' + k + '" value="' + (x ? numIt(x.mesi) : '') + '" placeholder="es. 0,5" title="Mesi pieni lavorati: una settimana = 0,25, un giorno = 0,05"></label>';
+  return '<label>Mesi <input class="fc" type="text" inputmode="decimal" data-tk="' + k + '" value="' + (x ? numIt(x.mesi) : '') + '" placeholder="es. 0,5" title="Mesi lavorati, nel suo orario: una settimana = 0,25, un giorno = 0,05. Un mese di chi è part-time si scrive 1"></label>';
 }
 const sceltaPersona = (attr, id, uid, vuoto) => '<select class="fc" ' + attr + '="' + id + '" title="Collaboratore responsabile"><option value="">' + esc(vuoto) + '</option>'
   + activeProfs().concat(S.profs.filter(u => u.id === uid && !activeProfs().some(y => y.id === uid)))
@@ -10977,7 +10984,7 @@ function fasiSemplici(pid) {
       + '</div>'; }, righe => '<div class="card" style="padding:0">' + righe + '</div>')
     + '<div class="hint" style="margin-top:8px">Tocca una fase per vedere le sue attività; con ⚙ ne cambi disciplina, date e percentuale di esecuzione (passa agli scaglioni agganciati). '
     + 'Per ore e pratiche usa la vista <b>Dettagliata</b>.'
-    + (vedeEco() ? ' I <b>mesi</b> sono quelli pieni lavorati dal collaboratore e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. Con <b>👥 Squadra</b> accanto alla fase scegli se segue la disciplina o se ha persone sue, anche più d’una o esterne. L’<b>anno</b> è quello di competenza degli scaglioni agganciati, scritto in Fatturazione. Li vede solo l’amministrazione.' : '') + '</div>';
+    + (vedeEco() ? ' I <b>mesi</b> sono quelli lavorati dal collaboratore nel suo orario (un mese di chi è part-time si scrive 1) e fanno il costo; se li scrivi sulle attività, valgono quelli al posto del tempo della fase. Con <b>👥 Squadra</b> accanto alla fase scegli se segue la disciplina o se ha persone sue, anche più d’una o esterne. L’<b>anno</b> è quello di competenza degli scaglioni agganciati, scritto in Fatturazione. Li vede solo l’amministrazione.' : '') + '</div>';
 }
 /* Completare una fase: si chiudono anche le sue attivita' aperte (come per
    la selezione in blocco), poi si propone l'informativa al cliente. */
@@ -19436,11 +19443,12 @@ function costoCommessa(pid) {
       lordo += x.costo; netto += x.costo;
       const y = esterni[nome] = esterni[nome] || { nome, costo:0, righe:0 };
       y.costo = r2(y.costo + x.costo); y.righe++; }
-    if (a.profile_id && x.mesi) { const m = daMesi[a.profile_id] = daMesi[a.profile_id] || { mesi:0, costo:0, manca:false };
+    if (a.profile_id && x.mesi) { const m = daMesi[a.profile_id] = daMesi[a.profile_id] || { mesi:0, costo:0, ore:0, manca:false };
+      m.ore += x.mesi * GIORNI_MESE * Number(STUDIO.oreGiorno || 8) * orarioDi(a.profile_id, dataDisciplina(pid, a.disciplina));
       m.mesi = r2(m.mesi + x.mesi); m.costo = r2(m.costo + x.costo); m.manca = m.manca || x.manca; } });
   Object.keys(daMesi).forEach(u => { const m = daMesi[u], v = perPersona[u];
     if (v) { h -= v.ore; lordo -= v.lordo; netto -= v.netto; }
-    const o = r2(m.mesi * GIORNI_MESE * Number(STUDIO.oreGiorno || 8) * orarioDi(u));
+    const o = r2(m.ore);
     h += o; lordo += m.costo; netto += m.costo;
     perPersona[u] = { ore:o, lordo:m.costo, netto:m.costo, senzaCosto:m.manca, stimato:false, mesi:m.mesi, giorni:r2(m.mesi * GIORNI_MESE) }; });
 

@@ -173,6 +173,7 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   solo il guadagno (`partiSquadra`, `righeSquadre`). Percentuale vuota = solo una
   proposta modificabile: 15% al responsabile di commessa (`QUOTA_CAPO`), il resto in parti
   uguali, esterni compresi (`partiSquadra`); mai da mesi, orario (`orarioDi`, 070) o stipendio.
+  I mesi si scrivono nell'orario della persona (un mese part-time = 1).
   A lavoro finito vanno scritte e fare 100 (`percDaScrivere`, `apriPercentuali`, verifica dei
   costi): finché mancano la disciplina è fuori dal Rendimento, ma la commessa si completa.
   **Rendimento = costo ÷ quota di guadagno** in % (`resaDi`): basso è meglio, mai l'inverso. Pagina «Rendimento»

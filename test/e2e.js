@@ -4241,6 +4241,17 @@ function launchOpts(){
       await SB.from('projects').update({owner_id:null}).eq('id',pid); __DB.profiles.splice(__DB.profiles.findIndex(u=>u.id==='u-terzo'),1); await loadAll(true); return r; });
     must(d.q==='8400,3600'&&!d.n&&d.dentro===2,'dopo il salvataggio: '+JSON.stringify(d));
   });
+  await t('percentuali: resti di centesimi, percentuali che non fanno 100 e part-time salvato dalla scheda utente',async()=>{
+    const g=await p.evaluate(async()=>{ const {pid,b}=__REN, r={}, m=[{},{}];
+      r.dd=[0.02,-500,0,10].map(x=>daDividere({membri:m,soldi:x})?1:0).join(''); r.uno=daDividere({membri:[{}],soldi:10});
+      const dd=S.disc.filter(d=>d.project_id===pid&&d.disciplina==='architettonica'); await SB.from('commessa_discipline_costi').update({percentuale:30}).eq('assegnazione_id',dd[0].id); await loadAll(true);
+      apriPercentuali(pid); r.t=el('mpq-body').textContent; r.v=PQ[0].vals.slice().sort().join('|'); closeM('m-perc');
+      await SB.from('commessa_discipline_costi').update({percentuale:50}).eq('assegnazione_id',dd[0].id); await loadAll(true);
+      const c=()=>costoAttuale(b), st=c().stipendio_mensile, n=S.costi.length; go('users'); openUser(b); r.campo=el('mu-co').value; el('mu-co').value='50'; await salvaCosto(b); await loadAll(true); r.pt=[Number(c().orario_pct),c().stipendio_mensile===st,S.costi.length===n,orarioDi(b)].join(); render(); r.el=/part-time 50%/.test(el('page').textContent);
+      openUser(b); el('mu-co').value='0'; await salvaCosto(b); await loadAll(true); r.zero=Number(c().orario_pct); openUser(b); el('mu-co').value='100'; await salvaCosto(b); document.querySelectorAll('.ov.show').forEach(o=>closeM(o.id)); await loadAll(true); r.fine=orarioDi(b); return r; });
+    must(g.dd==='0001'&&!g.uno,'resti: '+g.dd); must(/facevano 80%/.test(g.t)&&!/Proposta: 15%/.test(g.t)&&g.v==='37,5|62,5','testo: '+g.v+' '+g.t.slice(0,400));
+    must(g.campo==='100'&&g.pt==='50,true,true,0.5'&&g.el&&g.zero===50&&g.fine===1,'part-time: '+JSON.stringify(g));
+  });
   await t('pagina Rendimento: riepilogo, filtro per persona, dalla riga alla commessa',async()=>{
     await p.evaluate(()=>go('rendimento')); await p.waitForTimeout(300);
     must(/REN_01/.test(await p.textContent('#page')),'manca la commessa');
