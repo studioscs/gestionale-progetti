@@ -2029,7 +2029,7 @@ la libreria, **non** i file dell'archivio (foto, disegni, prezzari, tavole caric
 `scale`, `coperture`, `correlate` (lavorazioni collegate), `leggi-pdf`,
 `leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
-`esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
+`cad`, `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
 `altezze`, `pile`, `vista3d`, `importa`, `stampe`, `stile.css`.
 
 ### Modellare: solai, forme, raccordi, copia proprietà
@@ -2053,6 +2053,27 @@ Comandi della pianta (`bim/modella.js` schermate, `muri.js` e `forme.js` solo co
 - **Copia proprietà**: scelto un elemento, il suo strumento ne disegna uno uguale;
   con 💧 si danno le stesse proprietà ad altri. **Modifica**: sposta, copia,
   specchia, ruota, moltiplica, muro parallelo.
+
+### Strumenti da CAD in «Disegno»
+
+`bim/cad.js` (solo conti) e `bim/attrezzi.js` (clic, pannelli, lettere rapide).
+Tutto finisce in `M.dis`: esce nelle tavole, nel PDF e nel DXF, e non cambia mai
+modello, misure o computo.
+
+- **Figure**: linea, rettangolo, cerchio, arco, ellisse, poligono, retini, con
+  colore, spessore, tratteggio e riempimento dalla tavolozza.
+- **Scritte e quote**: testo, etichetta con freccia, quote di lunghezze, angoli,
+  raggi e diametri, tabella (si incolla da Excel), misura al volo di distanze e aree.
+- **Modifiche**: sposta, copia, ruota, specchia, scala, serie, parallela, taglia,
+  estendi, raccordo, smusso, spezza, unisci, esplodi, copia proprietà,
+  davanti e dietro. Taglia ed estendi usano come limite anche il disegno del modello,
+  ma cambiano solo quello che si è disegnato a mano.
+- **Scegliere**: clic; Maiuscole e clic per più elementi; Maiuscole e trascina
+  per un riquadro. I cerchietti spostano capi, spigoli, centro e raggio.
+- **Precisione**: aggancio a punti, incroci, metà e lati; Maiuscole = dritto, Alt =
+  libero; dopo il primo clic si scrive la misura (`3,50`, oppure `3;2`) e Invio.
+- **Lettere rapide** come nei CAD (L, C, REC, M, CO, RO, TR, EX, F, O…): sono scritte
+  sui pulsanti; si preme Invio o si aspetta un attimo.
 
 ### Colori delle tavole
 

@@ -285,6 +285,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   elementi tagliati (anche `solaio`, `tetto`): le misure tolgono il volume. Contorni sempre con
   `FR.spigolo/allunga/aggiungi/togli` (tornano null se si incrocia). Lo strumento premuto con un elemento
   scelto ne prende le proprietà (`U.prendiP`); solo muri, vani, pilastri, travi, scale e forme.
+- **Strumenti da CAD** (`bim/cad.js` solo conti, `attrezzi.js` schermate): scrivono solo in `M.dis`; tipi
+  `curva`, `etich`, `angolo`, `raggio`, `tabella` accanto a quelli di `annota.js`; `sot` = sotto al disegno.
+  Un tipo nuovo va in `CAD.TIPI`, `disegna`, `sagoma`, `muovi`, `prese`. Le icone degli strumenti sono `svg`: il
+  disegno è `.bim-dis .bim-svg svg`. La scelta di più elementi è `ds().molti`.
 - **Colori delle tavole** (`bim/colori.js` solo conti, `tinte.js` tavolozza): `M.sti` (può mancare), per tutti
   o per un disegno; cambia solo i colori, mai forme o misure, e mai il giallo e il rosso del raffronto. Nel
   caricamento la domanda è il colore **nelle tavole**: quello del file si riconosce da solo.
