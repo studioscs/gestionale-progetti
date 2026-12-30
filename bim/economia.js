@@ -37,8 +37,8 @@ const CAT = [
 const NOMI = CAT.map(c => c[0]), SICUREZZA = 'Costi della sicurezza', capM = t => { const m = String(t || '').match(/^(\d\d)\.\d\d/); return m ? Number(m[1]) : 0; };
 /* il titolo di una voce sta nelle prime parole: quello che segue sono gli oneri compresi */
 /* capitoli che non lasciano dubbi: prezzario Marche 15, 16, 29 elettrici e 13, 14, 18 idraulici; prezzario del cratere D elettrici, E idraulici e termici */
-const capSicuro = t => /^(D\d\d|1[56]|29)\./.test(t) ? 'Impianti elettrici' : /^(E\d\d|1[348])\./.test(t) ? 'Impianti idrico-sanitari e termici' : '';
-function catDi(v) { const certo = capSicuro(String(v.tariffa || '')); if (certo) return certo; const d = String(v.des || ''), a = d.slice(0, 90), b = d.slice(0, 230), k = capM(v.tariffa); for (const t of [a, b]) for (const c of CAT) if (c[1] && c[1].test(t)) return c[0]; const c = CAT.find(x => x[2].includes(k)); return c ? c[0] : 'Altre opere'; }
+const DEL18 = ['Trasporti e oneri di discarica', 'Demolizioni e rimozioni', 'Scavi e rinterri', 'Murature e tramezzi'], capSicuro = t => /^(D\d\d|1[56]|29)\./.test(t) ? 'Impianti elettrici' : /^(E\d\d|1[34])\./.test(t) ? 'Impianti idrico-sanitari e termici' : '';
+function catDi(v) { const certo = capSicuro(String(v.tariffa || '')); if (certo) return certo; const d = String(v.des || ''); /* 18 (acquedotti e fogne) ha anche scavi, demolizioni e murature: li' decide come comincia la descrizione */ if (/^18\./.test(v.tariffa)) { const c = CAT.find(c => DEL18.includes(c[0]) && c[1].test(d.slice(0, 60))); return c ? c[0] : 'Impianti idrico-sanitari e termici'; } const a = d.slice(0, 90), b = d.slice(0, 230), k = capM(v.tariffa); for (const t of [a, b]) for (const c of CAT) if (c[1] && c[1].test(t)) return c[0]; const c = CAT.find(x => x[2].includes(k)); return c ? c[0] : 'Altre opere'; }
 const eco = M => M.eco || {}, mia = (M, t) => (eco(M).v || {})[t] || {}, categorie = M => NOMI.concat((eco(M).cat || []).filter(c => !NOMI.includes(c)));
 const ordine = (M, c) => { const i = categorie(M).indexOf(c); return i < 0 ? 999 : i; };
 

@@ -272,6 +272,9 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   non deve mai cambiare misure o computo. Un retino con `q` segue l'area, non ne copia il contorno.
   Superficie, etichetta e legenda solo se richieste. Dal prospetto si cambia il modello vero:
   `PR.daiVano` (posizione, misure) e `PR.daiTetto` (colmo, gronda, imposta).
+- **Arredi e sanitari** (`ARREDI` in `bim/annota.js`, `bim/arredi.js` solo conti): stanno in `M.dis['p' + piano]`; danno
+  le quantità alle lavorazioni scelte (`CONTA`) ma da soli non aggiungono mai voci. Un pezzo nuovo che ha attacchi va
+  anche in `CONTA`; `no: 1` = non si conta nell'abaco. `M.tav.arr` = nelle piante (assente), `parte`, `no`.
 - **Abachi** (`bim/abachi.js` solo conti e disegni, `bim/tabelle.js` schermate e PDF): quantità e
   misure sempre dal modello; caratteristiche in `infisso.c`, `pacchetto.c`, `M.aba` (balconi, zona
   climatica), `ante`, `apre` e `sig` sull'apertura (possono mancare). I valori proposti stanno in
@@ -317,6 +320,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   `M.cro`, `M.psc.f` (tempi), `M.psc.int` (decisioni); possono mancare. Fatta la scelta i documenti escono da soli
   (`U.autoVoci`) e si correggono dopo: una correzione della persona non si sovrascrive mai, una voce tolta non torna.
   La somma delle fasi e quella dei mesi devono sempre dare il totale del computo; i costi della sicurezza a parte.
+  Scelto un intervento, lavorazioni e voci entrano **da sole** (`LV.segui`, segnate `a: 1`) e la persona toglie o
+  cambia; tolto l'intervento escono solo quelle mai toccate. Tipo con `?` davanti = solo «da valutare». Lavorazioni di
+  dettaglio in `bim/opere.js`: solo titoli e parole di ricerca nostri, mai testi dei prezzari; `NON` e `CODA` dicono che
+  cosa una voce non deve essere: meglio nessuna voce che una sbagliata.
   Una lavorazione già nel disegno (`pari`) non si conta due volte. Mai dire che le incompatibilità sono di legge.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di

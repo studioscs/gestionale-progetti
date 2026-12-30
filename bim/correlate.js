@@ -75,7 +75,7 @@ const REGOLE = [
   ['pul', 'Opere provvisionali', 'Protezione e pulizia finale', 'pulizia finale', null, C => { const ip = new Set([].concat(C.muriD, C.muriN, C.infN, C.infD, C.loc).map(x => x.ip)); return { mq: C.P.piani.filter(p => ip.has(p.ip)).map(p => r(p.p.nome, 1, p.utile)) }; }]
 ].map(([k, gr, t, q, nota, f]) => ({ k, gr, t, q, nota, f }));
 const REG = Object.fromEntries(REGOLE.map(x => [x.k, x.f]));
-const um = u => { u = String(u || '').toLowerCase().trim().replace('²', '2').replace('³', '3'); return /^(m2|mq)\b/.test(u) ? 'mq' : /^(m3|mc)\b/.test(u) ? 'mc' : /^(m|ml)$/.test(u) ? 'ml' : /^(n\.?|nr\.?|cad.*)$/.test(u) ? 'cad' : /^(t|1000 ?kg|ton.*)$/.test(u) ? 't' : u; };
+const um = u => { u = String(u || '').toLowerCase().trim().replace('²', '2').replace('³', '3'); return /^(m2|mq)\b(?!\s*[x*])/.test(u) ? 'mq' : /^(m3|mc)\b/.test(u) ? 'mc' : /^(m|ml)$/.test(u) ? 'ml' : /^(n\.?|nr\.?|cad.*)$/.test(u) ? 'cad' : /^(t|1000 ?kg|ton.*)$/.test(u) ? 't' : /^kwp?$/.test(u) ? 'kw' : u; };
 const quanto = R => (R || []).reduce((a, x) => a + x.slice(1).reduce((p, v) => p * (v === null ? 1 : v), 1), 0);
 /* tutte le lavorazioni con almeno una misura */
 function calcola(F, P, M) { const C = contesto(F, P, M); return REGOLE.map(x => { const mis = x.f(C); Object.keys(mis).forEach(u => { if (!mis[u].length || Math.abs(quanto(mis[u])) < 0.005) delete mis[u]; }); return Object.assign({}, x, { mis, q: Object.fromEntries(Object.keys(mis).map(u => [u, quanto(mis[u])])), parole: x.q }); }).filter(x => Object.keys(x.mis).length).map(x => { const o = Object.assign({}, x); return o; }); }

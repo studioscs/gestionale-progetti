@@ -2,7 +2,7 @@
    Piani, muri, aperture, locali, pacchetti. Da qui escono tutte le misure (con le
    regole di misurazione dei prezzari Marche e Cratere), il computo, i solidi per il
    3D e per l'IFC. Metri; ogni piano ha la sua quota di pavimento finito. */
-(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js'), require('./scale.js'), require('./coperture.js'), require('./correlate.js'), require('./economia.js'), require('./strutture.js'), require('./forme.js'), require('./lavorazioni.js')); else radice.BIM_MOD = fab(radice.BIM_GEO, radice.BIM_SCA, radice.BIM_COP, radice.BIM_COR, radice.BIM_ECO, radice.BIM_STR, radice.BIM_FOR, radice.BIM_LAV); })(this, function (G, SC, CO, CR, ECO, ST, FR, LV) {
+(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./geometria.js'), require('./scale.js'), require('./coperture.js'), require('./correlate.js'), require('./economia.js'), require('./strutture.js'), require('./forme.js'), require('./lavorazioni.js'), require('./arredi.js')); else radice.BIM_MOD = fab(radice.BIM_GEO, radice.BIM_SCA, radice.BIM_COP, radice.BIM_COR, radice.BIM_ECO, radice.BIM_STR, radice.BIM_FOR, radice.BIM_LAV, radice.BIM_ARR); })(this, function (G, SC, CO, CR, ECO, ST, FR, LV, AR) {
 'use strict';
 const { sub, som, per, dot, cross, dist, vers } = G, arr = (v, n) => { const k = Math.pow(10, n === undefined ? 2 : n); return Math.round((v + Number.EPSILON) * k) / k; };
 let cont = 0; const nid = p => p + Date.now().toString(36).slice(-5) + (++cont).toString(36) + Math.random().toString(36).slice(2, 4);
@@ -170,6 +170,7 @@ function misure(M) { const qq = quote(M), R = { piani: [], muri: [], nicchie: []
     if (!sopra && spSotto(M) && netto) R.solai.push({ piano: p, ip, sotto: true, area: netto, lorda: sag, buchi: 0, s: spSotto(M), pac: pac(M, M.tetto.pacSotto), volume: netto * spSotto(M), perimetro: g.sagoma.reduce((a, q) => a + G.perim(q[0]), 0) });
     (p.scale || []).forEach((s, i) => R.scale.push(misuraScala(M, ip, s, i))); (p.travi || []).forEach(t => { const x = misuraTrave(M, ip, t); if (x) R.travi.push(x); }); p.pilastri.forEach(c => { if (c.tipo !== 'raccordo') R.pilastri.push(misuraPil(M, ip, c, R.travi)); }); (p.forme || []).forEach(f => { if (!f.vuo) R.forme.push(misuraForma(M, ip, f)); });
     const loc = R.locali.filter(l => l.piano === p); R.piani.push({ p, ip, q: qq[ip], utile: loc.filter(l => !(l.d && l.d.vuoto)).reduce((a, l) => a + l.area, 0), lorda: sag, volume: sag * (p.h + (sopra ? spSolaio(M, sopra) : 0)) - soffitti(p).reduce((a, s) => a + s.area * (p.h - s.h), 0), locali: loc.length }); });
+  R.arr = AR.leggi(M, R.locali);
   if (tetti) R.tetto = { t: tetti, area: tetti.falde.reduce((a, f) => a + f.area, 0), pianta: tetti.falde.reduce((a, f) => a + f.pianta, 0), gronda: tetti.gronda, colmo: tetti.colmo, timpani: tetti.timpani.reduce((a, t) => a + t.area, 0), pac: pac(M, M.tetto.pac) };
   return R; }
 

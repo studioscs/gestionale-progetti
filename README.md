@@ -1894,8 +1894,15 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      superficie è quella in proiezione.
    - Ogni elemento è *esistente*, *da demolire* o *nuovo*, come i muri: si vede nelle
      tavole giuste, giallo o rosso nel raffronto. Non entra nel computo.
+   - *Arredi e sanitari*: più di 70 pezzi (camera, soggiorno, cucina, bagno, impianti, ufficio,
+     esterno), dal pulsante «🛋️ Arredi» della pianta. In «Tavole» si sceglie se stampare gli
+     arredi nelle piante, in una **pianta arredata** a parte (elaborato T.3 o T.5) o da nessuna
+     parte. In «Abachi» → «Arredi e sanitari» (`arredi.js`) c'è quanti sono e in che locale, con
+     attacchi, miscelatori e gruppi doccia: PDF (A.4) ed Excel. I sanitari disegnati danno le
+     quantità alle lavorazioni scelte; da soli non aggiungono voci al computo. Un arredo occupa
+     circa 100 caratteri nel modello: sul consumo di Supabase non incide.
    **Abachi** (scheda 📋; conti e disegni in `abachi.js`, schermate e PDF in `tabelle.js`):
-   tre abachi con sigle, scheda per scheda, dallo stato di progetto o da quello di fatto.
+   tre abachi (più quello degli arredi) con sigle, scheda per scheda, dallo stato di progetto o da quello di fatto.
    - *Infissi* (FE finestre, PF portefinestre, PE e PI porte esterne e interne): uguali per
      misura (entro 1 cm, per le piante lette; «Pareggia tutte» le rende uguali nel modello),
      tipo, ante e apertura stanno insieme. Disegno con ante e verso di apertura,
@@ -2012,11 +2019,16 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    rischi, fascicolo, anche fra gli elaborati (S.1, S.2, S.3). È una bozza che il
    coordinatore controlla e firma; la planimetria di cantiere va aggiunta.
    **Che lavori si fanno?** (prima pagina di «Computo»; conti in `lavorazioni.js`, schermata in
-   `guida.js`): si sceglie il tipo di intervento e si spuntano le lavorazioni (79, più quelle
-   che vengono dal disegno); quelle collegate si propongono con il perché. Le quantità vengono
+   `guida.js`): si sceglie il tipo di intervento e **le lavorazioni entrano da sole con la voce
+   del prezzario**; poi si toglie quello che non serve o si cambia la voce. Tolto l'intervento
+   se ne vanno, tranne quelle corrette a mano. L'elenco ne ha oltre 300 (`lavorazioni.js` e
+   `opere.js`), per capitolo: scavi, consolidamenti, cemento armato, acciaio, legno, muri,
+   coperture, facciate, finiture, sanitari e attacchi, scarichi, elettrico, clima, antincendio,
+   esterni… con la ricerca («bidet», «micropali»). Quelle che non servono sempre sono «da
+   valutare»; quelle collegate si propongono con il perché. Le quantità vengono
    dal modello, si limitano a un piano o ai locali scelti, e solo quello che il modello non può
-   sapere si scrive a mano. Con «Crea computo, cronoprogramma e PSC» le voci del prezzario entrano
-   da sole, segnate «proposta» finché non si confermano; poi ogni scelta aggiorna i tre documenti.
+   sapere si scrive a mano. Le voci sono
+   segnate «proposta» finché non si confermano; ogni scelta aggiorna computo, cronoprogramma e PSC.
    - *Cronoprogramma* (`crono.js`, schermata in `cantiere.js`, elaborato C.8): fasi dal
      computo, durate dalla manodopera, tempi di asciugatura, ponteggio montato e smontato,
      feste nazionali, maltempo, costi mese per mese; tutto si corregge. PDF ed Excel. Nei
@@ -2045,7 +2057,7 @@ la libreria, **non** i file dell'archivio (foto, disegni, prezzari, tavole caric
 `leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
 `cad`, `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
-`altezze`, `pile`, `vista3d`, `importa`, `stampe`, `stile.css`.
+`altezze`, `pile`, `arredi`, `opere` (lavorazioni di dettaglio), `lavorazioni`, `vista3d`, `importa`, `stampe`, `stile.css`.
 
 ### Modellare: solai, forme, raccordi, copia proprietà
 
