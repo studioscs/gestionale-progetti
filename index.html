@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.5';
+const VERSIONE = '2026.12.30.6';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -15492,7 +15492,7 @@ function daNomeFile(nome) {
   let s = String(nome || '').replace(/(\.\w{2,4})+$/i, '').trim(), numero = '', scala = '';
   s = s.replace(/(?:^|[\s_\-(])(?:scala[\s_]*)?1[:\-_. ](5|10|20|25|50|100|200|250|500|1000|2000|5000|10000)(?=$|[\s_\-).])/i, (m, k) => { scala = '1:' + k; return ' '; });
   const m = s.match(/^((?:tav(?:ola)?|elab(?:orato)?|all(?:egato)?)?[\s._-]*(?:\d{1,2}_)?[A-Z]{0,3}[.\-]?\d{1,3}(?:[.\-]\d{1,2})*[a-z]?)(?=$|[\s_\-–])/i);
-  if (m) { numero = m[1].replace(/^(tav(?:ola)?|elab(?:orato)?|all(?:egato)?)[\s._-]*/i, '').toUpperCase(); s = s.slice(m[0].length); }
+  if (m && !/^[23]D$/i.test(m[1])) { numero = m[1].replace(/^(tav(?:ola)?|elab(?:orato)?|all(?:egato)?)[\s._-]*/i, '').toUpperCase(); s = s.slice(m[0].length); }
   return { numero, titolo: s.replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–]+$/g, '').replace(/\s+/g, ' ').toUpperCase(), scala };
 }
 const tipoTavola = n => /\.pdf$/i.test(n) ? 'pdf' : /\.(jpe?g|png)$/i.test(n) ? 'img' : 'altro';
@@ -15519,6 +15519,13 @@ async function scalaDalPdf(bytes) {
     return L.length && L.length < 4 ? L.map(x => '1:' + x).join(' - ') : '';
   } catch (e) { return ''; }
 }
+/* le foto del telefono hanno il verso scritto a parte, che i PDF ignorano: si raddrizzano ridisegnandole */
+async function jpegDritto(b, max) {
+  const im = await createImageBitmap(b), k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); im.close();
+  const j = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9)); if (!j) throw new Error('immagine non leggibile'); return new Uint8Array(await j.arrayBuffer());
+}
 /* riga = l'elaborato a cui va il file; null = se il numero c'e' gia' senza tavola va li', altrimenti in fondo */
 async function caricaTavole(files, riga) {
   if (!files.length || !TT || !canW()) return;
@@ -15544,7 +15551,7 @@ async function caricaTavole(files, riga) {
       const tipo = tipoTavola(f.name), prop = daNomeFile(f.name);
       if (tipo === 'altro') { await metti(f, f.name, { t: tipo }, prop); continue; }
       const b = new Uint8Array(await f.arrayBuffer());
-      if (tipo === 'img') { await metti(f, f.name, { t: tipo, pag: 1 }, prop); continue; }
+      if (tipo === 'img') { let pag = 1; try { await jpegDritto(f, 200); } catch (e) { pag = 0; male.push(f.name); } await metti(f, f.name, { t: tipo, pag }, prop); continue; }
       const L = await caricaPdfLib(); let d = null; try { d = await L.PDFDocument.load(b); } catch (e) { console.warn('pdf', e); }
       if (!d) { male.push(f.name); await metti(f, f.name, { t: 'pdf', pag: 0 }, prop); continue; }
       const mm = x => x * 25.4 / 72, fmt = p => { const s = p.getSize(); return formatoCarta(mm(s.width), mm(s.height)); }, np = d.getPageCount();
@@ -15606,10 +15613,10 @@ async function componiPratica(modo) {
       lavoroTavole(T, 'Metto insieme «' + (x.titolo || x.numero) + '»…'); const f = x.file, o = out || await L.PDFDocument.create();
       if (f && (f.t === 'altro' || !f.pag)) { fuori.push(f.n); if (!out) { scaricaBlob(nomeElab(x) + '.' + f.n.split('.').pop(), await tavolaGiu(f.p)); n++; await new Promise(z => setTimeout(z, 400)); } continue; }
       if (f) {
-        let b; try { b = new Uint8Array(await (await tavolaGiu(f.p)).arrayBuffer()); } catch (e) { throw new Error('il file «' + f.n + '» non si scarica (' + e.message + ')'); }
+        let b, z; try { z = await tavolaGiu(f.p); b = new Uint8Array(await z.arrayBuffer()); } catch (e) { throw new Error('il file «' + f.n + '» non si scarica (' + e.message + ')'); }
         if (x.tes) await aggiungi(o, await inPdf(r.pm, r.def([x])));
         if (f.t === 'pdf') await aggiungi(o, b);
-        else { const im = b[0] === 0x89 ? await o.embedPng(b) : await o.embedJpg(b), or = im.width > im.height, W = or ? 841.89 : 595.28, H = or ? 595.28 : 841.89, k = Math.min((W - 40) / im.width, (H - 40) / im.height); o.addPage([W, H]).drawImage(im, { x: (W - im.width * k) / 2, y: (H - im.height * k) / 2, width: im.width * k, height: im.height * k }); }
+        else { const im = await o.embedJpg(await jpegDritto(z, 4000)), or = im.width > im.height, W = or ? 841.89 : 595.28, H = or ? 595.28 : 841.89, k = Math.min((W - 40) / im.width, (H - 40) / im.height); o.addPage([W, H]).drawImage(im, { x: (W - im.width * k) / 2, y: (H - im.height * k) / 2, width: im.width * k, height: im.height * k }); }
       } else if (dai.has(x.mod)) await aggiungi(o, dai.get(x.mod));
       else { sole.push(x.numero || x.titolo); await aggiungi(o, await inPdf(r.pm, r.def([x]))); }
       n++; if (!out) { scaricaBlob(nomeElab(x) + '.pdf', pdf(await o.save())); await new Promise(z => setTimeout(z, 400)); }

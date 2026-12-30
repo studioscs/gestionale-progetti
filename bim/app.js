@@ -14,7 +14,7 @@ U.PAST = PAST;
 /* ---------- apertura ---------- */
 U.monta = async function (posto, pid, docfa) {
   if (U.A && U.A.pid === pid && !!docfa !== !!U.A.daDocfa) { U.A.daDocfa = !!docfa; const v = docfa ? 'docfa' : U.A.vista === 'docfa' ? 'pianta' : U.A.vista; if (v !== U.A.vista) { U.A.vista = v; U.disegna(); } }
-  if (U.A && U.A.pid === pid) { posto.appendChild(U.A.root); if (U.A.v3) U.A.v3.misura(); return; }
+  if (U.A && U.A.pid === pid) { posto.appendChild(U.A.root); if (U.A.vista === '3d' && !U.A.root.querySelector('.bim-3d canvas')) U.disegna(); /* ridisegnato mentre la scheda era chiusa: il 3D va rimesso */ if (U.A.v3) U.A.v3.misura(); return; }
   if (U.A) { await U.salva(true); if (U.A.v3) U.A.v3.chiudi(); }
   const root = document.createElement('div'); root.className = 'bim'; posto.appendChild(root); root.innerHTML = '<div class="empty"><p>Carico il modello…</p></div>';
   const A = U.A = { pid, root, lista: [], riga: null, M: null, ip: 0, vista: docfa ? 'docfa' : 'pianta', daDocfa: !!docfa, sel: null, str: 'sel', giu: [], su: [], lay: { quote: false, sfondo: true, colori: true, assi: true, fili: true, griglia: false }, lib: [], prezzari: [], file: {}, vb: null, tav: { scala: 100, foglio: 'auto', test: true, rai: true, scelte: {} } };
