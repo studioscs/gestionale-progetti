@@ -225,6 +225,17 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   computo, Docfa e infissi leggono solo `ap`). Gli smussi delle finestre sono
   `sg = {lato, a, b, p}`, dal davanzale e alti come il vano. Il contorno in pianta è
   sempre `MD.sagomaVano` / `MD.vano`. Non cambiano superfici dei locali né quantità.
+- **Spallette dritte**: `sg.f = 'sp'`; `MD.sgu` le dà con `a` e `b` **negativi** (stringono).
+  `o.l` resta il vano dietro le spallette; misure e computo non cambiano.
+- **Solai ad altezze diverse** (`bim/altezze.js`, solo conti): `piano.sol` = `{id, h, x, y}` (locale)
+  o `{id, h, p}` (zona); può mancare. `piano.h` è sempre la più alta.
+- **Scale dal simbolo**: `SCA.simboli`; la scala nasce con `dubbio` e i gradini li dice la persona
+  (`U.chiediScale`), mai indovinati.
+- **Muri fra i piani** (`bim/pile.js`, solo conti): `M.pila` (`est` di partenza, `int`, `asse`, `no`; può
+  mancare). Automatico solo in «Piani e altezze» ed entro 30 cm; gli altri solo se scelti.
+- **3D**: si modifica con la stessa `A.sel` e lo stesso pannello della pianta; le `maniglie()` mostrano
+  un'anteprima e al rilascio fanno un solo `U.fai`.
+- **Prospetti e sezioni** accanto ai piani: `U.barraViste`, stesso motore di «Disegno».
 - **Assi, fili e griglia** (`bim/allinea.js`, solo conti): `piano.assi` = `{id, a, b}`,
   `M.griglia` = `{o, b, passo}` per tutti i piani; possono mancare e servono solo a
   disegnare (mai in tavole, misure, esportazioni). Ogni strumento a mano si aggancia

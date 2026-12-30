@@ -1800,7 +1800,19 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      frecce o dai coppi, la pendenza dalla scritta «%» (se manca si indica).
 2. **Piani e altezze**: numero di piani, interpiano (da pavimento a pavimento),
    spessore totale di ogni solaio, tipo di copertura. L'altezza interna viene da
-   sola.
+   sola. Il **sottotetto** si toglie con la spunta «C'è il sottotetto»: senza,
+   l'ultimo piano è aperto fino alle falde.
+   - *Muri in linea fra i piani* (`pile.js`): di partenza i muri di un piano si
+     mettono sul **filo esterno** di quelli di sotto (a scelta filo interno, asse o
+     nessuno). Corregge scarti fino a 30 cm; i muri interni vanno sull'asse e
+     quelli arretrati di più restano dove sono. Dopo si cambia per i muri scelti,
+     in pianta o nel 3D, o per tutto il piano, rispetto al piano di sotto o di sopra.
+   - *Quanti gradini ha la scala?*: dove la pianta ha il simbolo della scala
+     (gradini a trattini, freccia) si prepara la scala e si chiede il numero di
+     gradini; si può invertire il verso o dire che non è una scala.
+   - *Solai ad altezze diverse* (`altezze.js`): le altezze scritte nei locali si
+     leggono e i solai nascono a quote diverse; altrimenti si segna la zona e si
+     scrive l'altezza. Il pavimento del piano di sopra resta a una quota sola.
 3. **Di che cosa sono fatti?**: il pacchetto per gruppi di muri uguali, infissi,
    solai, copertura e finiture. Con «👆 Scegli quali» si accendono e spengono i
    singoli muri sulla pianta: quelli lasciati fuori fanno un gruppo a parte. Il catalogo viene dalle relazioni ex Legge 10
@@ -1836,6 +1848,16 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      davanzale (90 cm): si correggono nel pannello. Si aggiungono a mano con ⊓ e
      «Metti gli sguinci»; «Stessi sguinci alle altre finestre» li copia sul piano.
      Superfici dei locali e quantità del computo non cambiano.
+   - *Spallette interne*: al posto dello smusso, spallette **dritte** che sporgono
+     nel vano vicino alla faccia interna e lo stringono (sporgenza da ogni lato e
+     spessore). Si leggono dalla pianta o si mettono con «Metti le spallette».
+   - *Prospetti e sezioni*: hanno i loro pulsanti accanto ai piani. Sul prospetto,
+     con 🖱️, si spostano porte, finestre e tetto; una sezione appena tracciata
+     compare subito fra i pulsanti.
+   - *Modifiche nel 3D*: un clic sceglie muri, aperture, solai o tetto e apre lo
+     stesso pannello della pianta; le maniglie blu si tirano (altezza, posizione,
+     lunghezza, larghezza, colmo e gronda). Si aggiungono porte e finestre sul
+     muro scelto, si scelgono più elementi, si nasconde quello che copre.
    - *Balconi e logge*: si leggono dal disegno anche se piastrellati o davanti a
      una finestra, oppure si disegnano (▱); hanno il loro stato e si vedono in 3D.
      Se una scala è in realtà un balcone: clic sulla scala, «È un balcone, non una
@@ -1988,7 +2010,7 @@ la libreria, **non** i file dell'archivio (foto, disegni, prezzari).
 `leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
 `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
-`vista3d`, `importa`, `stampe`, `stile.css`.
+`altezze`, `pile`, `vista3d`, `importa`, `stampe`, `stile.css`.
 
 ### Planimetria per il DOCFA (scheda «Docfa» della commessa)
 

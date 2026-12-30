@@ -36,6 +36,27 @@ function rampe(linee) { const L = []; linee.forEach(l => { const n = dist(l.a, l
   return out; }
 /* strisce bianche fra un gradino e l'altro (scansioni): [{p, l, s}] in metri */
 function rampaDaStrisce(st) { if (st.length < 3) return null; let a = st[0].p, b = a, m = -1; st.forEach(p => st.forEach(q => { const d = dist(p.p, q.p); if (d > m) { m = d; a = p.p; b = q.p; } })); if (m < 0.4) return null; const u = vers(sub(b, a)), x = st.map(s => dot(sub(s.p, a), u)).sort((p, q) => p - q), pas = med(x.slice(1).map((v, i) => v - x[i]).filter(d => d > 0.12)); if (!(pas > 0.17 && pas < 0.42)) return null; const n = Math.round((x[x.length - 1] - x[0]) / pas) + 1; return { a: sub(a, per(u, pas / 2)), u, w: med(st.map(s => s.l)), ped: pas, m: n + 1 }; }
+/* il simbolo della scala nelle scansioni: gradini disegnati a trattini (la parte sopra il taglio) o spezzati dalla
+   freccia. im = {d,w,h} col nero a 1, q = riquadro in pixel; torna rampe {a, u, w, ped, m} in pixel·mpp, y verso l'alto */
+function simboli(im, mpp, q) { const px = m => m / mpp, out = [], X0 = Math.max(0, Math.floor(q[0])), Y0 = Math.max(0, Math.floor(q[1])), X1 = Math.min(im.w, Math.ceil(q[2])), Y1 = Math.min(im.h, Math.ceil(q[3]));
+  for (const gira of [0, 1]) { const w = gira ? Y1 - Y0 : X1 - X0, h = gira ? X1 - X0 : Y1 - Y0; if (w < px(0.6) || h < px(0.7)) continue; const on = gira ? (x, y) => im.d[(Y0 + x) * im.w + X0 + y] : (x, y) => im.d[(Y0 + y) * im.w + X0 + x], tm = Math.max(4, px(0.16)), lm = Math.max(4, px(0.09));
+    /* solo i tratti sottili per il lungo: le scritte, le campiture e le linee di traverso restano fuori */
+    const m = new Uint8Array(w * h); for (let x = 0; x < w; x++) for (let y = 0; y < h;) { if (!on(x, y)) { y++; continue; } let e = y; while (e < h && on(x, e)) e++; if (e - y <= tm) for (let k = y; k < e; k++) m[k * w + x] = 1; y = e; }
+    const T = []; for (let y = 0; y < h; y++) for (let x = 0; x < w;) { if (!m[y * w + x]) { x++; continue; } let e = x; while (e < w && m[y * w + e]) e++; if (e - x >= lm) T.push({ y, a: x, b: e, n: 1 }); x = e; }
+    /* le righe di pixel di uno stesso trattino diventano una linea sola */
+    const D = []; T.forEach(t => { const o = D.find(o => t.y - o.y1 <= 1 && t.a < o.b && t.b > o.a); if (o) { o.y1 = t.y; o.a = Math.min(o.a, t.a); o.b = Math.max(o.b, t.b); } else D.push({ y0: t.y, y1: t.y, a: t.a, b: t.b }); }); D.forEach(o => { o.y = (o.y0 + o.y1) / 2; }); if (D.length > 1500) continue;
+    const dy = Math.max(1.5, px(0.035)), copre = (y, a, b, tol) => { const L = D.filter(o => Math.abs(o.y - y) <= tol && o.b > a && o.a < b); if (!L.length) return null; let n = 0; for (let x = Math.ceil(a); x < b; x++) if (L.some(o => x >= o.a && x < o.b)) n++; return { c: n / (b - a), y: L.reduce((s, o) => s + o.y * (o.b - o.a), 0) / L.reduce((s, o) => s + o.b - o.a, 0), a: Math.min(...L.map(o => o.a)), b: Math.max(...L.map(o => o.b)) }; };
+    /* righe: trattini in fila, larghe come una rampa */
+    const R = []; D.slice().sort((a, b) => a.a - b.a).forEach(o => { const r = R.find(r => Math.abs(r.y - o.y) <= dy && o.a - r.b <= px(0.75) && o.a >= r.b - 2); if (r) { r.b = Math.max(r.b, o.b); r.n++; } else R.push({ y: o.y, a: o.a, b: o.b, n: 1 }); });
+    const S = R.filter(r => r.b - r.a >= px(0.6) && r.b - r.a <= px(2.2)).sort((a, b) => a.y - b.y), presi = [];
+    S.forEach((r, i) => S.slice(i + 1).forEach(s => { const pas = s.y - r.y; if (pas < px(0.2) || pas > px(0.42)) return; const a = Math.max(r.a, s.a), b = Math.min(r.b, s.b); if (b - a < px(0.6) || Math.max(r.b - r.a, s.b - s.a) - (b - a) > px(0.35)) return;
+      const L = [r.y, s.y]; let st = pas; for (const d of [1, -1]) for (;;) { const da = d > 0 ? L[L.length - 1] : L[0], c = copre(da + d * st, a, b, Math.max(dy, st * 0.16)); if (!c || c.c < 0.35 || L.length > 32) break; if (d > 0) L.push(c.y); else L.unshift(c.y); st = (L[L.length - 1] - L[0]) / (L.length - 1); } if (L.length < 4) return;
+      /* fra un gradino e l'altro dev'essere vuoto: le campiture e i pavimenti a righe fitte non sono scale */
+      let pieni = 0; L.slice(1).forEach((y, k) => { const c = copre((y + L[k]) / 2, a, b, st * 0.22); if (c && c.c > 0.3) pieni++; }); if (pieni) return; presi.push({ a, b, L, st }); }));
+    presi.sort((x, y) => y.L.length - x.L.length || (y.b - y.a) - (x.b - x.a)).forEach(z => { const Q = [z.a, z.L[0], z.b, z.L[z.L.length - 1]]; if (out.some(o => o.gira === gira && o.Q[0] < Q[2] && o.Q[2] > Q[0] && o.Q[1] <= Q[3] && o.Q[3] >= Q[1])) return; const xm = (z.a + z.b) / 2, P = gira ? [X0 + Q[3], Y0 + xm] : [X0 + xm, Y0 + Q[3]]; out.push({ gira, Q, a: [P[0] * mpp, -P[1] * mpp], u: gira ? [-1, 0] : [0, 1], w: Math.round((z.b - z.a) * mpp * 100) / 100, ped: z.st * mpp, m: z.L.length }); }); }
+  return out; }
+/* da che parte si sale: quella dove la scala, con tutti i suoi gradini, non finisce dentro i muri ne' fuori dalla pianta */
+function versoGiusto(s, n, muri, riq) { const con = o => Object.assign({}, o, { n }), voto = o => { const I = impronta(con(o)), r = G.riq(I[0][0]), A = G.areaMulti(I), dentro = Math.max(0, Math.min(r[2], riq[2]) - Math.max(r[0], riq[0])) * Math.max(0, Math.min(r[3], riq[3]) - Math.max(r[1], riq[1])) / Math.max(0.01, (r[2] - r[0]) * (r[3] - r[1])); return (muri.length ? G.areaMulti(G.intersezione(I.map(q => [G.anello(q[0])]), muri)) : 0) * 2 + (1 - dentro) * A; }, g = inverti(s); return voto(g) < voto(s) - 0.02 ? g : s; }
 /* due rampe affiancate = scala a U, ad angolo = a L, in fila = con pianerottolo */
 function componi(R) { const fine = r => som(r.a, per(r.u, (r.m - 1) * r.ped)), gira = r => ({ a: fine(r), u: per(r.u, -1), w: r.w, ped: r.ped, m: r.m }), via = new Set(), out = [], ang = u => Math.round(Math.atan2(u[1], u[0]) / rad * 100) / 100, t = v => Math.round(v * 1000) / 1000, base = (a, n, o) => Object.assign({ p: a.a.map(t), ang: ang(a.u), w: t(a.w), ped: t(a.ped), n, giro: 1, cont: n, dubbio: true }, o);
   R.forEach((r, i) => { if (via.has(i)) return; let best = null; R.forEach((q, j) => { if (j === i || via.has(j) || Math.abs(q.ped - r.ped) > 0.04 || Math.abs(q.w - r.w) > 0.3) return;
@@ -45,5 +66,5 @@ function componi(R) { const fine = r => som(r.a, per(r.u, (r.m - 1) * r.ped)), g
         else if (Math.abs(c) < 0.1) { const S = som(som(e, per(A.u, A.w / 2)), per(B.u, A.w / 2)); prova(dist(S, B.a), { tipo: 'L', giro: cross(A.u, B.u) > 0 ? 1 : -1 }); } })); });
     if (best) { via.add(i); via.add(best.j); const { A, B, d, j, ...o } = best; out.push(base(A, A.m + B.m, Object.assign({ n1: A.m }, o))); } });
   R.forEach((r, i) => { if (!via.has(i)) out.push(base(r, r.m, { tipo: 'dritta' })); }); return out; }
-return { TIPI, pezzi, cammino, impronta, inverti, alzate, prima, rampe, rampaDaStrisce, componi };
+return { TIPI, pezzi, cammino, impronta, inverti, alzate, prima, rampe, rampaDaStrisce, simboli, versoGiusto, componi };
 });
