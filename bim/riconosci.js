@@ -18,7 +18,7 @@ const nella = (pp, z) => { if (!z) return true; const r = G.riq(pp); return r[0]
 function scalaScritta(dis, z) { const s = dis.testi.map(t => { const m = t.t.match(/\b1\s*[:/]\s*(\d{2,4})\b/); return m && [10, 20, 25, 50, 75, 100, 200, 250, 500].includes(Number(m[1])) ? { n: Number(m[1]), t } : null; }).filter(Boolean);
   if (!s.length) return null; const d = t => !z ? 0 : Math.hypot(Math.max(z[0] - t.x, 0, t.x - z[2]), Math.max(z[1] - t.y, 0, t.y - z[3])); s.sort((a, b) => d(a.t) - d(b.t)); return s[0].n; }
 const numero = t => { const m = String(t).trim().match(/^(\d{1,2})[.,](\d{2,3})$/); return m ? Number(m[1] + '.' + m[2]) : null; };
-const NOMI = /soggiorn|camera|letto|cucin|bagn|\bw\.?c\b|ingress|disimp|\bdis\b|\brip\b|riposti|studio|corrid|pranzo|salon|cantin|garage|autorim|lavand|\bk\b|loggia|terraz|balcon|aula|uffici|vano|scala|mensa|palestr|negozi|deposit|magazz|spogliat|atrio|archivi|antib|taverna|soffitta|centrale|locale|sala|tinello|veranda|portico/i;
+const NOMI = /soggiorn|camera|letto|cucin|bagn|\bw\.?c\b|ingress|disimp|\bdis\b|\brip\b|riposti|studio|corrid|pranzo|salon|cantin|garage|autorim|lavand|\bk\b|loggia|terraz|balcon|aula|uffici|vano|scala|mensa|palestr|negozi|deposit|magazz|spogliat|atrio|archivi|antib|taverna|soffitta|centrale|locale|sala|tinello|veranda|portico|\bstall[ae]\b|fienil|rimess|legnaia|granaio|porcil|pollai/i;
 
 /* I pezzi pieni «come si vedono»: il bianco disegnato sopra toglie */
 function pieni(dis, z, col, k) {

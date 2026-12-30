@@ -23,8 +23,8 @@ const dentro = (q, m) => m.some(x => G.dentroPoli(q, x));
 function locali(p) { const g = MD.geo(p), D = p.docfa || {}; return g.locali.map(l => { const a = (D.altri || []).find(q => G.dentroPoli([q.x, q.y], l.poli)); return { l, i: l.i, k: a ? a.k : /comun|condomin/i.test(l.nome) ? 'comune' : '' }; }); }
 /* i nomi come sono sul progetto: quelli dei locali al centro, quelli dei balconi nel balcone */
 function nomiProgetto(p) { const g = MD.geo(p), D = p.docfa || {}, L = locali(p), est = D.est || [], out = [], dati = new Set();
-  L.forEach(({ l, k }) => { if (l.d) dati.add(l.d.id); if (k === 'altra') return; const qui = p.locali.filter(x => G.dentroPoli([x.x, x.y], l.poli)), h = l.d && l.d.h && Math.abs(l.d.h - p.h) > 0.004 ? 'H = ' + it(l.d.h) + ' m' : '';
-    const uno = qui.length < 2; if (!qui.length || finto(l.nome) && uno) { if (h) out.push({ id: 'h' + l.d.id, t: h, x: l.c[0], y: l.c[1] }); return; }
+  L.forEach(({ l, k }) => { if (l.d) dati.add(l.d.id); if (k === 'altra') return; const qui = p.locali.filter(x => G.dentroPoli([x.x, x.y], l.poli)), hl = MD.altezzaLocale(p, l), h = Math.abs(hl - p.h) > 0.004 ? 'H = ' + it(hl) + ' m' : '';
+    const uno = qui.length < 2; if (!qui.length || finto(l.nome) && uno) { if (h) out.push({ id: 'h' + (l.d ? l.d.id : 'z' + l.i), t: h, x: l.c[0], y: l.c[1] }); return; }
     qui.forEach(x => { dati.add(x.id); const t = pulito(x.nome); if (!t || finto(t)) return; out.push({ id: 'n' + x.id, t: t + (h && uno ? '\n' + h : ''), x: uno ? l.c[0] : x.x, y: uno ? l.c[1] : x.y }); }); });
   est.forEach(e => { const x = p.locali.find(q => G.dentro([q.x, q.y], e.p)), c = G.centro([e.p]); if (x) dati.add(x.id); out.push({ id: 'e' + e.id, t: x && pulito(x.nome) || 'BALCONE', x: c[0], y: c[1] }); });
   p.locali.forEach(x => { if (!dati.has(x.id) && FUORI.test(x.nome) && !g.locali.some(l => G.dentroPoli([x.x, x.y], l.poli)) && !dentro([x.x, x.y], g.veri)) out.push({ id: 'n' + x.id, t: pulito(x.nome), x: x.x, y: x.y }); });
