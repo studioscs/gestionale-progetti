@@ -87,6 +87,7 @@ Apri Supabase → **SQL Editor** → esegui **in ordine**:
 66. [`sql/067_verifica_costi.sql`](sql/067_verifica_costi.sql) — `commessa_verifiche`: costo previsto e costo finale verificato di ogni commessa
 67. [`sql/068_modello_3d.sql`](sql/068_modello_3d.sql) — modello 3D e computo: `commessa_modelli`, `bim_libreria` (materiali, pacchetti e infissi dello studio), `prezzari` e l'archivio privato «modelli» per prezzari, foto e disegni
 68. [`sql/069_fasi_nuove.sql`](sql/069_fasi_nuove.sql) — `commessa_fasi.sostituita_da` (la fase nuova al posto della vecchia); fasi e squadre: titolo, disciplina, responsabile e fasi nuove solo all'amministrazione, l'avanzamento a tutto lo staff
+69. [`sql/070_orario_part_time.sql`](sql/070_orario_part_time.sql) — `profili_costi.orario_pct`: tempo pieno o part-time di ogni persona
 
 (`003_permessi_pratiche.sql` è facoltativo: serve solo se vuoi che anche i
 collaboratori possano eliminare le pratiche.)
@@ -841,12 +842,14 @@ ore, per non contarla due volte.
 Sotto, «Chi ci ha lavorato e quanto rende» dice per ogni persona quota di
 guadagno, tempo, costo e **resa al mese** (quota ÷ mesi): metà e metà della
 stessa disciplina, uno in un mese e l'altro in due, il primo rende il doppio.
-Se in una squadra **mancano le percentuali** si calcolano da sole: mesi di ognuno ×
-il suo costo di un mese (per gli esterni il contratto), sul totale della squadra,
-responsabile di commessa compreso. Se ne è scritta solo qualcuna, vale, e il resto
-si divide fra gli altri allo stesso modo. Se manca lo stipendio di qualcuno si usa
-il costo medio degli altri; chi non ha né tempo né contratto per ora non prende
-niente ed è segnalato. Nella finestra della squadra la percentuale calcolata si
+Finché in una squadra **mancano le percentuali** se ne usa una **proposta** dal tempo:
+i mesi di ognuno per il suo **orario** (Utenti › Modifica, 100 = tempo pieno, 50 =
+part-time a metà; un mese al 50% vale mezzo mese), mai lo stipendio. Il contratto di
+un esterno si traduce in mesi con il costo medio di un mese della squadra. **A lavoro
+finito le percentuali sono obbligatorie** e devono fare 100%: si confermano o si
+correggono in «Verifica i costi finali», o tutte insieme da Rendimento ›
+«Inserisci le percentuali». La commessa si completa lo stesso, ma resta segnata
+«Percentuali da inserire» e quella disciplina non entra nel Rendimento. Nella finestra della squadra la percentuale proposta si
 legge in grigio nel campo vuoto, e un pulsante aggiunge il responsabile di
 commessa se non c'è. Sotto, «Quanto del ricavo della commessa è di ognuno» somma
 tutte le discipline.
