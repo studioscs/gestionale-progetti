@@ -1970,8 +1970,8 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    ognuno **con la testatina** della commessa. Una tavola per lo stato di fatto, una
    per il progetto, una per il raffronto, sul foglio più piccolo che basta (da A3 ad
    A0), con la testatina A4 in basso a destra; gli altri documenti l'hanno come
-   prima pagina. Tutto in un PDF o un PDF per elaborato; «Metti nell'elenco delle
-   testatine» li aggiunge o li aggiorna senza doppioni. In «Tavole» la testatina si
+   prima pagina. Tutto in un PDF o un PDF per elaborato; «Metti nell'elenco
+   elaborati» li aggiunge o li aggiorna senza doppioni. In «Tavole» la testatina si
    può togliere: torna il cartiglio piccolo.
    **Documenti economici** (dentro «Computo», cinque pagine; conti in
    `economia.js`, schermate e PDF in `documenti.js`):
@@ -2053,7 +2053,7 @@ in `bim/catasto.js`.
 
 ## Testatine degli elaborati (migrazione 055)
 
-Nella commessa, scheda **Testatine**: il frontespizio di ogni elaborato di progetto
+Nella commessa, scheda **Elenco elaborati e testatine**: il frontespizio di ogni elaborato di progetto
 (A4 verticale, come quello dello studio).
 
 - **Dati comuni**, scritti una volta: comune, luogo, catasto (proposti dalla

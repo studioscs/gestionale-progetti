@@ -252,7 +252,7 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   proposta: entra nella relazione solo se confermato (`tit`), come la dichiarazione di tolleranze (`dich`), e
   la conferma cade se la risposta la cambia (`rispondi`). Oltre la tolleranza non si dichiara mai; una
   conformità si scrive solo se la persona ha risposto di averla verificata.
-- **Tavole di altri programmi** («Testatine»): `elaborati[i].file` = `{p, n, t, pag, fmt, kb}`, bucket
+- **Tavole di altri programmi** («Elenco elaborati e testatine»): `elaborati[i].file` = `{p, n, t, pag, fmt, kb}`, bucket
   `modelli`, `<commessa>/elaborati/…`; `tes` = testatina davanti. Il file vale più di `mod`. Un file si
   cancella solo dopo aver salvato l'elenco. La pratica completa è `componiPratica` + `U.perPratica`.
 - **Documenti economici** (`bim/economia.js` solo conti, `bim/documenti.js` schermate e PDF):

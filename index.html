@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.6';
+const VERSIONE = '2026.12.30.7';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14923,7 +14923,7 @@ function rProject() {
     ['fatture',     'Fatturazione', fattureOf(p.id).length],
     ['contabilita', 'Contabilità & SAL', salOf(p.id).length || null],
     ['anagrafica',  'Anagrafica', null],
-    ['testatine',   'Testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
+    ['testatine',   'Elenco elaborati e testatine', TT && TT.pid === p.id && TT.carico ? (TT.dati.elaborati || []).length || null : null],
     ['modello',     'Modello 3D e computo', null],
     ['docfa',       'Docfa', null],
     ['ore',         'Costi - redditività', null]
@@ -15296,7 +15296,7 @@ function testatinePanel(p) {
     + ' value="' + Math.round(L[k]) + '"> mm</label>';
   const revs = (d.revisioni || []).concat([{}, {}, {}, {}]).slice(0, 4);
   const els = d.elaborati || [];
-  return '<div class="card mb16"><div class="card-h"><span class="card-t">Testatine degli elaborati</span>'
+  return '<div class="card mb16"><div class="card-h"><span class="card-t">Elenco elaborati e testatine</span>'
       + '<span class="row" style="gap:6px;flex-wrap:wrap">'
       + (w ? '<button class="btn btn-sm" data-act="ttsalva">&#128190; Salva</button>' : '')
       + '<button class="btn btn-p btn-sm" data-act="ttstampa"' + (els.length ? '' : ' disabled') + '>&#128424;&#65039; PDF delle testatine (' + els.length + ')</button>'
