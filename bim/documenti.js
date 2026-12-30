@@ -8,8 +8,8 @@ const eur = v => Number(v || 0).toLocaleString('it-IT', { style: 'currency', cur
 const txt = (k, v, st, ph) => '<input class="fc" data-c="' + k + '" value="' + esc(v === null || v === undefined ? '' : v) + '" placeholder="' + esc(ph || '') + '" style="' + (st || '') + '"' + dis() + '>', corto = (d, n) => esc(d.length > n ? d.slice(0, n) + '…' : d);
 const tutto = () => { const M = U.A.M, C = MD.computo(M), K = EC.conto(C, M); return { M, C, K, Q: EC.quadro(M, K, pub()) }; };
 
-const PAG = [['comp', 'Computo'], ['app', 'Categorie SOA e TOL'], ['inc', 'Categorie, manodopera e sicurezza'], ['np', 'Analisi nuovi prezzi'], ['qe', 'Quadro economico']], base = U.vComputo;
-U.vComputo = function () { const A = U.A, d = A.doc || 'comp'; return '<div class="bim-tabs bim-sotto">' + PAG.map(p => '<button type="button" class="' + (d === p[0] ? 'on' : '') + '" data-b="docEco|' + p[0] + '">' + p[1] + (p[0] === 'np' && np().length ? ' (' + np().length + ')' : '') + '</button>').join('') + '</div>' + (d === 'comp' ? base() + vSicurezza() + vMano() : d === 'app' ? vAppalto() : d === 'inc' ? vIncidenze() : d === 'np' ? vNp() : vQuadro()); };
+const PAG = [['gui', '✨ Che lavori si fanno?'], ['comp', 'Computo'], ['cro', 'Cronoprogramma'], ['app', 'Categorie SOA e TOL'], ['inc', 'Categorie, manodopera e sicurezza'], ['np', 'Analisi nuovi prezzi'], ['qe', 'Quadro economico']], base = U.vComputo;
+U.vComputo = function () { const A = U.A, d = A.doc || 'comp'; return '<div class="bim-tabs bim-sotto">' + PAG.map(p => '<button type="button" class="' + (d === p[0] ? 'on' : '') + '" data-b="docEco|' + p[0] + '">' + p[1] + (p[0] === 'np' && np().length ? ' (' + np().length + ')' : '') + '</button>').join('') + '</div>' + (d === 'gui' ? U.vGuida() : d === 'cro' ? U.vCrono() : d === 'comp' ? base() + vSicurezza() + vMano() : d === 'app' ? vAppalto() : d === 'inc' ? vIncidenze() : d === 'np' ? vNp() : vQuadro()); };
 AZ.docEco = d => { U.A.doc = d; U.disegna(); };
 
 /* ---------- costi della sicurezza e voci a mano ---------- */

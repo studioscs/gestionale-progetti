@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const G = window.BIM_GEO, MD = window.BIM_MOD, DI = window.BIM_DIS, AN = window.BIM_ANN, AB = window.BIM_ABA, PA = window.BIM_PAR, PR = window.BIM_PRO, EX = window.BIM_ESP, FO = window.BIM_FOG, RT = window.BIM_RIT, COL = window.BIM_COL, U = window.BIM_UI, { n2, num, B, AZ, CH } = U, PT = 72 / 25.4, FOGLI = FO.FOGLI, SCALE = [20, 25, 50, 75, 100, 200, 500];
-const eur = v => Number(v || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }), comm = () => byId(S.projects, U.A.pid) || {};
+const eur = v => Number(v || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' }), comm = () => byId(S.projects, U.A.pid) || {};
 U.nomeFile = t => [comm().codice || 'commessa', U.A.riga.nome, t].join('_').replace(/[^\w.-]+/g, '_'); U.testi = () => { const p = comm(), pz = U.A.prezzari.find(x => x.id === U.A.M.prezzario) || {}; return { oggetto: p.oggetto_servizio || p.name || '', committente: p.client || '', comune: p.comune || '', data: fdate(todayISO()), prezzario: pz.nome || '', id: U.A.riga.id, file: U.nomeFile('modello') }; };
 
 /* ---------- i disegni ---------- */

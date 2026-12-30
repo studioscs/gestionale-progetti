@@ -683,7 +683,7 @@ metà giro e il rumore che ne segue nasconderebbe i guasti veri.
 
 Una casa inventata disegnata in PDF e una scansione inventata: riconoscimento,
 misure, computo, libreria, 3D, foto, esportazioni, due persone sullo stesso
-modello, planimetria DOCFA, sola lettura. Circa un minuto. Con
+modello, planimetria DOCFA, lavorazioni con cronoprogramma e interferenze, sola lettura. Circa un minuto. Con
 `SOLO=parola node e2e.js` si lanciano solo le prove di `e2e.js` che la contengono.
 
 ### `mobile.js` — iPad e iPhone
@@ -2011,6 +2011,21 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    parte del computo, e il fascicolo dell'opera (allegato XVI). Tre PDF: PSC, analisi dei
    rischi, fascicolo, anche fra gli elaborati (S.1, S.2, S.3). È una bozza che il
    coordinatore controlla e firma; la planimetria di cantiere va aggiunta.
+   **Che lavori si fanno?** (prima pagina di «Computo»; conti in `lavorazioni.js`, schermata in
+   `guida.js`): si sceglie il tipo di intervento e si spuntano le lavorazioni (79, più quelle
+   che vengono dal disegno); quelle collegate si propongono con il perché. Le quantità vengono
+   dal modello, si limitano a un piano o ai locali scelti, e solo quello che il modello non può
+   sapere si scrive a mano. Con «Crea computo, cronoprogramma e PSC» le voci del prezzario entrano
+   da sole, segnate «proposta» finché non si confermano; poi ogni scelta aggiorna i tre documenti.
+   - *Cronoprogramma* (`crono.js`, schermata in `cantiere.js`, elaborato C.8): fasi dal
+     computo, durate dalla manodopera, tempi di asciugatura, ponteggio montato e smontato,
+     feste nazionali, maltempo, costi mese per mese; tutto si corregge. PDF ed Excel. Nei
+     lavori pubblici anche le fasi del procedimento (allegato I.7, art. 30, D.Lgs. 36/2023).
+   - *Interferenze* (`interferenze.js`, scheda 🦺): lavorazioni negli stessi giorni nella stessa
+     zona, o una sopra l'altra: rischi trasmessi, soluzione proposta (separare nel tempo, nello
+     spazio, proteggere), misure, DPI, chi attua e chi verifica (allegato XV, punto 2.3), più le
+     domande su chi resta nell'edificio, altri cantieri, attrezzature comuni. Non esiste una
+     tabella ufficiale delle incompatibilità: le regole riassumono piani pubblicati.
 9. **Esporta**: IFC4 (con lo stato di ogni elemento), PDF delle tavole quotate e delle sezioni, DXF, Excel delle
    misure, XPWE, PDF del computo e della documentazione fotografica.
 

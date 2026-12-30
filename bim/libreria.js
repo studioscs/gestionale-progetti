@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const G = window.BIM_GEO, MD = window.BIM_MOD, CT = window.BIM_CAT, EX = window.BIM_ESP, U = window.BIM_UI, { n2, num, pulito, B, AZ, CH } = U;
-const eur = v => Number(v || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const eur = v => Number(v || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
 
 /* ---------- il disegno della stratigrafia ---------- */
 const COL = [[/aria/i, '#f4f8fb'], [/lana/i, '#f3d774'], [/polistir|eps|xps|poliuret|sughero/i, '#f7c6a3'], [/fibra di legno/i, '#c99a5b'], [/vetro/i, '#f0e29a'], [/lateri|matton|forat|coppi/i, '#d9835f'], [/pietra/i, '#a9a295'], [/calcestruzzo|cemento|massetto|soletta/i, '#b9bcc0'], [/cartongesso|lastra|gesso/i, '#eceae6'], [/intonaco|malta|rasatura|colla/i, '#d8d2c4'], [/legno|parquet|assito/i, '#c49a6c'], [/barriera|guaina|imperm|freno|bitum/i, '#3f4a55'], [/gres|ceram|piastrell/i, '#9cc0c9'], [/acciaio|metall|lamiera/i, '#7d8a97'], [/linoleum|pvc/i, '#8fae8b'], [/pittura/i, '#cfe0ee']];

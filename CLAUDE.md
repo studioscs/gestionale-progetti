@@ -209,7 +209,8 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   nuovo chiede sempre il pacchetto. Stato di un elemento in `st`: assente =
   esistente, `D` = da demolire (giallo), `N` = nuovo (rosso); misure e tavole
   passano da `MD.vista(M, 'fatto'|'progetto'|'confronto')`. Lavorazioni collegate
-  in `correlate.js`. Campi nuovi nel JSON: i modelli vecchi devono funzionare. Le voci proposte vanno sempre confermate.
+  in `correlate.js`. Campi nuovi nel JSON: i modelli vecchi devono funzionare. Le voci scelte da
+  sole entrano subito nel computo ma restano «proposta» (`pr: 1`) finché una persona non le guarda.
   Mai nel repository prezzari, planimetrie o relazioni vere: nei test solo dati
   inventati.
 - **Balconi del modello**: `piano.docfa.est` (`MD.balconi`), con `st` come gli altri
@@ -311,6 +312,12 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   (`r` risposte, `f` lavorazioni, `sez` testi, `fas` fascicolo; può mancare). Lavorazioni dal
   computo; un rischio tolto è `null`. Il testo segue le risposte finché non lo si corregge; quello
   che non si sa resta «[da completare: …]». I costi vanno sempre in `extra` con `sic: true`.
+- **Che lavori si fanno, cronoprogramma, interferenze** (`bim/lavorazioni.js`, `crono.js`, `interferenze.js` solo
+  conti; `guida.js`, `cantiere.js` schermate): scelte in `M.lavs` (`t` tipi, `s` lavorazioni, `no`, `x` voci tolte),
+  `M.cro`, `M.psc.f` (tempi), `M.psc.int` (decisioni); possono mancare. Fatta la scelta i documenti escono da soli
+  (`U.autoVoci`) e si correggono dopo: una correzione della persona non si sovrascrive mai, una voce tolta non torna.
+  La somma delle fasi e quella dei mesi devono sempre dare il totale del computo; i costi della sicurezza a parte.
+  Una lavorazione già nel disegno (`pari`) non si conta due volte. Mai dire che le incompatibilità sono di legge.
 - **Planimetria DOCFA** (scheda `docfa`): `bim/docfa.js` (regole e DXF) e
   `bim/catasto.js` (schermate). DXF R12 di sole linee, cerchi, archi e testi. Prima di
   generare si chiede **sempre** se cambiare i nomi dei locali; i nomi del Docfa
