@@ -842,10 +842,11 @@ ore, per non contarla due volte.
 Sotto, «Chi ci ha lavorato e quanto rende» dice per ogni persona quota di
 guadagno, tempo, costo e **resa al mese** (quota ÷ mesi): metà e metà della
 stessa disciplina, uno in un mese e l'altro in due, il primo rende il doppio.
-Finché in una squadra **mancano le percentuali** se ne usa una **proposta** dal tempo:
-i mesi di ognuno per il suo **orario** (Utenti › Modifica, 100 = tempo pieno, 50 =
-part-time a metà; un mese al 50% vale mezzo mese), mai lo stipendio. Il contratto di
-un esterno si traduce in mesi con il costo medio di un mese della squadra. **A lavoro
+Finché in una squadra **mancano le percentuali** se ne usa una **proposta**, sempre
+modificabile: **15% al responsabile di commessa** e il resto in parti uguali fra gli
+altri, esterni compresi (parti uguali se il responsabile di commessa non è in quella
+squadra). Non dipende da mesi, orario o stipendio. L'**orario** (Utenti › Modifica,
+100 = tempo pieno, 50 = part-time a metà) serve alla resa al mese. **A lavoro
 finito le percentuali sono obbligatorie** e devono fare 100%: si confermano o si
 correggono in «Verifica i costi finali», o tutte insieme da Rendimento ›
 «Inserisci le percentuali». La commessa si completa lo stesso, ma resta segnata

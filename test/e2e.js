@@ -4212,9 +4212,9 @@ function launchOpts(){
     must(g.fin.join()==='6000'&&g.tutte.join()==='6000,5000'&&!g.y26.length&&g.anno.join()==='6000','terminate/anno: '+JSON.stringify(g));
     must(Math.abs(g.y25.costo-24000)<60,'costo di un anno di stipendio: '+g.y25.costo);
   });
-  await t('percentuali: proposta dai mesi pieni (part-time compreso), obbligatorie a lavoro finito per il Rendimento',async()=>{
-    const g=await p.evaluate(async()=>{ const v=(...x)=>{ const r=partiSquadra(x); return [r.parti.map(y=>Math.round(y*1000)/10).join(),r.calcolata,r.provvisoria,r.daScrivere].map(y=>y===true?1:y===false?0:y).join('|'); }, i=(pieni,costo,percentuale)=>({pieni,costo,percentuale});
-      const r={ solo:v(i(1,2000)), scritte:v(i(1,2000,70),i(1,2000,30)), sbagliate:v(i(1,2000,50),i(1,2000,30)), paga:v(i(1,3000),i(1,2000)), part:v(i(1,2000),i(.5,1000)), est:v(i(1,3000),{esterno:true,costo:1000}), una:v(i(1,3000,40),i(1,1000),i(1,2000)), senzaT:v(i(1,2000),i(0,0)), nulla:v(i(0,0),i(0,0)) };
+  await t('percentuali: proposta 15% al responsabile di commessa e il resto uguale, obbligatorie a lavoro finito per il Rendimento',async()=>{
+    const g=await p.evaluate(async()=>{ const v=(...x)=>{ const r=partiSquadra(x); return [r.parti.map(y=>Math.round(y*1000)/10).join(),r.calcolata,r.daScrivere].map(y=>y===true?1:y===false?0:y).join('|'); }, i=(percentuale,capo,doppio)=>({percentuale,capo,doppio}), e={esterno:true};
+      const r={ solo:v(i()), scritte:v(i(70),i(30)), sbagliate:v(i(50),i(30)), capo:v(i(null,true),i()), tre:v(i(null,true),i(),e), senzaCapo:v(i(),i(),e), una:v(i(null,true),i(40),i()), capoSolo:v(i(null,true),i(40)), poco:v(i(null,true),i(90),i()), doppio:v(i(null,true),i(null,true,true),i()) };
       const {pid,a,b}=__REN, dd=S.disc.filter(d=>d.project_id===pid&&d.disciplina==='architettonica'), mio=()=>rendimento({}).persone.filter(x=>x.righe.some(y=>y.pid===pid)).length;
       for(const d of dd) await SB.from('commessa_discipline_costi').update({percentuale:null}).eq('assegnazione_id',d.id);
       await SB.from('profili_costi').update({orario_pct:50}).eq('profile_id',b);
@@ -4224,10 +4224,12 @@ function launchOpts(){
       goProject(pid,'ore'); r.t=el('conto-persone').textContent; r.av=!!document.querySelector('.av-perc [data-percento]'); r.resa=[...document.querySelectorAll('#conto-squadre table tbody tr')].slice(0,2).map(x=>x.children[7].textContent).join('|')+' '+resaDi(3000,2000)+' '+resaDi(0,5);
       apriDisciplina(pid,'architettonica'); r.ph=[...document.querySelectorAll('#mdi-body [data-k="percentuale"]')].map(x=>x.placeholder).join(); r.pt=/part-time al 50%/.test(el('mdi-body').textContent);
       document.querySelector('[data-dsowner]').click(); r.ow=DS.righe.some(x=>x.profile_id===terzo)&&!document.querySelector('[data-dsowner]'); closeM('m-disc');
+      const pr=byId(S.projects,pid); pr.owner_id=a; r.q15=propostaQuote(percDaScrivere(pid)[0]).join('|'); apriDisciplina(pid,'architettonica'); r.ph15=DS.righe.map((x,n)=>(x.profile_id===a?'capo ':'')+document.querySelector('[data-dsi="'+n+'"][data-k="percentuale"]').placeholder).join(); r.tx15=/15% al responsabile di commessa/.test(el('mdi-calc').textContent); closeM('m-disc'); pr.owner_id=terzo;
       go('rendimento'); r.pag=/REN_01/.test(el('rd-perc').textContent); return r; });
-    const att={solo:'100|0|0|0',scritte:'70,30|0|0|0',sbagliate:'62.5,37.5|0|0|1',paga:'50,50|1|0|1',part:'66.7,33.3|1|0|1',est:'75,25|1|0|1',una:'40,30,30|1|0|1',senzaT:'100,0|1|1|1',nulla:'50,50|1|1|1'};
+    const att={solo:'100|0|0',scritte:'70,30|0|0',sbagliate:'62.5,37.5|0|1',capo:'15,85|1|1',tre:'15,42.5,42.5|1|1',senzaCapo:'33.3,33.3,33.3|1|1',una:'15,40,45|1|1',capoSolo:'60,40|1|1',poco:'10,90,0|1|1',doppio:'15,0,85|1|1'};
     Object.keys(att).forEach(k=>must(g[k]===att[k],k+': '+g[k]));
     must(g.rr==='6000,2000,6000,true 6000,4000,6000,true','righe: '+g.rr); must(!g.fuori&&g.att===1&&g.nPq===1&&g.av&&g.pag,'resta nel rendimento: '+JSON.stringify(g)); must(g.ph==='50 %,50 %'&&g.pt,'finestra: '+g.ph);
+    must(['15|85','85|15'].includes(g.q15)&&/capo 15 %/.test(g.ph15)&&/85 %/.test(g.ph15)&&g.tx15,'proposta 15%: '+g.q15+' '+g.ph15);
     must(/Responsabile di commessa/.test(g.t)&&/non è in nessuna squadra/.test(g.t)&&g.ow,'responsabile di commessa'); must(/33,3%\|66,7% 150 null/.test(g.resa),'rendimento costo/quota: '+g.resa);
     /* l'elenco unico: proposta, totale, spunta, salvataggio */
     await p.click('#rd-perc [data-percento]'); await p.waitForSelector('#m-perc.show'); await p.click('#mpq-ok'); must(await p.isVisible('#m-perc.show'),'salva senza conferma');

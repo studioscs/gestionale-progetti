@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.1';
+const VERSIONE = '2026.12.30.2';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -9423,38 +9423,33 @@ function disciplinePanel(pid, anno) {
 /* ===========================================================================
    CHI HA PRODOTTO QUANTO
    Due numeri diversi, da non confondere:
-     - la PERCENTUALE (scritta; finche' manca, proposta dal tempo) divide il guadagno della disciplina fra chi ci ha
+     - la PERCENTUALE (scritta; finche' manca, proposta: 15% al responsabile di commessa) divide il guadagno della disciplina fra chi ci ha
        lavorato. Serve solo se si e' in piu' d'uno: da soli vale 100%;
      - il TEMPO (mesi) fa il costo, sempre.
    Meta' e meta' della stessa disciplina, uno in un mese e l'altro in due: lo
    stesso guadagno, ma il primo rende il doppio.
    =========================================================================== */
-/* Quanto lavoro ha messo ognuno, in mesi PIENI: mesi x orario (un mese al 50%
-   vale mezzo mese). Mai lo stipendio: chi e' pagato meno non ha fatto meno. Il
-   contratto di un esterno si traduce in mesi con il costo medio di un mese pieno
-   della squadra. Serve solo a proporre le percentuali. */
-function valoriSquadra(squadra) {
-  if (squadra.every(x => x.esterno)) return squadra.map(x => Number(x.costo) || 0);
-  const noti = squadra.filter(x => !x.esterno && !x.manca && Number(x.pieni) > 0 && Number(x.costo) > 0), som = q => noti.reduce((t, x) => t + Number(x[q]), 0);
-  const mese = noti.length ? som('costo') / som('pieni') : 0;
-  return squadra.map(x => x.esterno ? (mese ? (Number(x.costo) || 0) / mese : 0) : Number(x.pieni) || 0);
-}
+/* La proposta dello studio: 15% al responsabile di commessa, se e' in squadra, e
+   il resto in parti uguali fra gli altri, esterni compresi; senza di lui, parti
+   uguali. E' solo un punto di partenza: vale quello che si scrive. */
+const QUOTA_CAPO = 15;
+const propostaTesto = squadra => squadra.some(x => x.capo) ? QUOTA_CAPO + '% al responsabile di commessa, il resto in parti uguali' : 'parti uguali, perché il responsabile di commessa non è in questa squadra';
 /* Le quote (0-1) di una squadra: valgono le percentuali scritte. Chi non ce l'ha
-   prende la sua parte di quello che resta in proporzione ai mesi pieni: la quota
-   e' «calcolata», cioe' solo una proposta. Se di qualcuno non si sa nemmeno il
-   tempo o il contratto e' «provvisoria». A lavoro finito le percentuali vanno
-   scritte tutte e fare 100: finche' non e' cosi' «daScrivere» e' vero e la
-   squadra non entra nel Rendimento. */
+   prende la sua parte di quello che resta secondo la proposta: la quota e'
+   «calcolata». Non dipende da tempo, orario o stipendio. A lavoro finito le
+   percentuali vanno scritte tutte e fare 100: finche' non e' cosi' «daScrivere»
+   e' vero e la squadra non entra nel Rendimento. */
 function partiSquadra(squadra) {
   const n = squadra.length, num = v => v === '' || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v);
-  if (n < 2) return { parti: squadra.map(() => 1), calcolata: false, provvisoria: false, daScrivere: false };
-  const pp = squadra.map(x => num(x.percentuale)), vv = valoriSquadra(squadra), vuoti = pp.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
-  const scritto = pp.reduce((a, v) => a + (v || 0), 0), resto = vuoti.length === n ? 100 : Math.max(0, 100 - scritto), tv = vuoti.reduce((a, i) => a + vv[i], 0);
-  let pesi = pp.map((v, i) => v !== null ? v : resto * (tv > 0 ? vv[i] / tv : 1 / vuoti.length));
+  if (n < 2) return { parti: squadra.map(() => 1), calcolata: false, daScrivere: false };
+  const pp = squadra.map(x => num(x.percentuale)), vuoti = pp.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
+  const scritto = pp.reduce((a, v) => a + (v || 0), 0), resto = Math.max(0, 100 - scritto);
+  const capo = vuoti.find(i => squadra[i].capo && !squadra[i].doppio), altri = vuoti.filter(i => i !== capo && !squadra[i].doppio);
+  const alCapo = capo === undefined ? 0 : altri.length ? Math.min(QUOTA_CAPO, resto) : resto;
+  let pesi = pp.map((v, i) => v !== null ? v : i === capo ? alCapo : altri.includes(i) ? (resto - alCapo) / altri.length : 0);
   let tot = pesi.reduce((a, v) => a + v, 0);
   if (!(tot > 0)) { pesi = squadra.map(() => 1); tot = n; }
-  return { parti: pesi.map(v => v / tot), calcolata: vuoti.length > 0, provvisoria: vuoti.some(i => !vv[i] && !squadra[i].doppio),
-    daScrivere: vuoti.length > 0 || Math.abs(scritto - 100) > 0.05 };
+  return { parti: pesi.map(v => v / tot), calcolata: vuoti.length > 0, daScrivere: vuoti.length > 0 || Math.abs(scritto - 100) > 0.05 };
 }
 /* Una disciplina e' finita quando lo sono tutte le sue fasi; se non ha fasi
    sue, quando e' completata la commessa. La data e' quella dell'ultima fase. */
@@ -9468,14 +9463,13 @@ function finitaDisciplina(pid, k) {
 /* Chi si divide che cosa, in una disciplina: ogni fase con squadra propria
    divide i suoi scaglioni, la squadra della disciplina tutto il resto */
 function gruppiSquadra(pid, k, aa, ricavo, anno) {
+  const owner = (byId(S.projects, pid) || {}).owner_id;
   const valori = (membri, tempi, daSquadra) => membri.map((a, i) => { const c = costiAssegnato(a), base = { percentuale: c.percentuale };
-    if (a.esterno) return Object.assign(base, { esterno: true, costo: c.costo_contratto });
+    if (a.esterno) return Object.assign(base, { esterno: true });
+    /* la stessa persona scritta due volte: la sua parte si conta una volta */
+    base.capo = !!owner && a.profile_id === owner; base.doppio = !!a.profile_id && membri.findIndex(b => b.profile_id === a.profile_id) < i;
     const t = tempi(a), o = a.profile_id ? orarioDi(a.profile_id, dataDisciplina(pid, k)) : 1;
-    if (t.length || !daSquadra) { /* la stessa persona scritta due volte: i tempi delle fasi si contano una volta */
-      if (a.profile_id && membri.findIndex(b => b.profile_id === a.profile_id) < i) return Object.assign(base, { pieni: 0, doppio: true });
-      const x = costoTempi(t); return Object.assign(base, { pieni: x.mesi * o, costo: x.costo, manca: x.manca }); }
-    const mesi = Number(c.mesi) || 0, m = mesi && a.profile_id ? costoMensile(a.profile_id, dataDisciplina(pid, k)) : null;
-    return Object.assign(base, { pieni: mesi * o, costo: m ? r2(mesi * m.importo) : 0, manca: !m }); });
+    return Object.assign(base, { pieni: t.length || !daSquadra ? (base.doppio ? 0 : costoTempi(t).mesi * o) : (Number(c.mesi) || 0) * o }); });
   const tempi = a => tempiPersona(pid, k, a.profile_id || undefined);
   const out = fasiConSquadra(pid, k).map(f => { const membri = squadraFase(f.id); return { f, membri, soldi: k ? ricavoFase(f, anno) : 0, valori: valori(membri, a => tempi(a).filter(y => y.f.id === f.id), false) }; });
   const membri = aa.filter(a => !a.soloFasi);
@@ -9493,16 +9487,16 @@ function righeSquadre(pid, ricavi, anno) {
     /* il guadagno delle fasi con squadra propria va a quella squadra, il resto
        a quella della disciplina; poi una riga sola per persona */
     const chiave = a => a.profile_id ? 'u' + a.profile_id : a.esterno ? 'e' + a.esterno.trim().toLowerCase() : a.id;
-    const quote = {}, parteBase = {}; let provvisoria = false, calcolata = false, daScrivere = false;
+    const quote = {}, parteBase = {}; let calcolata = false, daScrivere = false;
     gruppiSquadra(pid, k, aa, ricavo, anno).forEach(g => { if (!g.membri.length) return;
       const x = partiSquadra(g.valori);
-      if (g.soldi || (g.base && !ricavo)) { provvisoria = provvisoria || x.provvisoria; calcolata = calcolata || x.calcolata; }
+      if (g.soldi || (g.base && !ricavo)) calcolata = calcolata || x.calcolata;
       if (g.soldi) daScrivere = daScrivere || x.daScrivere;
       g.membri.forEach((a, i) => { const c = chiave(a); quote[c] = (quote[c] || 0) + g.soldi * x.parti[i]; if (g.base) parteBase[c] = (parteBase[c] || 0) + x.parti[i]; }); });
     const persone = Array.from(new Set(aa.map(chiave)));
     persone.forEach(q => { const rr = aa.filter(a => chiave(a) === q), cc = rr.map(a => costoAssegnato(a, anno)), som = n => r2(cc.reduce((t, c) => t + c[n], 0));
       const mesi = som('mesi'), quota = r2(quote[q] || 0);
-      out.push({ pid, k, a: rr[0], uid: rr[0].profile_id || null, nome: nomeAssegnato(rr[0]), squadra: persone.length, parte: ricavo ? quota / ricavo : parteBase[q] || 0, provvisoria, calcolata, daScrivere,
+      out.push({ pid, k, a: rr[0], uid: rr[0].profile_id || null, nome: nomeAssegnato(rr[0]), squadra: persone.length, parte: ricavo ? quota / ricavo : parteBase[q] || 0, calcolata, daScrivere,
         ricavo, quota, mesi, costo: som('costo'), manca: cc.some(c => c.manca), senzaTempo: cc.some(c => c.senzaTempo),
         alMese: mesi ? r2(quota / (mesi * (rr[0].profile_id ? orarioDi(rr[0].profile_id, dataDisciplina(pid, k)) : 1))) : null, finita: fin.finita, data: fin.data }); });
   });
@@ -9515,7 +9509,7 @@ const pctParte = x => (Math.round(x.parte * 1000) / 10).toString().replace('.', 
 const resaDi = (costo, quota) => costo > 0 && quota > 0 ? costo / quota * 100 : null;
 const resaTesto = v => v === null ? '—' : '<b style="color:' + (v > 100 ? 'var(--red)' : 'var(--grn)') + '">' + (Math.round(v * 10) / 10).toLocaleString('it-IT') + '%</b>';
 const resaRiga = x => costoNoto(x) ? resaTesto(resaDi(x.costo, x.quota)) : '—';
-const notaParte = x => x.provvisoria ? '<div>' + daDire('manca un tempo o un contratto') + '</div>' : x.daScrivere && x.finita ? '<div>' + daDire('percentuale da inserire') + '</div>' : x.calcolata ? '<div style="font-size:11px;color:var(--mut)">proposta dal tempo</div>' : '';
+const notaParte = x => x.daScrivere && x.finita ? '<div>' + daDire('percentuale da inserire') + '</div>' : x.calcolata ? '<div style="font-size:11px;color:var(--mut)">proposta</div>' : '';
 const mesiTesto = m => String(r2(m)).replace('.', ',') + (Number(m) === 1 ? ' mese' : ' mesi');
 const tdE = v => '<td style="text-align:right">' + v + '</td>';
 const tdMargine = v => tdE('<b style="color:' + (v < 0 ? 'var(--red)' : 'var(--grn)') + '">' + feuro(v) + '</b>');
@@ -9550,7 +9544,7 @@ function squadrePanel(pid, anno) {
   const top = {};
   rr.forEach(x => { if (x.alMese && !x.calcolata && x.squadra > 1 && rr.filter(y => y.k === x.k && y.alMese).length > 1
     && (!top[x.k] || x.alMese > top[x.k])) top[x.k] = x.alMese; });
-  const incerte = rr.some(x => x.provvisoria), calcolate = rr.some(x => x.calcolata);
+  const calcolate = rr.some(x => x.calcolata);
   return '<div class="card mb16" id="conto-squadre"><div class="card-h"><span class="card-t">Chi ci ha lavorato e quanto rende' + delAnno(anno) + '</span>'
     + '<button class="btn btn-xs" data-page2="rendimento">Rendimento di tutti</button></div>'
     + '<div class="tw"><table class="tsm"><thead><tr><th>Disciplina</th><th>Chi</th><th style="text-align:right">Parte del lavoro</th>'
@@ -9564,8 +9558,7 @@ function squadrePanel(pid, anno) {
           + tdE(x.alMese ? feuro(x.alMese) + (top[x.k] === x.alMese ? '<div style="font-size:11px;color:var(--grn)">la resa più alta</div>' : '') : '—') + '</tr>'; }).join('')
     + '</tbody></table></div><div class="hint" style="margin-top:8px">La <b>parte del lavoro</b> divide il guadagno della disciplina; il <b>tempo</b> fa il costo. '
     + 'Il <b>rendimento</b> è il costo diviso la quota di guadagno: più è basso meglio è, sopra 100% si è in perdita. «Rende al mese» è la quota di guadagno divisa per i mesi lavorati: a parità di quota, chi ci mette meno rende di più.'
-    + (calcolate ? ' Dove la percentuale non è scritta è solo una <b>proposta</b>: i mesi di ognuno, contando il part-time, sul totale della squadra. A lavoro finito vanno scritte quelle vere, altrimenti la squadra non entra nel Rendimento.' : '')
-    + (incerte ? ' Dove <b>manca un tempo o un contratto</b> la divisione è provvisoria: chi non ce l’ha per ora non prende niente.' : '') + '</div>' + quotePersone(pid, rr, anno) + '</div>';
+    + (calcolate ? ' Dove la percentuale non è scritta è solo una <b>proposta</b>: ' + QUOTA_CAPO + '% al responsabile di commessa e il resto in parti uguali. A lavoro finito vanno scritte quelle vere, altrimenti la squadra non entra nel Rendimento.' : '') + '</div>' + quotePersone(pid, rr, anno) + '</div>';
 }
 
 /* ===========================================================================
@@ -9755,13 +9748,12 @@ function avvisoPercentuali(pid) {
     + '. Finché mancano, questi lavori non entrano nel Rendimento.' + (isAd() ? ' <button class="btn btn-xs" data-percento="' + pid + '">Inserisci le percentuali</button>' : '') + '</div>';
 }
 /* I valori di partenza dei campi: quelli scritti se tornano, altrimenti la
-   proposta in numeri interi che fanno 100; vuoti se manca il tempo di qualcuno */
+   proposta, al centesimo e che fa 100 */
 function propostaQuote(g) {
   if (!g.x.daScrivere) return g.valori.map(v => numIt(v.percentuale));
-  if (g.x.provvisoria) return g.valori.map(v => v.percentuale === null || v.percentuale === undefined || v.percentuale === '' ? '' : numIt(v.percentuale));
-  const q = g.x.parti.map(v => v * 100), n = q.map(Math.floor); let resto = 100 - n.reduce((a, v) => a + v, 0);
+  const q = g.x.parti.map(v => r2(v * 10000)), n = q.map(Math.floor); let resto = 10000 - n.reduce((a, v) => a + v, 0);
   q.map((v, i) => [v - n[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(x => { if (resto > 0) { n[x[1]]++; resto--; } });
-  return n.map(String);
+  return n.map(v => numIt(v / 100));
 }
 const preparaQuote = gg => gg.map(g => Object.assign(g, { vals: propostaQuote(g), si: false }));
 const numQuota = t => { t = String(t).trim().replace('%', '').replace(',', '.'); const n = t === '' ? null : Number(t); return n === null || isNaN(n) || n < 0 || n > 100 ? null : r2(n); };
@@ -9773,7 +9765,7 @@ function quoteHtml(gg, elenco) {
       + '<div class="row" style="gap:14px;flex-wrap:wrap">' + g.membri.map((a, i) => { const v = g.valori[i];
           return '<label style="font-size:13px;display:flex;align-items:center;gap:6px">' + esc(nomeAssegnato(a)) + ' <input class="fc" type="text" inputmode="decimal" style="width:70px;text-align:right" data-pq="' + n + '" data-pi="' + i + '" value="' + g.vals[i] + '" placeholder="%"> %'
             + '<span style="font-size:11px;color:var(--mut)">' + (v.esterno ? 'a contratto' : v.doppio ? '' : v.pieni ? mesiTesto(v.pieni) + ' a tempo pieno' : 'tempo non scritto') + '</span></label>'; }).join('') + '</div>'
-      + (g.x.daScrivere ? '<div style="font-size:11.5px;color:var(--mut);margin-top:6px">' + (g.x.provvisoria ? 'Manca il tempo o il contratto di qualcuno: qui non c’è una proposta.' : 'Proposta dal tempo: correggila se qualcuno ha fatto di più o di meno.') + '</div>' : '')
+      + (g.x.daScrivere ? '<div style="font-size:11.5px;color:var(--mut);margin-top:6px">' + 'Proposta: ' + propostaTesto(g.valori) + '. Correggila se qualcuno ha fatto di più o di meno.' + '</div>' : '')
       + (elenco ? '<label style="font-size:13px;display:inline-flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" data-pqsi="' + n + '"> Confermo queste percentuali</label>' : '') + '</div></div>').join('');
 }
 function scriviQuota(gg, e, box) {
@@ -9797,7 +9789,7 @@ function apriPercentuali(pid) {
   if (!isAd()) return;
   PQ = preparaQuote((pid ? [pid] : S.projects.map(p => p.id)).reduce((a, id) => a.concat(percDaScrivere(id)), []));
   if (!PQ.length) return toast('Nessuna percentuale da inserire', 'success');
-  el('mpq-body').innerHTML = '<div class="ibox" style="margin-bottom:12px">Per ogni lavoro finito scrivi <b>quanta parte ha fatto ciascuno</b>: insieme devono fare 100%. I numeri già scritti sono una proposta dal tempo, contando il part-time. Si salvano solo i lavori con la spunta «Confermo».</div>' + quoteHtml(PQ, true);
+  el('mpq-body').innerHTML = '<div class="ibox" style="margin-bottom:12px">Per ogni lavoro finito scrivi <b>quanta parte ha fatto ciascuno</b>: insieme devono fare 100%. I numeri già scritti sono una proposta, ' + QUOTA_CAPO + '% al responsabile di commessa e il resto in parti uguali: cambiali come serve. Si salvano solo i lavori con la spunta «Confermo».</div>' + quoteHtml(PQ, true);
   openM('m-perc');
 }
 async function salvaPercentuali() {
@@ -10295,13 +10287,15 @@ const orarioDS = x => x.profile_id && x.tipo !== 'esterno' ? orarioDi(x.profile_
 const senzaTempoDisc = x => x.tipo !== 'esterno' && !!x.profile_id && !(mesiRigaDisc(x) > 0);
 /* Il responsabile di commessa, se in questa squadra non c'e' */
 const respFuoriDS = () => { const ow = (byId(S.projects, DS.pid) || {}).owner_id; return ow && !DS.righe.some(x => x.tipo !== 'esterno' && x.profile_id === ow) ? ow : null; };
+/* La squadra aperta nella finestra, come la vuole partiSquadra */
+const valoriDS = () => { const owner = (byId(S.projects, DS.pid) || {}).owner_id, int = x => x.tipo !== 'esterno' && x.profile_id;
+  return DS.righe.map((x, i) => ({ percentuale: x.percentuale, esterno: x.tipo === 'esterno', capo: !!owner && int(x) === owner, doppio: !!int(x) && DS.righe.findIndex(y => int(y) === x.profile_id) < i })); };
 function totaliDisciplina() {
   const box = el('mdi-tot'); if (!box) return;
   const perc = r2(DS.righe.reduce((a, x) => a + (Number(x.percentuale) || 0), 0));
   const costo = r2(DS.righe.reduce((a, x) => a + costoRigaDisc(x).costo, 0));
   const ric = ricavoDS();
-  const squadra = DS.righe.length > 1, { parti, calcolata } = partiSquadra(DS.righe.map((x, i) => { const c = costoRigaDisc(x), mesi = mesiRigaDisc(x);
-    return { percentuale: x.percentuale, esterno: x.tipo === 'esterno', costo: c.costo, pieni: mesi * orarioDS(x), manca: !!mesi && !c.costo, doppio: !!x.profile_id && !mesi && DS.righe.findIndex(y => y.tipo !== 'esterno' && y.profile_id === x.profile_id) < i }; }));
+  const squadra = DS.righe.length > 1, { parti, calcolata } = partiSquadra(valoriDS());
   const vuota = x => x.percentuale === '' || x.percentuale === null
   const senza = DS.righe.filter(senzaTempoDisc);
   DS.righe.forEach((x, i) => { const s = el('mdi-c-' + i); if (!s) return;
@@ -10323,7 +10317,7 @@ function totaliDisciplina() {
         ric ? Math.max(0, (ric - costo) / ric * 100) : 0, ric - costo < 0 ? 'var(--red)' : 'var(--grn)') + '</div>'
     + (senza.length ? '<div class="wbox" style="font-size:12.5px">Il costo non è completo: manca il tempo di <b>'
         + senza.map(x => esc(un(x.profile_id))).join('</b>, <b>') + '</b>.</div>' : '')
-    + (calcolata ? '<div class="hint" id="mdi-calc">Nei campi vuoti, in grigio, c’è una <b>proposta</b> dal tempo di ognuno, contando il part-time. A lavoro finito vanno scritte le percentuali vere: quanto ha fatto ciascuno.</div>' : '')
+    + (calcolata ? '<div class="hint" id="mdi-calc">Nei campi vuoti, in grigio, c’è una <b>proposta</b>: ' + propostaTesto(valoriDS()) + '. Scrivi un numero e vale quello. A lavoro finito vanno scritte le percentuali vere: quanto ha fatto ciascuno.</div>' : '')
     + (squadra && perc && (calcolata ? perc > 100.05 : Math.abs(perc - 100) > 0.05) ? '<div class="wbox" style="font-size:12.5px">Le percentuali sommano <b>' + perc + '%</b>: dovrebbero fare 100%.</div>' : '');
 }
 function disegnaDisciplina() {
@@ -19856,7 +19850,7 @@ function costiUtenteHtml(uid) {
       + 'lavorati e il costo si calcola da qui; se è vuoto si usa il costo orario × ' + Number(STUDIO.oreGiorno || 8) + ' ore × ' + GIORNI_MESE + ' giorni.</div></div>'
     + '<div class="fg"><label class="fl" for="mu-co">Orario di lavoro, % del tempo pieno</label>'
       + '<input type="number" class="fc" id="mu-co" step="1" min="1" max="100" value="' + (attuale && Number(attuale.orario_pct) > 0 ? Number(attuale.orario_pct) : 100) + '">'
-      + '<div class="hint"><b>100</b> = tempo pieno, <b>50</b> = part-time a metà. Lo stipendio qui sopra resta quello vero del part-time. Serve a proporre quanto ha fatto ciascuno in una squadra: un mese al 50% vale mezzo mese.</div></div>'
+      + '<div class="hint"><b>100</b> = tempo pieno, <b>50</b> = part-time a metà. Lo stipendio qui sopra resta quello vero del part-time. Un mese al 50% vale mezzo mese a tempo pieno quando si guarda quanto rende al mese.</div></div>'
     + '<div class="hint">Il costo lordo è quello che la commessa paga: retribuzione più oneri. '
       + 'Cambiandolo si apre un nuovo periodo e il precedente si chiude da solo: le ore già registrate '
       + 'restano valorizzate alla tariffa di allora. <b>Il lavoro precedente a «In vigore dal» conta '
