@@ -279,6 +279,15 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
 - **Travi e cordoli** (`bim/strutture.js` solo conti, `travi.js` schermate): `piano.travi` (può
   mancare) = cordolo `{muro}`, architrave `{ap}` o trave `{a, b}`, con `st` come i muri. Posizione e
   quantità solo da `MD.postoTrave` / `MD.misuraTrave`. Le dimensioni proposte non sono un calcolo.
+- **Forme, bordo del solaio, raccordi** (`bim/forme.js`, `muri.js` solo conti; `modella.js`
+  schermate): `piano.forme` = `{id, p, t, b, i, col, pac, st, tg, vuo}` con una quota sopra e una sotto
+  per spigolo (dal pavimento del piano), `piano.bor` = bordo del solaio a mano; possono mancare. `tg` =
+  elementi tagliati (anche `solaio`, `tetto`): le misure tolgono il volume. Contorni sempre con
+  `FR.spigolo/allunga/aggiungi/togli` (tornano null se si incrocia). Lo strumento premuto con un elemento
+  scelto ne prende le proprietà (`U.prendiP`); solo muri, vani, pilastri, travi, scale e forme.
+- **Colori delle tavole** (`bim/colori.js` solo conti, `tinte.js` tavolozza): `M.sti` (può mancare), per tutti
+  o per un disegno; cambia solo i colori, mai forme o misure, e mai il giallo e il rosso del raffronto. Nel
+  caricamento la domanda è il colore **nelle tavole**: quello del file si riconosce da solo.
 - **Tavole e scale** (`bim/foglio.js` solo conti): foglio `auto` = su misura; di partenza 1:100
   l'architettonico e 1:10 i particolari; la scala di un solo disegno sta in `M.tav.sc[chiave]`.
 - **Ritocchi** (`bim/ritocchi.js` solo conti): `M.rit[chiave]` (può mancare) cambia solo il disegno

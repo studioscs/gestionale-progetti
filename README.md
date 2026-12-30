@@ -1774,9 +1774,9 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
 1. **Carica pianta**: PDF del CAD, DXF (si scelgono gli strati; i DWG vanno
    salvati prima in DXF), planimetria catastale (anche scansione) o foto. Si dice
    che cosa c'è sul disegno: **stato di fatto**, **progetto con rossi e gialli**,
-   **stato futuro**, **pianta della copertura**. Il colore dei muri si sceglie uno
-   alla volta (nero, grigio, rosso carminio); se di quel colore non c'è niente si
-   torna al precedente, e prima di creare un piano senza muri si chiede. Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
+   **stato futuro**, **pianta della copertura**. Si sceglie il colore dei
+   muri **nelle tavole** (nero, grigio, rosso); quello del file si riconosce da
+   solo, e solo se sbaglia si indica in «Non ha trovato i muri giusti?». Trova le piante sulla pagina, i muri, le porte, le finestre e i nomi
    dei locali se sono testo. La scala si legge dal disegno o dalla cornice della
    visura, altrimenti è presunta (1:200 per il catasto) e va controllata con
    «Correggi con una misura nota». Più piante diventano più piani sovrapposti.
@@ -2031,6 +2031,35 @@ la libreria, **non** i file dell'archivio (foto, disegni, prezzari, tavole caric
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
 `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
 `altezze`, `pile`, `vista3d`, `importa`, `stampe`, `stile.css`.
+
+### Modellare: solai, forme, raccordi, copia proprietà
+
+Comandi della pianta (`bim/modella.js` schermate, `muri.js` e `forme.js` solo conti):
+
+- **Bordo del solaio** (senza niente di scelto → «▱ Bordo del solaio»): cerchi
+  sugli spigoli, barre blu sui lati, + verde per uno spigolo nuovo. Tirando un
+  lato il solaio si allunga da quella parte, anche fuori dai muri. Sta in
+  `piano.bor`; senza, il solaio segue il filo dei muri. Lo stesso vale per
+  balconi, zone di solaio ad altezza diversa e forme; nel 3D ci sono le frecce.
+- **Forma libera** ⬟ e **Riempi uno spazio** 🪣 (`piano.forme`): un contorno
+  qualsiasi con una quota sopra e una sotto per ogni spigolo, e punti interni
+  per gobbe e avvallamenti. Ha sigla (X1), volume, fianchi, pacchetto e prezzi, colore
+  e stato. Si modifica in pianta, nel 3D, nei prospetti e nelle sezioni.
+- **Tagli**: la forma può tagliare muri, solaio, tetto e altri elementi (`tg`),
+  anche senza vedersi (`vuo`); oppure si fa scavare da loro, o si unisce a
+  un'altra. 🔪 taglia con una linea muri, balconi, zone e forme.
+- **Raccorda** ⌐: due clic e i muri si incontrano in un angolo; in fila
+  diventano uno solo; «Raccorda tutti» chiude gli angoli aperti entro 35 cm.
+- **Copia proprietà**: scelto un elemento, il suo strumento ne disegna uno uguale;
+  con 💧 si danno le stesse proprietà ad altri. **Modifica**: sposta, copia,
+  specchia, ruota, moltiplica, muro parallelo.
+
+### Colori delle tavole
+
+In «Disegno», senza niente di scelto: **muri neri, grigi o rossi** con un clic,
+e una tavolozza per tutto il resto, per tutti i disegni o per uno solo
+(`M.sti`, `bim/colori.js`, `tinte.js`). Il colore dei muri si può scegliere già quando si
+carica la pianta. Nel raffronto giallo e rosso restano sempre.
 
 ### Planimetria per il DOCFA (scheda «Docfa» della commessa)
 
