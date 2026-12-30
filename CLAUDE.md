@@ -247,6 +247,14 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
   anteprima = `svgTestatina(…, elaborato)`. La relazione dice solo quello che il
   modello sa: il resto è «[da completare: …]», mai testo inventato o conformità date
   per certe. Nelle testatine gli elaborati del modello hanno `mod`: gli altri non si toccano.
+- **Tipo di pratica** (`bim/pratica.js` solo conti e testi): risposte in `M.rel.pra` (può mancare =
+  illustrativa di sempre); valgono solo quelle alle domande che si fanno adesso (`vive`). Il titolo è una
+  proposta: entra nella relazione solo se confermato (`tit`), come la dichiarazione di tolleranze (`dich`), e
+  la conferma cade se la risposta la cambia (`rispondi`). Oltre la tolleranza non si dichiara mai; una
+  conformità si scrive solo se la persona ha risposto di averla verificata.
+- **Tavole di altri programmi** («Testatine»): `elaborati[i].file` = `{p, n, t, pag, fmt, kb}`, bucket
+  `modelli`, `<commessa>/elaborati/…`; `tes` = testatina davanti. Il file vale più di `mod`. Un file si
+  cancella solo dopo aver salvato l'elenco. La pratica completa è `componiPratica` + `U.perPratica`.
 - **Documenti economici** (`bim/economia.js` solo conti, `bim/documenti.js` schermate e PDF):
   dati in `M.eco` (categorie, correzioni per tariffa, analisi `np`, quadro `qe`; può
   mancare). Due sicurezze diverse, mai sommate: quella **compresa nei prezzi** (percentuale,

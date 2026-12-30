@@ -4,7 +4,7 @@
    «[da completare: …]». Una sezione corretta a mano resta com'e' (M.rel.sez), le altre seguono
    il modello; se il modello cambia dopo la correzione, lo si segnala (firma del testo).
    Nel testo: una riga che comincia con «- » e' un punto dell'elenco, con «# » un titoletto. */
-(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./modello.js'), require('./correlate.js'), require('./coperture.js'), require('./scale.js')); else radice.BIM_REL = fab(radice.BIM_MOD, radice.BIM_COR, radice.BIM_COP, radice.BIM_SCA); })(this, function (MD, CR, CO, SC) {
+(function (radice, fab) { if (typeof module === 'object' && module.exports) module.exports = fab(require('./modello.js'), require('./correlate.js'), require('./coperture.js'), require('./scale.js'), require('./pratica.js')); else radice.BIM_REL = fab(radice.BIM_MOD, radice.BIM_COR, radice.BIM_COP, radice.BIM_SCA, radice.BIM_PRA); })(this, function (MD, CR, CO, SC, PR) {
 'use strict';
 const n = (v, d) => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: d === undefined ? 2 : d, maximumFractionDigits: d === undefined ? 2 : d, useGrouping: true });
 const eur = v => '€ ' + n(v), cm = v => n(v * 100, Math.abs(v * 100 - Math.round(v * 100)) < 0.05 ? 0 : 1), manca = s => '[da completare: ' + s + ']', som = (L, f) => L.reduce((a, x) => a + f(x), 0);
@@ -47,7 +47,7 @@ function automatica(M, T) { T = T || {}; const stati = MD.haStati(M), F = MD.mis
   if (ma.length) S.push({ id: 'mat', t: 'Materiali e stratigrafie', x: (stati ? 'Per le nuove opere si prevedono:' : 'Gli elementi sono così composti:') + '\n' + ma.join('\n') });
   if (P.locali.some(abit)) S.push({ id: 'sup', t: 'Superfici e rapporti aeroilluminanti', x: 'La tabella riporta per ogni locale' + (stati ? ' dello stato di progetto' : '') + ' superficie, altezza e rapporto fra la superficie finestrata e quella del pavimento.' + (bui.length ? '\nIl rapporto è inferiore a 1/8 in: ' + elenco(bui.map(l => l.nome.toLowerCase() + (M.piani.length > 1 ? ' del ' + piano(l.piano) : '') + ' (1/' + n(l.area / l.luce, 1) + ')')) + '. ' + manca('motivazione o deroga') : ''), tab: 'rai' });
   if (C.voci.length) S.push({ id: 'com', t: 'Importo dei lavori', x: 'L’importo dei lavori, ricavato dal computo metrico estimativo di ' + quanti(C.voci.length, 'una voce', 'voci') + (T.prezzario ? ' redatto con il prezzario «' + T.prezzario + '»' : '') + ', è di ' + eur(C.totale) + ', IVA esclusa.' });
-  S.push({ id: 'nor', t: 'Titoli edilizi e conformità', x: manca('titoli edilizi precedenti e stato legittimo') + '\n' + manca('titolo richiesto e norme di riferimento') }); return S; }
+  S.push({ id: 'nor', t: 'Titoli edilizi e conformità', x: manca('titoli edilizi precedenti e stato legittimo') + '\n' + manca('titolo richiesto e norme di riferimento') }); const r = PR.attiva(M); /* scelto il tipo di pratica, i capitoli sono i suoi */ return r ? PR.componi(M, T, S, r) : S; }
 /* con le correzioni della persona: mano = scritta a mano, vecchia = il modello e' cambiato dopo */
 function sezioni(M, T) { const R = M.rel || {}, z = R.sez || {}; return automatica(M, T).map(s => { const o = z[s.id] || {}, mano = o.x !== undefined; return Object.assign({}, s, { auto: s.x, x: mano ? o.x : s.x, t: o.t || s.t, no: !!o.no, mano, vecchia: mano && o.f !== firma(s.x) }); }).concat((R.mie || []).map(s => ({ id: s.id, t: s.t, x: s.x, mia: true, mano: true, no: !!s.no }))); }
 /* togliendo un muro puo' restare una fessura nel perimetro: la stanza non e' piu' chiusa e le superfici

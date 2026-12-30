@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.4';
+const VERSIONE = '2026.12.30.5';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -15004,7 +15004,7 @@ function rProject() {
    Dalla pianta in PDF al modello, alle tavole, all'IFC e al computo. Tutto sta
    nella cartella bim/, che si scarica solo quando si apre questa scheda.
    =========================================================================== */
-const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'aperte', 'economia', 'strutture', 'foglio', 'modello', 'pile', 'altezze', 'segni', 'docfa', 'catalogo', 'disegna', 'annota', 'ritocchi', 'prospetti', 'abachi', 'tipici', 'particolari', 'inquadra', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'travi', 'importa', 'catasto', 'stampe', 'dettagli', 'disegno', 'inquadramento', 'relazione', 'documenti', 'tabelle', 'psc', 'sicurezza', 'elaborati'];
+const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'aperte', 'economia', 'strutture', 'foglio', 'modello', 'pile', 'altezze', 'segni', 'docfa', 'catalogo', 'disegna', 'annota', 'ritocchi', 'prospetti', 'abachi', 'tipici', 'particolari', 'inquadra', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'travi', 'importa', 'catasto', 'stampe', 'dettagli', 'disegno', 'inquadramento', 'pratica', 'relazione', 'documenti', 'tabelle', 'psc', 'sicurezza', 'elaborati'];
 let BIMP = null;
 function caricaBim() {
   if (!BIMP) BIMP = (async () => {
@@ -15239,6 +15239,8 @@ function salvaTestatinaPresto() {
 function legaTestatine() {
   if (!TT || !el('tt-svg')) return;
   legaManiglieTestatina();
+  qsa('[data-ttfile]').forEach(c => { c.onchange = e => { const L = [...(e.target.files || [])]; e.target.value = ''; caricaTavole(L, c.dataset.ttfile === '' ? null : Number(c.dataset.ttfile)); }; });
+  qsa('[data-tttes]').forEach(c => { c.onchange = () => { leggiCampiTestatina(); const x = TT.dati.elaborati[Number(c.dataset.tttes)]; if (!x) return; if (c.checked) x.tes = true; else delete x.tes; salvaTestatinaPresto(); }; });
   const f = el('tt-img'); if (f) f.onchange = e => { caricaImmagineTestatina(e.target.files && e.target.files[0]); e.target.value = ''; };
   const pg = el('page');
   pg.oninput = e => { if (!e.target.closest('[data-tt],[data-ttrev],[data-ttel],[data-ttl]')) return;
@@ -15253,6 +15255,10 @@ async function azioneTestatina(a, i) {
   if (a === 'ttstampa') return stampaTestatine('tutti');
   if (a === 'ttstampauno') return stampaTestatine('uno');
   if (a === 'ttpdf') return stampaTestatine('tutti', i);
+  if (a === 'ttelenco') return pdfElencoElaborati();
+  if (a === 'ttpratica') return componiPratica('uno');
+  if (a === 'ttpraticauno') return componiPratica('ognuno');
+  if (a === 'ttapri') return apriTavola(i);
   if (!canW()) return;
   if (a === 'ttprog') {
     const n = (TT.nomiNoti || [])[i]; if (!n) return;
@@ -15266,8 +15272,11 @@ async function azioneTestatina(a, i) {
   else if (a === 'ttaddel') { const ult = (TT.dati.elaborati || []).slice(-1)[0];
     TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '', scala: ult ? scalaElaborato(TT.dati, ult) : '' }]); }
   else if (a === 'ttdel') { const x = TT.dati.elaborati[i]; if (!x) return;
-    if ((x.numero || x.titolo) && !confirm('Tolgo «' + [x.numero, x.titolo].filter(Boolean).join(' · ') + '» dall’elenco?')) return;
-    TT.dati.elaborati.splice(i, 1); }
+    if ((x.numero || x.titolo || x.file) && !confirm('Tolgo «' + ([x.numero, x.titolo].filter(Boolean).join(' · ') || x.file.n) + '» dall’elenco?' + (x.file ? '\n\nSi elimina anche il file caricato «' + x.file.n + '».' : ''))) return;
+    TT.dati.elaborati.splice(i, 1); if (x.file) return togliTavola(x.file.p); }
+  else if (a === 'ttvia') { const x = TT.dati.elaborati[i]; if (!x || !x.file || !confirm('Elimino il file «' + x.file.n + '»? La riga resta nell’elenco.')) return;
+    const f = x.file.p; delete x.file; delete x.tes; return togliTavola(f); }
+  else if (a === 'ttsu' || a === 'ttgiu') { const E = TT.dati.elaborati, j = a === 'ttsu' ? i - 1 : i + 1; if (!E[i] || !E[j]) return; [E[i], E[j]] = [E[j], E[i]]; }
   render(); salvaTestatinaPresto();
   if (a === 'ttaddel') { const c = qsa('[data-ttel^="numero|"]'); if (c.length) c[c.length - 1].focus(); }
 }
@@ -15290,8 +15299,8 @@ function testatinePanel(p) {
   return '<div class="card mb16"><div class="card-h"><span class="card-t">Testatine degli elaborati</span>'
       + '<span class="row" style="gap:6px;flex-wrap:wrap">'
       + (w ? '<button class="btn btn-sm" data-act="ttsalva">&#128190; Salva</button>' : '')
-      + '<button class="btn btn-p btn-sm" data-act="ttstampa"' + (els.length ? '' : ' disabled') + '>&#128424;&#65039; PDF di tutti gli elaborati (' + els.length + ')</button>'
-      + '<button class="btn btn-sm" data-act="ttstampauno"' + (els.length ? '' : ' disabled') + ' title="Un file PDF per ogni elaborato">Un PDF per elaborato</button>'
+      + '<button class="btn btn-p btn-sm" data-act="ttstampa"' + (els.length ? '' : ' disabled') + '>&#128424;&#65039; PDF delle testatine (' + els.length + ')</button>'
+      + '<button class="btn btn-sm" data-act="ttstampauno"' + (els.length ? '' : ' disabled') + ' title="Un file PDF per ogni testatina">Un PDF per testatina</button>'
       + '</span></div>'
     + '<div class="hint" style="margin-bottom:12px">I dati qui sotto valgono per tutti gli elaborati della commessa; per ciascun elaborato cambiano il '
       + '<b>numero</b>, il <b>nome</b> e la <b>scala</b>, nell’elenco in fondo. Il <b>committente</b> e il <b>codice commessa</b> vengono dalla commessa: '
@@ -15332,15 +15341,21 @@ function testatinePanel(p) {
         + (w ? '<button class="btn btn-xs" data-act="ttlayoutbase">Misure di partenza</button>' : '') + '</div>'
     + '</div></div></div>'
     + '<div class="card"><div class="card-h"><span class="card-t">Elenco elaborati</span>'
-      + (w ? '<button class="btn btn-sm" data-act="ttaddel">＋ Elaborato</button>' : '') + '</div>'
+      + '<span class="row" style="gap:6px;flex-wrap:wrap">' + (w ? '<button class="btn btn-sm" data-act="ttaddel">＋ Elaborato</button>'
+        + '<label class="btn btn-sm" style="cursor:pointer" title="PDF fatti con ArchiCAD o altri programmi, anche più file insieme">&#128206; Carica tavole già pronte<input type="file" multiple data-ttfile="" accept="' + TAVOLE_TIPI + '" style="display:none"></label>' : '')
+      + (els.length ? '<button class="btn btn-sm" data-act="ttelenco">Elenco in PDF</button><button class="btn btn-sm" data-act="ttpraticauno" title="Un file per ogni elaborato, con il suo numero e nome">Un file per elaborato</button><button class="btn btn-p btn-sm" data-act="ttpratica">&#128218; Pratica completa in un PDF</button>' : '') + '</span></div>'
+    + '<div class="hint" style="margin-bottom:10px">Qui si compone la pratica: le tavole <b>già pronte con ArchiCAD</b> o altri programmi (PDF o immagini) si caricano e vanno nell’elenco; quelle fatte nel «Modello 3D» arrivano da «Elaborati». Numero, nome e scala delle tavole caricate sono proposti dal nome del file: controllali. DWG, DXF e gli altri file si allegano, ma non entrano nel PDF unico.</div>'
+    + (TT.lavoro ? '<div class="ibox" style="margin-bottom:10px" id="tt-lavoro">' + esc(TT.lavoro) + '</div>' : '')
     + (els.length
-        ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria (prima riga)</th><th>Nome elaborato</th><th>Scala</th><th></th></tr></thead><tbody>'
+        ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria</th><th>Nome elaborato</th><th>Scala</th><th>Tavola</th><th></th></tr></thead><tbody>'
           + els.map((x, i) => '<tr>'
-              + '<td><input class="fc" style="min-width:80px" data-ttel="numero|' + i + '"' + dis + ' placeholder="1_E.3" value="' + esc(x.numero || '') + '"></td>'
-              + '<td><input class="fc" style="min-width:200px" data-ttel="categoria|' + i + '"' + dis + ' placeholder="ELABORATI AMMINISTRATIVI" value="' + esc(x.categoria || '') + '"></td>'
-              + '<td><input class="fc" style="min-width:220px" data-ttel="titolo|' + i + '"' + dis + ' placeholder="COMPUTO METRICO ESTIMATIVO" value="' + esc(x.titolo || '') + '"></td>'
-              + '<td><input class="fc" style="min-width:90px;width:100px" data-ttel="scala|' + i + '"' + dis + ' placeholder="1:100" title="Vuota per le relazioni" value="' + esc(scalaElaborato(d, x)) + '"></td>'
-              + '<td style="white-space:nowrap"><button class="btn btn-xs" data-act="ttpdf" data-tti="' + i + '" title="Solo questo elaborato">PDF</button>'
+              + '<td><input class="fc" style="min-width:62px;width:72px" data-ttel="numero|' + i + '"' + dis + ' placeholder="1_E.3" value="' + esc(x.numero || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:140px" title="' + esc(x.categoria || '') + '" data-ttel="categoria|' + i + '"' + dis + ' placeholder="ELABORATI AMMINISTRATIVI" value="' + esc(x.categoria || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:210px" title="' + esc(x.titolo || '') + '" data-ttel="titolo|' + i + '"' + dis + ' placeholder="COMPUTO METRICO ESTIMATIVO" value="' + esc(x.titolo || '') + '"></td>'
+              + '<td><input class="fc" style="min-width:66px;width:74px" data-ttel="scala|' + i + '"' + dis + ' placeholder="1:100" title="Vuota per le relazioni" value="' + esc(scalaElaborato(d, x)) + '"></td>'
+              + '<td style="min-width:150px">' + cellaTavola(x, i, w) + '</td>'
+              + '<td style="white-space:nowrap"><button class="btn btn-xs" data-act="ttpdf" data-tti="' + i + '" title="La testatina di questo elaborato">Testatina</button>'
+              + (w ? ' <button class="btn btn-xs" data-act="ttsu" data-tti="' + i + '" title="Sposta su"' + (i ? '' : ' disabled') + '>▲</button> <button class="btn btn-xs" data-act="ttgiu" data-tti="' + i + '" title="Sposta giù"' + (i < els.length - 1 ? '' : ' disabled') + '>▼</button>' : '')
               + (w ? ' <button class="btn btn-xs btn-d" data-act="ttdel" data-tti="' + i + '" title="Togli">&#10005;</button>' : '') + '</td></tr>').join('')
           + '</tbody></table></div>'
         : '<div class="empty"><p>Nessun elaborato in elenco.</p><p style="font-size:12px;margin-top:6px">Aggiungi gli elaborati: per ciascuno uscirà una testatina.</p></div>')
@@ -15432,7 +15447,7 @@ async function pdfTestatine(quali) {
   leggiCampiTestatina();
   const p = byId(S.projects, TT.pid); if (!p) return;
   const els = (TT.dati.elaborati || []).filter((x, i) => !quali || quali.indexOf(i) >= 0)
-    .filter(x => String(x.numero || x.titolo || '').trim());
+    .filter(x => String(x.numero || x.titolo || (x.file && x.file.n) || '').trim());
   if (!els.length) return toast('Scrivi almeno un elaborato nell’elenco (numero o nome).', 'error');
   let pm; try { pm = await caricaPdfMake(); } catch (e) { return toast('Non riesco a preparare il PDF: controlla la connessione e riprova.', 'error'); }
   const loghi = { studio: await immagineComeDato('icons/logo-scs.png'), cert: await immagineComeDato('icons/logo-certificazione.png') };
@@ -15454,6 +15469,157 @@ async function stampaTestatine(modo, indice) {
     r.pm.createPdf(r.def(r.els)).download(nome);
     toast('PDF delle testatine scaricato (' + r.els.length + (r.els.length === 1 ? ' elaborato)' : ' elaborati)'), 'success');
   }
+}
+
+/* ===========================================================================
+   LA PRATICA: TAVOLE FATTE CON ALTRI PROGRAMMI
+   I PDF di ArchiCAD (e le immagini) si caricano nell'elenco degli elaborati;
+   stanno nell'archivio privato «modelli», cartella <commessa>/elaborati, con le
+   regole d'accesso della commessa (068). In dati.elaborati[i].file:
+   { p percorso, n nome, t 'pdf'|'img'|'altro', pag, fmt formato, kb }; tes =
+   vuole la nostra testatina davanti (di solito no: la tavola ha gia' il suo
+   cartiglio). La pratica completa mette in fila elenco, tavole caricate ed
+   elaborati del modello (mod), questi preparati da bim/elaborati.js.
+   =========================================================================== */
+const TAVOLE_TIPI = '.pdf,.jpg,.jpeg,.png,.dwg,.dxf,.dwf,.ifc,.pln,.pla,.p7m,.doc,.docx,.xls,.xlsx,.zip';
+const FORMATI_CARTA = [['A0', 841, 1189], ['A1', 594, 841], ['A2', 420, 594], ['A3', 297, 420], ['A4', 210, 297]];
+function formatoCarta(w, h) {
+  const a = Math.min(w, h), b = Math.max(w, h), f = FORMATI_CARTA.find(x => Math.abs(x[1] - a) < 6 && Math.abs(x[2] - b) < 6);
+  return f ? f[0] : Math.round(w / 10) + ' × ' + Math.round(h / 10) + ' cm';
+}
+/* «T.01_Pianta piano terra_1-100.pdf» → numero T.01, nome PIANTA PIANO TERRA, scala 1:100 */
+function daNomeFile(nome) {
+  let s = String(nome || '').replace(/(\.\w{2,4})+$/i, '').trim(), numero = '', scala = '';
+  s = s.replace(/(?:^|[\s_\-(])(?:scala[\s_]*)?1[:\-_. ](5|10|20|25|50|100|200|250|500|1000|2000|5000|10000)(?=$|[\s_\-).])/i, (m, k) => { scala = '1:' + k; return ' '; });
+  const m = s.match(/^((?:tav(?:ola)?|elab(?:orato)?|all(?:egato)?)?[\s._-]*(?:\d{1,2}_)?[A-Z]{0,3}[.\-]?\d{1,3}(?:[.\-]\d{1,2})*[a-z]?)(?=$|[\s_\-–])/i);
+  if (m) { numero = m[1].replace(/^(tav(?:ola)?|elab(?:orato)?|all(?:egato)?)[\s._-]*/i, '').toUpperCase(); s = s.slice(m[0].length); }
+  return { numero, titolo: s.replace(/[_]+/g, ' ').replace(/^[\s\-–.]+|[\s\-–]+$/g, '').replace(/\s+/g, ' ').toUpperCase(), scala };
+}
+const tipoTavola = n => /\.pdf$/i.test(n) ? 'pdf' : /\.(jpe?g|png)$/i.test(n) ? 'img' : 'altro';
+const pesoFile = kb => kb > 1024 ? (kb / 1024).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(kb)) + ' kB';
+function cellaTavola(x, i, w) {
+  const f = x.file, carica = t => '<label class="btn btn-xs" style="cursor:pointer">' + t + '<input type="file" data-ttfile="' + i + '" accept="' + TAVOLE_TIPI + '" style="display:none"></label>';
+  if (!f) return x.mod && !/:al-/.test(x.mod) ? '<span class="hint" style="margin:0">Dal modello</span>' + (w ? ' ' + carica('Sostituisci') : '') : w ? carica('&#128206; Carica') : '<span class="hint" style="margin:0">Solo testatina</span>';
+  return '<button class="btn btn-xs" data-act="ttapri" data-tti="' + i + '" title="' + esc(f.n) + '" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">&#128196; ' + esc(f.n) + '</button>'
+    + '<div class="hint" style="margin:3px 0 0">' + esc([f.fmt, f.pag > 1 ? f.pag + ' pagine' : '', pesoFile(f.kb)].filter(Boolean).join(' · ')) + (f.t === 'altro' || !f.pag ? ' · <b>fuori dal PDF unico</b>' : '') + '</div>'
+    + (w ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:3px">' + (f.t !== 'altro' && f.pag ? '<label style="font-size:11.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-tttes="' + i + '"' + (x.tes ? ' checked' : '') + '> testatina davanti</label>' : '') + carica('Cambia') + '<button class="btn btn-xs" data-act="ttvia" data-tti="' + i + '" title="Togli il file, lascia la riga">Togli</button></div>' : '');
+}
+const tavolaGiu = async p => { const r = await SB.storage.from('modelli').download(p); if (r.error || !r.data) throw new Error(r.error ? r.error.message : 'file non trovato'); return r.data; };
+/* prima si salva l'elenco, poi si cancella il file: se il salvataggio non riesce il file resta */
+async function togliTavola(p) {
+  render(); clearTimeout(TT.timer);
+  if (await salvaTestatina(true)) { const r = await SB.storage.from('modelli').remove([p]); if (r.error) console.warn('tavola', r.error); }
+}
+function lavoroTavole(T, t) { T.lavoro = t; if (TT !== T) return; const x = el('tt-lavoro'); if (x && t) x.textContent = t; else if (S.page === 'project' && S.tab === 'testatine') { leggiCampiTestatina(); render(); } }
+/* la scala scritta nel cartiglio, se il PDF ha i testi; una sola per file, altrimenti la decide la persona */
+async function scalaDalPdf(bytes) {
+  try {
+    const J = await caricaPdfJs(), d = await J.getDocument({ data: bytes.slice(0) }).promise, t = (await (await d.getPage(1)).getTextContent()).items.map(x => x.str).join(' ');
+    const L = [...new Set([...t.matchAll(/(?:^|[^\d:])1\s*:\s*(5|10|20|25|50|100|200|250|500|1000|2000|5000|10000)(?!\d)/g)].map(m => Number(m[1])))].sort((a, b) => a - b);
+    return L.length && L.length < 4 ? L.map(x => '1:' + x).join(' - ') : '';
+  } catch (e) { return ''; }
+}
+/* riga = l'elaborato a cui va il file; null = se il numero c'e' gia' senza tavola va li', altrimenti in fondo */
+async function caricaTavole(files, riga) {
+  if (!files.length || !TT || !canW()) return;
+  if (TT.lavoro) return toast('Sto già caricando: aspetta che finisca.', 'warning');
+  leggiCampiTestatina(); const T = TT, pid = T.pid, vecchi = [], male = []; let fatti = 0;
+  const meta = riga === null ? null : T.dati.elaborati[riga];
+  const num = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, '.').replace(/\b0+(?=\d)/g, '');
+  const metti = async (blob, nome, info, prop) => {
+    const p = pid + '/elaborati/' + crypto.randomUUID() + '.' + (nome.match(/\.(\w+)$/) || ['', 'bin'])[1].toLowerCase();
+    const r = await SB.storage.from('modelli').upload(p, blob, { upsert: false, contentType: blob.type || 'application/octet-stream' });
+    if (r.error) throw new Error(r.error.message);
+    if (TT === T) leggiCampiTestatina();
+    const E = T.dati.elaborati = T.dati.elaborati || [];
+    let x = meta || (prop.numero && E.find(y => !y.file && num(y.numero) === num(prop.numero)));
+    if (!x) { x = { numero: '', categoria: info.t === 'altro' ? '' : 'ELABORATI GRAFICI', titolo: '', scala: '' }; E.push(x); }
+    if (x.file) vecchi.push(x.file.p);
+    ['numero', 'titolo', 'scala'].forEach(k => { if (!String(x[k] || '').trim()) x[k] = prop[k] || ''; });
+    x.file = Object.assign({ p, n: nome, kb: Math.round(blob.size / 102.4) / 10 }, info); fatti++;
+  };
+  for (const [k, f] of (meta ? files.slice(0, 1) : files).entries()) {
+    lavoroTavole(T, 'Carico ' + (k + 1) + ' di ' + files.length + ': ' + f.name + '…');
+    try {
+      const tipo = tipoTavola(f.name), prop = daNomeFile(f.name);
+      if (tipo === 'altro') { await metti(f, f.name, { t: tipo }, prop); continue; }
+      const b = new Uint8Array(await f.arrayBuffer());
+      if (tipo === 'img') { await metti(f, f.name, { t: tipo, pag: 1 }, prop); continue; }
+      const L = await caricaPdfLib(); let d = null; try { d = await L.PDFDocument.load(b); } catch (e) { console.warn('pdf', e); }
+      if (!d) { male.push(f.name); await metti(f, f.name, { t: 'pdf', pag: 0 }, prop); continue; }
+      const mm = x => x * 25.4 / 72, fmt = p => { const s = p.getSize(); return formatoCarta(mm(s.width), mm(s.height)); }, np = d.getPageCount();
+      if (np > 1 && !meta && confirm('«' + f.name + '» ha ' + np + ' pagine. Ogni pagina è una tavola diversa?\n\nOK = una riga dell’elenco per ogni pagina\nAnnulla = un elaborato solo, di ' + np + ' pagine')) {
+        for (let i = 0; i < np; i++) {
+          const o = await L.PDFDocument.create(); o.addPage((await o.copyPages(d, [i]))[0]); const by = await o.save();
+          await metti(new Blob([by], { type: 'application/pdf' }), f.name.replace(/\.pdf$/i, '') + ' - pagina ' + (i + 1) + '.pdf', { t: 'pdf', pag: 1, fmt: fmt(d.getPage(i)) },
+            { numero: '', titolo: [prop.numero, prop.titolo].filter(Boolean).join(' ') + ' - PAGINA ' + (i + 1), scala: prop.scala || await scalaDalPdf(by) });
+        }
+        continue;
+      }
+      const F = [...new Set(d.getPages().map(fmt))];
+      await metti(f, f.name, { t: 'pdf', pag: np, fmt: F.length > 2 ? 'formati diversi' : F.join(' e ') }, Object.assign(prop, { scala: prop.scala || await scalaDalPdf(b) }));
+    } catch (e) { toast('«' + f.name + '» non è stato caricato: ' + (/size|large|413/i.test(e.message) ? 'il file è troppo grande per l’archivio.' : e.message), 'error'); }
+  }
+  T.lavoro = ''; clearTimeout(T.timer);
+  /* se intanto si e' cambiata commessa, l'elenco giusto si salva lo stesso */
+  const qui = TT === T; let ok;
+  if (qui) { if (S.page === 'project' && S.tab === 'testatine') render(); ok = await salvaTestatina(true); }
+  else ok = !(await (T.id ? SB.from('commessa_testatine').update({ dati: T.dati, updated_at: new Date().toISOString() }).eq('id', T.id) : SB.from('commessa_testatine').insert({ project_id: pid, created_by: S.me.id, dati: T.dati, immagine: T.immagine }))).error;
+  if (ok && vecchi.length) await SB.storage.from('modelli').remove(vecchi);
+  if (ok && fatti) toast(fatti === 1 ? 'Tavola caricata' : fatti + ' tavole caricate', 'success');
+  if (male.length) toast('Protetto o rovinato, non entrerà nel PDF unico: ' + male.join(', '), 'warning');
+}
+async function apriTavola(i) {
+  const f = ((TT.dati.elaborati || [])[i] || {}).file; if (!f) return;
+  const w = f.t === 'altro' ? null : window.open('', '_blank');   /* subito, altrimenti il browser la blocca */
+  try { const b = await tavolaGiu(f.p); if (w) { const u = URL.createObjectURL(new Blob([b], { type: f.t === 'pdf' ? 'application/pdf' : b.type })); w.location = u; setTimeout(() => URL.revokeObjectURL(u), 60000); } else scaricaBlob(f.n, b); }
+  catch (e) { if (w) w.close(); toast('Non riesco ad aprire «' + f.n + '»: ' + e.message, 'error'); }
+}
+/* l'elenco degli elaborati, come primo foglio della pratica */
+function defElenco(d, p, els) {
+  const formato = x => !x.file ? '' : [x.file.fmt, x.file.pag > 1 ? x.file.pag + ' pag.' : ''].filter(Boolean).join(', '), riga = (a, b) => b ? { text: [{ text: a + ': ', bold: true }, b], margin: [0, 0, 0, 3] } : null; let cat = null; const corpo = [];
+  els.forEach(x => { const c = String(x.categoria || '').trim(); if (c !== cat) { cat = c; if (c) corpo.push([{ text: c, bold: true, colSpan: 4, fillColor: '#EBF3FB' }, {}, {}, {}]); } corpo.push([{ text: x.numero || '', bold: true }, x.titolo || (x.file || {}).n || '', scalaElaborato(d, x), formato(x)]); });
+  return { pageSize: 'A4', pageMargins: [48, 48, 48, 48], info: { title: 'Elenco elaborati ' + (p.codice || '') }, defaultStyle: { fontSize: 10 }, content: [{ text: 'ELENCO ELABORATI', fontSize: 16, bold: true, margin: [0, 0, 0, 10] },
+    riga('Oggetto', d.oggetto), riga('Committente', p.client), riga('Comune', d.comune), riga('Luogo', d.luogo), riga('Catasto', String(d.catasto || '').replace(/^dati catastali\s*/i, '')), riga('Commessa', p.codice), riga('Data', d.data ? fdate(d.data) : '')].filter(Boolean)
+    .concat([{ margin: [0, 12, 0, 0], layout: 'lightHorizontalLines', table: { headerRows: 1, dontBreakRows: true, widths: ['auto', '*', 'auto', 'auto'], body: [['N.', 'Elaborato', 'Scala', 'Formato'].map(t => ({ text: t, bold: true }))].concat(corpo) } },
+      { text: [STUDIO.denominazione, STUDIO.telefono, STUDIO.email].filter(Boolean).join(' - '), fontSize: 8, color: '#666', margin: [0, 18, 0, 0] }]) };
+}
+const nomeElab = x => ([x.numero, x.titolo].filter(Boolean).join('_') || (x.file || {}).n || 'elaborato').replace(/[^\w.\-àèéìòù]+/gi, '_').slice(0, 110);
+const inPdf = (pm, def) => new Promise((ok, ko) => { try { pm.createPdf(def).getBuffer(b => ok(b)); } catch (e) { ko(e); } });
+async function pdfElencoElaborati() {
+  if (canW()) await salvaTestatina(true); const r = await pdfTestatine(null); if (!r) return; const p = byId(S.projects, TT.pid);
+  scaricaBlob('Elenco_elaborati_' + String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_') + '.pdf', new Blob([await inPdf(r.pm, defElenco(TT.dati, p, r.els))], { type: 'application/pdf' }));
+}
+/* modo 'uno' = un PDF con tutto; 'ognuno' = un file per elaborato, con numero e nome */
+async function componiPratica(modo) {
+  const T = TT; if (T.lavoro) return toast('Aspetta che finisca il lavoro in corso.', 'warning');
+  if (canW()) { clearTimeout(T.timer); if (!await salvaTestatina(true)) return; }
+  const r = await pdfTestatine(null); if (!r) return; const p = byId(S.projects, T.pid), els = r.els, fuori = [], sole = []; let n = 0;
+  const pdf = b => new Blob([b], { type: 'application/pdf' }), codice = String(p.codice || 'commessa').replace(/[^\w.-]+/g, '_');
+  try {
+    lavoroTavole(T, 'Preparo la pratica…'); const L = await caricaPdfLib(), out = modo === 'uno' ? await L.PDFDocument.create() : null;
+    const mods = els.filter(x => !x.file && x.mod && !/:al-/.test(x.mod)); let dai = new Map();
+    if (mods.length) { await caricaBim(); dai = await window.BIM_UI.perPratica(T.pid, mods, t => lavoroTavole(T, 'Preparo «' + t + '»…')); }
+    const aggiungi = async (o, b) => { const d = await L.PDFDocument.load(b); (await o.copyPages(d, d.getPageIndices())).forEach(q => o.addPage(q)); };
+    if (out) await aggiungi(out, await inPdf(r.pm, defElenco(T.dati, p, els)));
+    for (const x of els) {
+      lavoroTavole(T, 'Metto insieme «' + (x.titolo || x.numero) + '»…'); const f = x.file, o = out || await L.PDFDocument.create();
+      if (f && (f.t === 'altro' || !f.pag)) { fuori.push(f.n); if (!out) { scaricaBlob(nomeElab(x) + '.' + f.n.split('.').pop(), await tavolaGiu(f.p)); n++; await new Promise(z => setTimeout(z, 400)); } continue; }
+      if (f) {
+        let b; try { b = new Uint8Array(await (await tavolaGiu(f.p)).arrayBuffer()); } catch (e) { throw new Error('il file «' + f.n + '» non si scarica (' + e.message + ')'); }
+        if (x.tes) await aggiungi(o, await inPdf(r.pm, r.def([x])));
+        if (f.t === 'pdf') await aggiungi(o, b);
+        else { const im = b[0] === 0x89 ? await o.embedPng(b) : await o.embedJpg(b), or = im.width > im.height, W = or ? 841.89 : 595.28, H = or ? 595.28 : 841.89, k = Math.min((W - 40) / im.width, (H - 40) / im.height); o.addPage([W, H]).drawImage(im, { x: (W - im.width * k) / 2, y: (H - im.height * k) / 2, width: im.width * k, height: im.height * k }); }
+      } else if (dai.has(x.mod)) await aggiungi(o, dai.get(x.mod));
+      else { sole.push(x.numero || x.titolo); await aggiungi(o, await inPdf(r.pm, r.def([x]))); }
+      n++; if (!out) { scaricaBlob(nomeElab(x) + '.pdf', pdf(await o.save())); await new Promise(z => setTimeout(z, 400)); }
+    }
+    if (out) scaricaBlob('Pratica_' + codice + '.pdf', pdf(await out.save()));
+    toast(modo === 'uno' ? 'Pratica pronta: ' + n + (n === 1 ? ' elaborato' : ' elaborati') + ' e l’elenco' : n + ' file scaricati', 'success');
+    if (sole.length) toast('Con la sola testatina, senza tavola: ' + sole.join(', '), 'warning');
+    if (out && fuori.length) toast('Fuori dal PDF, da consegnare a parte: ' + fuori.join(', '), 'warning');
+  } catch (e) { console.warn('pratica', e); toast('Non riesco a comporre la pratica: ' + e.message, 'error'); }
+  T.lavoro = ''; if (TT === T && S.page === 'project' && S.tab === 'testatine') { leggiCampiTestatina(); render(); }
 }
 
 /* ===========================================================================
@@ -20986,6 +21152,7 @@ async function delProj() {
       const { data: files } = await SB.storage.from('commesse').list(pid, { limit: 1000 });
       const paths = (files || []).map(f => pid + '/' + f.name);
       if (paths.length) await SB.storage.from('commesse').remove(paths);
+      for (const c of ['elaborati', 'foto', 'sfondi']) { const { data: fm } = await SB.storage.from('modelli').list(pid + '/' + c, { limit: 1000 }); if (fm && fm.length) await SB.storage.from('modelli').remove(fm.map(f => pid + '/' + c + '/' + f.name)); }
     } catch (e) { console.warn('storage', e); }
 
     /* Elimina i figli in ordine esplicito: non dipendiamo dalla presenza

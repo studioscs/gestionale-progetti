@@ -1940,12 +1940,32 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
    legenda e articoli delle norme, caricati dalla persona, ritagliati e messi in scala su una
    tavola apposta.
 6. **Foto**: foto già scattate, didascalia e punto di ripresa sulla pianta.
-7. **Relazione**: la **relazione tecnica illustrativa** scritta dai dati del
+7. **Relazione**: la relazione tecnica scritta dai dati del
    modello: stato di fatto, demolizioni e nuove opere piano per piano, stato di
    progetto con il confronto delle superfici, materiali, rapporti
    aeroilluminanti, importo dei lavori. Dove il modello non sa resta
    **[da completare: …]**, in giallo nel PDF. Ogni sezione si corregge, si esclude o
    si rifà dal modello; se il modello cambia dopo una correzione, un avviso lo dice.
+   **Che pratica è?** (`pratica.js`, solo conti e testi; schermate in `elaborati.js`): si
+   sceglie il tipo fra edilizia libera, manutenzione straordinaria, restauro,
+   ristrutturazione, nuova costruzione o ampliamento, cambio d'uso, variante, sanatoria,
+   tolleranze costruttive, stato legittimo (o «illustrativa», come prima). Il programma
+   fa solo le domande che servono a quel tipo e, dalle risposte, propone il **titolo
+   edilizio** (CILA, SCIA, permesso, sanatoria) con l'articolo di legge e il perché,
+   segnala le contraddizioni con il modello, prepara i capitoli giusti e l'elenco dei
+   **documenti da allegare**. Il titolo entra nella relazione solo se confermato; se una
+   risposta lo cambia, la conferma cade.
+   - *Tolleranze* (art. 34-bis): tabella con misura del titolo e misura rilevata; limite
+     2% oppure, per i lavori entro il 24 maggio 2024, dal 2% al 6% secondo la superficie
+     utile. Dentro il limite si possono dichiarare (con conferma del tecnico); fuori mai.
+   - *Sanatoria*: assenza di titolo o totale difformità (art. 36, doppia conformità),
+     parziale difformità, variazioni essenziali e SCIA (art. 36-bis), varianti prima della
+     legge 10/1977 (art. 34-ter), CILA tardiva; epoca, prove, oblazione, sismica,
+     paesaggio, catasto. Se manca una conformità lo dice e non propone il titolo.
+   - Senza una pianta: «📝 Solo la relazione» la scrive dalle sole risposte.
+   - Fonti: DPR 380/2001 con il DL 69/2024 (L. 105/2024), modulistica unificata
+     dell'Accordo del 27/3/2025, nelle Marche DGR 902/2025 e L.R. 1/2018 modificata dalla
+     L.R. 4/2025; verificate a dicembre 2026. Se la legge cambia si aggiorna `pratica.js`.
 8. **Elaborati**: tavole, relazione, computo e foto con numero, categoria e titolo,
    ognuno **con la testatina** della commessa. Una tavola per lo stato di fatto, una
    per il progetto, una per il raffronto, sul foglio più piccolo che basta (da A3 ad
@@ -2003,7 +2023,7 @@ coperture con corpi ad altezze diverse si leggono come un tetto solo: le quote
 vanno corrette a mano. Le lavorazioni collegate sono un promemoria con quantità
 stimate, da controllare. Trasmittanza senza ponti termici: non
 sostituisce la relazione energetica. La copia di sicurezza contiene i modelli e
-la libreria, **non** i file dell'archivio (foto, disegni, prezzari).
+la libreria, **non** i file dell'archivio (foto, disegni, prezzari, tavole caricate).
 
 **Com'è fatto.** Cartella `bim/`, scaricata solo aprendo la scheda: `geometria`,
 `scale`, `coperture`, `correlate` (lavorazioni collegate), `leggi-pdf`,
@@ -2054,8 +2074,21 @@ Nella commessa, scheda **Testatine**: il frontespizio di ogni elaborato di proge
   misure iniziali.
 - **Elenco elaborati**: numero (es. `1_E.3`), categoria (prima riga, es.
   «ELABORATI AMMINISTRATIVI», ripresa dal precedente) e nome (seconda riga).
-- **Stampa**: «PDF di tutti gli elaborati» fa un PDF con una pagina per elaborato;
-  «Un PDF per elaborato» ne scarica uno per ciascuno; il tasto PDF sulla riga fa
+- **Tavole già pronte** (ArchiCAD o altri programmi): «📎 Carica tavole già pronte» prende
+  più file insieme. PDF e immagini entrano nella pratica; DWG, DXF, Word e gli altri si
+  allegano soltanto. Numero, nome e scala sono proposti dal nome del file (la scala anche
+  dal testo del PDF), il formato del foglio si legge dal PDF. Un PDF di più pagine può
+  diventare una riga per pagina. «testatina davanti» mette il nostro frontespizio prima
+  della tavola (di solito no: ha già il suo cartiglio). Il file si può caricare anche su una
+  riga esistente, al posto di quello del modello. I file stanno nell'archivio privato
+  `modelli`, cartella `<commessa>/elaborati`, con le regole d'accesso della commessa; **non**
+  sono nella copia di sicurezza.
+- **La pratica**: ▲ ▼ cambiano l'ordine; «📚 Pratica completa in un PDF» mette in fila elenco
+  elaborati, tavole caricate ed elaborati del modello 3D (rifatti al momento, con numero e
+  titolo dell'elenco); «Un file per elaborato» li scarica separati, per i portali dei Comuni;
+  «Elenco in PDF» fa solo l'elenco.
+- **Stampa**: «PDF delle testatine» fa un PDF con una pagina per elaborato;
+  «Un PDF per testatina» ne scarica uno per ciascuno; il tasto «Testatina» sulla riga fa
   solo quello. Fra una testatina e l'altra cambiano solo numero e nome.
 
 Tutto si salva da solo poco dopo ogni modifica (c'è anche «Salva»). I loghi dello
