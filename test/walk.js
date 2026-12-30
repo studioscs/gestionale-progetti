@@ -16,7 +16,7 @@ function build() {
   const out = src.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/,
                           '<script src="mock.js"></script>');
   if (out === src) throw new Error('tag CDN Supabase non trovato');
-  fs.writeFileSync(path.join(__dirname, 'app-test.html'), out);
+  fs.writeFileSync(path.join(__dirname, 'app-walk.html'), out);
 }
 function launchOpts() {
   for (const p of ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome',
@@ -48,7 +48,7 @@ const MODALI = ['m-proj','m-task','m-prat','m-time','m-user','m-fatt','m-cli','m
   p.on('console', m => { if (m.type() === 'error') errori.push({ dove: contesto, msg: m.text() }); });
   p.on('dialog', async d => { await d.accept(); });
 
-  await p.goto('file://' + __dirname + '/app-test.html');
+  await p.goto('file://' + __dirname + '/app-walk.html');
   await p.waitForSelector('#app.show', { timeout: 8000 });
   await p.evaluate(() => { S.vistaFasi = 'dettaglio'; });
 

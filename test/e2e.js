@@ -11,7 +11,7 @@ function build(){
   const out=src.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/,
                         '<script src="mock.js"></script>');
   if(out===src) throw new Error('tag CDN Supabase non trovato in index.html');
-  fs.writeFileSync(path.join(__dirname,'app-test.html'),out);
+  fs.writeFileSync(path.join(__dirname,'app-e2e.html'),out);
 }
 /* Usa il chromium preinstallato se presente, altrimenti quello di playwright */
 function launchOpts(){
@@ -63,7 +63,7 @@ function launchOpts(){
   p.on('dialog',async d=>{ ultimoDialogo=d.message(); await d.accept(); });
   p.on('console',m=>{ if(m.type()==='error') errs.push(m.text()); });
   p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));
-  await p.goto('file://'+__dirname+'/app-test.html');
+  await p.goto('file://'+__dirname+'/app-e2e.html');
   /* I test delle fasi lavorano sulla vista dettagliata (caselle di selezione,
      piano della fase); la vista semplice ha i suoi test in fondo. */
   await p.evaluate(()=>{ S.vistaFasi='dettaglio'; });

@@ -12,5 +12,5 @@ node fattura.js  # calcolo del documento e conformità dell'XML allo schema Fatt
 (altrimenti la validazione viene saltata e il resto dei controlli prosegue).
 ```
 
-`e2e.js` costruisce `app-test.html` sostituendo il CDN Supabase con `mock.js`.
+`e2e.js` costruisce `app-e2e.html` (ogni prova ha il suo file, così si possono lanciare insieme) sostituendo il CDN Supabase con `mock.js`.
 Nessun test tocca il database reale.

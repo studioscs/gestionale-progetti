@@ -8,12 +8,12 @@ function launchOpts(){
 }
 (async()=>{
   const src=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-  fs.writeFileSync(path.join(__dirname,'app-test.html'),
+  fs.writeFileSync(path.join(__dirname,'app-password.html'),
     src.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/,'<script src="mock.js"></script>'));
   const b=await chromium.launch(launchOpts());
   const ok=[],ko=[]; const must=(c,m)=>{if(!c)throw new Error(m||'falso')};
   const t=async(n,f)=>{try{await f();ok.push(n)}catch(e){ko.push(n+' → '+e.message.split('\n')[0])}};
-  const URL0='file://'+path.join(__dirname,'app-test.html');
+  const URL0='file://'+path.join(__dirname,'app-password.html');
   const nuova=async(hash)=>{ const p=await b.newPage({viewport:{width:900,height:900}});
     p.on('pageerror',e=>ko.push('PAGEERROR '+e.message));
     await p.goto(URL0+(hash||'')); await p.waitForTimeout(900); return p; };

@@ -19,10 +19,10 @@ const SCHERMI=[
 
 (async()=>{
   const src=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-  fs.writeFileSync(path.join(__dirname,'app-test.html'),
+  fs.writeFileSync(path.join(__dirname,'app-mobile.html'),
     src.replace(/<script src="https:\/\/cdn\.jsdelivr\.net[^"]*"><\/script>/,'<script src="mock.js"></script>'));
   const b=await chromium.launch(launchOpts());
-  const URL0='file://'+path.join(__dirname,'app-test.html');
+  const URL0='file://'+path.join(__dirname,'app-mobile.html');
   const ok=[],ko=[];
   const must=(c,m)=>{ if(!c) throw new Error(m||'falso'); };
   const t=async(n,f)=>{ try{ await f(); ok.push(n); console.log('  ✓',n); }
