@@ -233,7 +233,10 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
 - **Scale dal simbolo**: `SCA.simboli`; la scala nasce con `dubbio` e i gradini li dice la persona
   (`U.chiediScale`), mai indovinati.
 - **Muri fra i piani** (`bim/pile.js`, solo conti): `M.pila` (`est` di partenza, `int`, `asse`, `no`; può
-  mancare). Automatico solo in «Piani e altezze» ed entro 30 cm; gli altri solo se scelti.
+  mancare). Automatico al caricamento e in «Piani e altezze», entro 30 cm; gli altri solo se scelti.
+- **Piani uno sull'altro**: un piano si posa solo con `MD.appoggia` (le due direzioni si decidono insieme, mai una alla
+  volta); `piano.alt` = l'altra posizione possibile, la decide la persona. Chi sposta o gira un piano intero passa da
+  `U.spostaPiani` / `U.giraPiani` (`bim/sposta.js`), che portano dietro segni a mano, ritocchi, foto e tetto disegnato.
 - **3D**: si modifica con la stessa `A.sel` e lo stesso pannello della pianta; le `maniglie()` mostrano
   un'anteprima e al rilascio fanno un solo `U.fai`.
 - **Prospetti e sezioni** accanto ai piani: `U.barraViste`, stesso motore di «Disegno».

@@ -1807,6 +1807,19 @@ vede ed esporta. Una commessa può avere più modelli (stato di fatto, progetto)
      nessuno). Corregge scarti fino a 30 cm; i muri interni vanno sull'asse e
      quelli arretrati di più restano dove sono. Dopo si cambia per i muri scelti,
      in pianta o nel 3D, o per tutto il piano, rispetto al piano di sotto o di sopra.
+     Ogni piano caricato si appoggia da solo su quello di sotto (`MD.appoggia`): si
+     raddrizza se il foglio era storto (fino a 4 gradi), poi si sceglie la posizione
+     in cui combacia di più tutto insieme (muri, contorno, finestre, scale, pilastri).
+     Se un piano più piccolo può stare bene in due posti lo si chiede: «⇄ Mettilo
+     dall'altra parte» o «È giusto così». Se dopo qualche muro non è in linea con
+     quello di sotto, a destra della pianta compare l'avviso con «Metti in linea».
+     «Piano di sotto», sopra la pianta, lo fa vedere in arancio.
+   - *Sposta o gira tutto il piano* ✥ (`sposta.js`): clic su un punto del piano, clic
+     dove deve andare; libero, solo in orizzontale o solo in verticale, fino a uno
+     spigolo o al filo di un muro del piano di confronto. «Gira attorno a un punto»:
+     il punto fermo, un secondo punto, dove deve andare. Si possono anche scrivere
+     centimetri, metri o gradi. Vengono dietro segni a mano, ritocchi, foto, disegno
+     originale e, a scelta, i piani di sopra.
    - *Quanti gradini ha la scala?*: dove la pianta ha il simbolo della scala
      (gradini a trattini, freccia) si prepara la scala e si chiede il numero di
      gradini; si può invertire il verso o dire che non è una scala.
@@ -2063,7 +2076,7 @@ può risultare più larga: va controllata.
 `scale`, `coperture`, `correlate` (lavorazioni collegate), `leggi-pdf`,
 `leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
-`cad`, `esporta`, `elenco` (elaborati della commessa), e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
+`cad`, `esporta`, `elenco` (elaborati della commessa), e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`, `sposta`,
 `altezze`, `pile`, `arredi`, `opere` (lavorazioni di dettaglio), `lavorazioni`, `vista3d`, `importa`, `stampe`, `stile.css`.
 
 ### Modellare: solai, forme, raccordi, copia proprietà
