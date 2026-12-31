@@ -2052,11 +2052,18 @@ stimate, da controllare. Trasmittanza senza ponti termici: non
 sostituisce la relazione energetica. La copia di sicurezza contiene i modelli e
 la libreria, **non** i file dell'archivio (foto, disegni, prezzari, tavole caricate).
 
+**Misure delle facciate.** Le facce dei muri si calcolano per intero, angoli compresi; la faccia
+esterna comprende la fascia dei solai fra un piano e l'altro e i timpani del tetto a falde (righe a
+parte nel computo: «fascia del solaio», «timpano»). L'insufflaggio non conta la fascia.
+**Prova della lettura**: `test/piante.js` inventa piante, le disegna (CAD o scansione), le rilegge e
+confronta locali, porte, finestre e larghezze. Sulle scansioni una finestra attaccata a un tramezzo
+può risultare più larga: va controllata.
+
 **Com'è fatto.** Cartella `bim/`, scaricata solo aprendo la scheda: `geometria`,
 `scale`, `coperture`, `correlate` (lavorazioni collegate), `leggi-pdf`,
 `leggi-dxf`, `raster` (scansioni), `riconosci`, `modello` (misure e computo),
 `segni` (rossi, gialli e pianta della copertura), `catalogo`, `disegna`,
-`cad`, `esporta`, e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
+`cad`, `esporta`, `elenco` (elaborati della commessa), e l'interfaccia `app`, `libreria`, `piani`, `tetto`, `lavori`,
 `altezze`, `pile`, `arredi`, `opere` (lavorazioni di dettaglio), `lavorazioni`, `vista3d`, `importa`, `stampe`, `stile.css`.
 
 ### Modellare: solai, forme, raccordi, copia proprietà
@@ -2160,6 +2167,15 @@ Nella commessa, scheda **Elenco elaborati e testatine**: il frontespizio di ogni
   riga esistente, al posto di quello del modello. I file stanno nell'archivio privato
   `modelli`, cartella `<commessa>/elaborati`, con le regole d'accesso della commessa; **non**
   sono nella copia di sicurezza.
+- **Tavole, relazione, abachi, computo e PSC del «Modello 3D e computo»**: arrivano nell'elenco
+  **da soli** e lo seguono. Un documento nuovo prende la sua riga, uno che nel modello non c'è più
+  la perde, scale e nomi si aggiornano. Quello che scrive una persona **resta** (e vale anche nel
+  modello, nelle tavole e nella pratica: numero e nome sono uno solo), i file caricati e le righe
+  a mano non si toccano, una riga tolta con ✕ non torna finché non la si rispunta in «Elaborati».
+  Se l'elenco era già scritto a mano, la prima volta si chiede: «Dal modello ci sono N elaborati che
+  qui mancano → Aggiungi all'elenco». Un numero già usato diventa il primo libero; i numeri doppi
+  sono segnalati. Sulla riga: «Apri» mostra il documento finito con la sua testatina, «Nel modello»
+  porta dove si modifica. Regole in `bim/elenco.js` (solo conti), prove in `test/modello.js`.
 - **La pratica**: ▲ ▼ cambiano l'ordine; «📚 Pratica completa in un PDF» mette in fila elenco
   elaborati, tavole caricate ed elaborati del modello 3D (rifatti al momento, con numero e
   titolo dell'elenco); «Un file per elaborato» li scarica separati, per i portali dei Comuni;

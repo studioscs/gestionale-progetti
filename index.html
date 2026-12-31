@@ -2042,7 +2042,7 @@ const STUDIO = {
 /* Versione del file: compare in fondo alla barra laterale e nella schermata di
    accesso. Serve a capire in un colpo d'occhio se il browser sta servendo una
    copia vecchia dalla cache invece del file appena caricato. */
-const VERSIONE = '2026.12.30.11';
+const VERSIONE = '2026.12.31.1';
 
 const SURL = 'https://aaneazempmhuznvornwn.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFhbmVhemVtcG1odXpudm9ybnduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIxMzA0MzIsImV4cCI6MjA5NzcwNjQzMn0.SStt_69iTybb_z-JqWYWhavROWmURyfZEguW96FQDIA';
@@ -14996,7 +14996,7 @@ function rProject() {
           + esterniPanel(p.id, anno) + (anno === undefined ? orePanel(p.id) : '');
   }
   el('page').innerHTML = body;
-  if (S.tab === 'testatine') legaTestatine();
+  if (S.tab === 'testatine') { legaTestatine(); seguiModelli(TT); }
   if (S.tab === 'modello' || S.tab === 'docfa') apriBim(p.id);
 }
 /* ===========================================================================
@@ -15004,7 +15004,7 @@ function rProject() {
    Dalla pianta in PDF al modello, alle tavole, all'IFC e al computo. Tutto sta
    nella cartella bim/, che si scarica solo quando si apre questa scheda.
    =========================================================================== */
-const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'aperte', 'economia', 'strutture', 'foglio', 'forme', 'arredi', 'opere', 'lavorazioni', 'modello', 'crono', 'muri', 'pile', 'altezze', 'segni', 'docfa', 'catalogo', 'disegna', 'cad', 'colori', 'annota', 'ritocchi', 'prospetti', 'abachi', 'tipici', 'particolari', 'inquadra', 'esporta', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'travi', 'tinte', 'modella', 'importa', 'catasto', 'stampe', 'dettagli', 'disegno', 'attrezzi', 'inquadramento', 'pratica', 'relazione', 'documenti', 'tabelle', 'interferenze', 'psc', 'guida', 'sicurezza', 'cantiere', 'elaborati'];
+const BIM_FILE = ['geometria', 'scale', 'coperture', 'correlate', 'allinea', 'leggi-pdf', 'leggi-dxf', 'riconosci', 'raster', 'aperte', 'economia', 'strutture', 'foglio', 'forme', 'arredi', 'opere', 'lavorazioni', 'modello', 'crono', 'muri', 'pile', 'altezze', 'segni', 'docfa', 'catalogo', 'disegna', 'cad', 'colori', 'annota', 'ritocchi', 'prospetti', 'abachi', 'tipici', 'particolari', 'inquadra', 'esporta', 'elenco', 'app', 'libreria', 'piani', 'tetto', 'lavori', 'vista3d', 'travi', 'tinte', 'modella', 'importa', 'catasto', 'stampe', 'dettagli', 'disegno', 'attrezzi', 'inquadramento', 'pratica', 'relazione', 'documenti', 'tabelle', 'interferenze', 'psc', 'guida', 'sicurezza', 'cantiere', 'elaborati'];
 let BIMP = null;
 function caricaBim() {
   if (!BIMP) BIMP = (async () => {
@@ -15103,6 +15103,7 @@ async function salvaTestatina(silenzioso) {
     : await SB.from('commessa_testatine').insert(Object.assign({ created_by: S.me.id }, pay)).select().maybeSingle();
   if (r.error) { sbErr(r.error, 'testatina'); return false; }
   if (r.data) TT.id = r.data.id;
+  if (window.BIM_UI && window.BIM_UI.A && window.BIM_UI.A.pid === TT.pid) window.BIM_UI.A.tesOra = 0;   /* il modello la rilegge */
   if (!silenzioso) toast('Testatina salvata', 'success');
   return true;
 }
@@ -15259,6 +15260,7 @@ async function azioneTestatina(a, i) {
   if (a === 'ttpratica') return componiPratica('uno');
   if (a === 'ttpraticauno') return componiPratica('ognuno');
   if (a === 'ttapri') return apriTavola(i);
+  if (a === 'ttmod') return vaiAlModello(i);
   if (!canW()) return;
   if (a === 'ttprog') {
     const n = (TT.nomiNoti || [])[i]; if (!n) return;
@@ -15273,9 +15275,11 @@ async function azioneTestatina(a, i) {
     TT.dati.elaborati = (TT.dati.elaborati || []).concat([{ numero: '', categoria: ult ? ult.categoria : '', titolo: '', scala: ult ? scalaElaborato(TT.dati, ult) : '' }]); }
   else if (a === 'ttdel') { const x = TT.dati.elaborati[i]; if (!x) return;
     if ((x.numero || x.titolo || x.file) && !confirm('Tolgo «' + ([x.numero, x.titolo].filter(Boolean).join(' · ') || x.file.n) + '» dall’elenco?' + (x.file ? '\n\nSi elimina anche il file caricato «' + x.file.n + '».' : ''))) return;
-    TT.dati.elaborati.splice(i, 1); if (x.file) return togliTavola(x.file.p); }
+    TT.dati.elaborati.splice(i, 1); if (dalModello(x)) TT.dati.tolti = (TT.dati.tolti || []).filter(m => m !== x.mod).concat([x.mod]);   /* tolta da una persona: non torna da sola */
+    if (x.file) return togliTavola(x.file.p); }
   else if (a === 'ttvia') { const x = TT.dati.elaborati[i]; if (!x || !x.file || !confirm('Elimino il file «' + x.file.n + '»? La riga resta nell’elenco.')) return;
     const f = x.file.p; delete x.file; delete x.tes; return togliTavola(f); }
+  else if (a === 'ttagg') return seguiModelli(TT, true);
   else if (a === 'ttsu' || a === 'ttgiu') { const E = TT.dati.elaborati, j = a === 'ttsu' ? i - 1 : i + 1; if (!E[i] || !E[j]) return; [E[i], E[j]] = [E[j], E[i]]; }
   render(); salvaTestatinaPresto();
   if (a === 'ttaddel') { const c = qsa('[data-ttel^="numero|"]'); if (c.length) c[c.length - 1].focus(); }
@@ -15295,7 +15299,7 @@ function testatinePanel(p) {
     + ' <input class="fc" type="number" min="' + TT_LIMITI[k][0] + '" max="' + TT_LIMITI[k][1] + '" style="width:72px" data-ttl="' + k + '"' + dis
     + ' value="' + Math.round(L[k]) + '"> mm</label>';
   const revs = (d.revisioni || []).concat([{}, {}, {}, {}]).slice(0, 4);
-  const els = d.elaborati || [];
+  const els = d.elaborati || [], doppi = numeriDoppi(els);
   return '<div class="card mb16"><div class="card-h"><span class="card-t">Elenco elaborati e testatine</span>'
       + '<span class="row" style="gap:6px;flex-wrap:wrap">'
       + (w ? '<button class="btn btn-sm" data-act="ttsalva">&#128190; Salva</button>' : '')
@@ -15344,7 +15348,9 @@ function testatinePanel(p) {
       + '<span class="row" style="gap:6px;flex-wrap:wrap">' + (w ? '<button class="btn btn-sm" data-act="ttaddel">＋ Elaborato</button>'
         + '<label class="btn btn-sm" style="cursor:pointer" title="PDF fatti con ArchiCAD o altri programmi, anche più file insieme">&#128206; Carica tavole già pronte<input type="file" multiple data-ttfile="" accept="' + TAVOLE_TIPI + '" style="display:none"></label>' : '')
       + (els.length ? '<button class="btn btn-sm" data-act="ttelenco">Elenco in PDF</button><button class="btn btn-sm" data-act="ttpraticauno" title="Un file per ogni elaborato, con il suo numero e nome">Un file per elaborato</button><button class="btn btn-p btn-sm" data-act="ttpratica">&#128218; Pratica completa in un PDF</button>' : '') + '</span></div>'
-    + '<div class="hint" style="margin-bottom:10px">Qui si compone la pratica: le tavole <b>già pronte con ArchiCAD</b> o altri programmi (PDF o immagini) si caricano e vanno nell’elenco; quelle fatte nel «Modello 3D» arrivano da «Elaborati». Numero, nome e scala delle tavole caricate sono proposti dal nome del file: controllali. DWG, DXF e gli altri file si allegano, ma non entrano nel PDF unico.</div>'
+    + '<div class="hint" style="margin-bottom:10px">Qui si compone la pratica: le tavole <b>già pronte con ArchiCAD</b> o altri programmi (PDF o immagini) si caricano e vanno nell’elenco; tavole, relazione, computo e PSC del «Modello 3D e computo» arrivano <b>da soli</b> e lo seguono: con «Apri» vedi il documento finito, con la sua testatina. Un numero o un nome che cambi qui vale anche nel modello, e viceversa. Numero, nome e scala delle tavole caricate sono proposti dal nome del file: controllali. DWG, DXF e gli altri file si allegano, ma non entrano nel PDF unico.</div>'
+    + (TT.attesa && w ? '<div class="ibox spread" style="margin-bottom:10px;gap:10px;flex-wrap:wrap"><span>Dal «Modello 3D e computo» ' + (TT.attesa === 1 ? 'c’è <b>un elaborato</b> pronto che qui manca' : 'ci sono <b>' + TT.attesa + ' elaborati</b> pronti che qui mancano') + '.</span><button class="btn btn-sm btn-p" data-act="ttagg">＋ Aggiungi all’elenco</button></div>' : '')
+    + (doppi.size ? '<div class="wbox" style="margin-bottom:10px">Numero usato due volte: <b>' + esc([...new Set([...doppi].map(i => els[i].numero))].join(', ')) + '</b>.</div>' : '')
     + (TT.lavoro ? '<div class="ibox" style="margin-bottom:10px" id="tt-lavoro">' + esc(TT.lavoro) + '</div>' : '')
     + (els.length
         ? '<div class="tw"><table class="tsm"><thead><tr><th>Numero</th><th>Categoria</th><th>Nome elaborato</th><th>Scala</th><th>Tavola</th><th></th></tr></thead><tbody>'
@@ -15352,7 +15358,7 @@ function testatinePanel(p) {
               + '<td><input class="fc" style="min-width:62px;width:72px" data-ttel="numero|' + i + '"' + dis + ' placeholder="1_E.3" value="' + esc(x.numero || '') + '"></td>'
               + '<td><input class="fc" style="min-width:140px" title="' + esc(x.categoria || '') + '" data-ttel="categoria|' + i + '"' + dis + ' placeholder="ELABORATI AMMINISTRATIVI" value="' + esc(x.categoria || '') + '"></td>'
               + '<td><input class="fc" style="min-width:210px" title="' + esc(x.titolo || '') + '" data-ttel="titolo|' + i + '"' + dis + ' placeholder="COMPUTO METRICO ESTIMATIVO" value="' + esc(x.titolo || '') + '"></td>'
-              + '<td><input class="fc" style="min-width:66px;width:74px" data-ttel="scala|' + i + '"' + dis + ' placeholder="1:100" title="Vuota per le relazioni" value="' + esc(scalaElaborato(d, x)) + '"></td>'
+              + '<td><input class="fc" style="min-width:66px;width:74px" data-ttel="scala|' + i + '"' + dis + ' placeholder="1:100"' + (!x.file && dalModello(x) && /:(tav|inq)/.test(x.mod) ? ' readonly title="La scala dei disegni: si cambia in «Tavole», nel modello"' : ' title="Vuota per le relazioni"') + ' value="' + esc(scalaElaborato(d, x)) + '"></td>'
               + '<td style="min-width:150px">' + cellaTavola(x, i, w) + '</td>'
               + '<td style="white-space:nowrap"><button class="btn btn-xs" data-act="ttpdf" data-tti="' + i + '" title="La testatina di questo elaborato">Testatina</button>'
               + (w ? ' <button class="btn btn-xs" data-act="ttsu" data-tti="' + i + '" title="Sposta su"' + (i ? '' : ' disabled') + '>▲</button> <button class="btn btn-xs" data-act="ttgiu" data-tti="' + i + '" title="Sposta giù"' + (i < els.length - 1 ? '' : ' disabled') + '>▼</button>' : '')
@@ -15499,7 +15505,14 @@ const tipoTavola = n => /\.pdf$/i.test(n) ? 'pdf' : /\.(jpe?g|png)$/i.test(n) ? 
 const pesoFile = kb => kb > 1024 ? (kb / 1024).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB' : Math.max(1, Math.round(kb)) + ' kB';
 function cellaTavola(x, i, w) {
   const f = x.file, carica = t => '<label class="btn btn-xs" style="cursor:pointer">' + t + '<input type="file" data-ttfile="' + i + '" accept="' + TAVOLE_TIPI + '" style="display:none"></label>';
-  if (!f) return x.mod && !/:al-/.test(x.mod) ? '<span class="hint" style="margin:0">Dal modello</span>' + (w ? ' ' + carica('Sostituisci') : '') : w ? carica('&#128206; Carica') : '<span class="hint" style="margin:0">Solo testatina</span>';
+  if (!f && dalModello(x)) {
+    const s = TT && TT.stati, m = s && s.get(x.mod);
+    if (s && !m) return '<div class="hint" style="margin:0 0 3px;color:var(--err,#b42318)">Nel modello <b>non c’è più</b>: uscirà solo la testatina.</div>' + (w ? carica('&#128206; Carica') : '');
+    return '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-xs" data-act="ttapri" data-tti="' + i + '" title="Il documento finito, con la sua testatina">&#128196; Apri</button>'
+      + '<button class="btn btn-xs" data-act="ttmod" data-tti="' + i + '" title="Vai a modificarlo nel «Modello 3D e computo»">Nel modello</button>' + (w ? carica('Sostituisci') : '') + '</div>'
+      + (m && TT.piuModelli ? '<div class="hint" style="margin:3px 0 0">' + esc(m) + '</div>' : '');
+  }
+  if (!f) return w ? carica('&#128206; Carica') : '<span class="hint" style="margin:0">Solo testatina</span>';
   return '<button class="btn btn-xs" data-act="ttapri" data-tti="' + i + '" title="' + esc(f.n) + '" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">&#128196; ' + esc(f.n) + '</button>'
     + '<div class="hint" style="margin:3px 0 0">' + esc([f.fmt, f.pag > 1 ? f.pag + ' pagine' : '', pesoFile(f.kb)].filter(Boolean).join(' · ')) + (f.t === 'altro' || !f.pag ? ' · <b>fuori dal PDF unico</b>' : '') + '</div>'
     + (w ? '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:3px">' + (f.t !== 'altro' && f.pag ? '<label style="font-size:11.5px;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-tttes="' + i + '"' + (x.tes ? ' checked' : '') + '> testatina davanti</label>' : '') + carica('Cambia') + '<button class="btn btn-xs" data-act="ttvia" data-tti="' + i + '" title="Togli il file, lascia la riga">Togli</button></div>' : '');
@@ -15577,10 +15590,68 @@ async function caricaTavole(files, riga) {
   if (male.length) toast('Protetto o rovinato, non entrerà nel PDF unico: ' + male.join(', '), 'warning');
 }
 async function apriTavola(i) {
-  const f = ((TT.dati.elaborati || [])[i] || {}).file; if (!f) return;
+  const x = (TT.dati.elaborati || [])[i] || {}, f = x.file; if (!f) return dalModello(x) ? apriDalModello(x) : undefined;
   const w = f.t === 'altro' ? null : window.open('', '_blank');   /* subito, altrimenti il browser la blocca */
   try { const b = await tavolaGiu(f.p); if (w) { const u = URL.createObjectURL(new Blob([b], { type: f.t === 'pdf' ? 'application/pdf' : b.type })); w.location = u; setTimeout(() => URL.revokeObjectURL(u), 60000); } else scaricaBlob(f.n, b); }
   catch (e) { if (w) w.close(); toast('Non riesco ad aprire «' + f.n + '»: ' + e.message, 'error'); }
+}
+/* --- le righe che vengono dal «Modello 3D e computo» ---
+   Tavole, relazione, abachi, computo, PSC: mod = '<id modello>:<chiave>'. L'elenco segue i modelli
+   da solo (regole in bim/elenco.js): righe nuove, nomi e scale cambiati, documenti che non ci sono piu'.
+   Quello che scrive la persona e le tavole caricate restano. */
+const dalModello = x => !!(x && x.mod && !/:al-/.test(x.mod));
+function numeriDoppi(els) {
+  const g = {}; els.forEach((x, i) => { const n = String(x.numero || '').toUpperCase().replace(/[^A-Z0-9]+/g, '.').replace(/\b0+(?=\d)/g, ''); if (n) (g[n] = g[n] || []).push(i); });
+  return new Set([].concat(...Object.values(g).filter(L => L.length > 1)));
+}
+/* un documento solo, finito, dal modello: stesso numero e stesso nome dell'elenco */
+async function apriDalModello(x) {
+  const T = TT; if (T.lavoro) return toast('Aspetta che finisca il lavoro in corso.', 'warning');
+  const w = window.open('', '_blank');   /* subito, altrimenti il browser la blocca */
+  if (w) w.document.write('<p style="font:16px sans-serif;padding:24px">Preparo il documento…</p>');
+  try {
+    lavoroTavole(T, 'Preparo «' + (x.titolo || x.numero) + '»…'); await caricaBim();
+    const dai = await window.BIM_UI.perPratica(T.pid, [x], () => {}), b = dai.get(x.mod);
+    if (!b) throw new Error(dai.errore || 'nel modello non c’è più');
+    const B = new Blob([b], { type: 'application/pdf' });
+    if (w) { const u = URL.createObjectURL(B); w.location = u; setTimeout(() => URL.revokeObjectURL(u), 60000); } else scaricaBlob(nomeElab(x) + '.pdf', B);
+  } catch (e) { if (w) w.close(); console.warn('elaborato', e); toast('Non riesco ad aprire «' + (x.titolo || x.numero) + '»: ' + e.message + '.', 'error'); }
+  lavoroTavole(T, '');
+}
+async function vaiAlModello(i) {
+  const T = TT, x = (T.dati.elaborati || [])[i]; if (!dalModello(x)) return;
+  if (T.timer && canW()) { clearTimeout(T.timer); T.timer = 0; await salvaTestatina(true); }
+  try { await caricaBim(); const U = window.BIM_UI; if (!U.A || U.A.pid !== T.pid) await U.monta(document.createElement('div'), T.pid); await U.vai(x.mod); }
+  catch (e) { return toast('Non riesco ad aprire il modello: ' + e.message, 'error'); }
+  if (S.projId === T.pid) goProject(T.pid, 'modello');
+}
+const revModelli = pid => { const A = window.BIM_UI && window.BIM_UI.A; return A && A.pid === pid ? [A.lista.length, A.rev || 0].join('.') : 'chiuso'; };
+/* aggiungi = la persona ha chiesto di mettere tutto nell'elenco */
+async function seguiModelli(T, aggiungi) {
+  if (!T || !T.carico || T.errore || T.segue || (!aggiungi && T.rev === revModelli(T.pid))) return;
+  const righe = (T.dati.elaborati || []).some(dalModello); if (!canW() && !righe) return;
+  T.segue = true;
+  try {
+    /* prima si guarda se ci sono modelli: senza, non si scarica niente */
+    const { data, error } = await SB.from('commessa_modelli').select('id').eq('project_id', T.pid); if (error) throw error;
+    const vivi = new Set((data || []).map(r => r.id)); if (!vivi.size && !righe) { T.rev = revModelli(T.pid); return; }
+    await caricaBim(); const EL = window.BIM_ELE, M = vivi.size ? await window.BIM_UI.perElenco(T.pid) : []; if (!M || TT !== T) return;
+    /* mai allineare su una lettura a meta': tutte le righe sembrerebbero sparite */
+    if (M.length !== vivi.size) throw new Error('i modelli non si leggono tutti');
+    /* chi sta scrivendo non si disturba */
+    for (let k = 0; k < 200 && TT === T && S.tab === 'testatine' && /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') && document.activeElement.closest('#page'); k++) await new Promise(z => setTimeout(z, 300));
+    if (TT !== T || T.lavoro) return;
+    const qui = S.page === 'project' && S.projId === T.pid && S.tab === 'testatine'; if (qui) leggiCampiTestatina();
+    let cambiato = false, attesa = 0, nuovi = 0;
+    if (canW()) {
+      M.forEach(m => { const r = EL.allinea(T.dati, m.id, m.L, { aggiungi }); cambiato = cambiato || r.cambiato; attesa += r.attesa; nuovi += r.nuovi; });
+      new Set((T.dati.elaborati || []).filter(dalModello).map(x => x.mod.slice(0, x.mod.indexOf(':')))).forEach(id => { if (!vivi.has(id)) cambiato = EL.allinea(T.dati, id, [], {}).cambiato || cambiato; });
+    }
+    T.attesa = attesa; T.piuModelli = M.length > 1; T.stati = new Map(); M.forEach(m => m.L.forEach(e => { if (!e.no) T.stati.set(m.id + ':' + e.k, m.nome); }));
+    T.rev = revModelli(T.pid); if (qui) render(); if (cambiato) await salvaTestatina(true);
+    if (aggiungi && nuovi) toast(nuovi === 1 ? 'Un elaborato aggiunto' : nuovi + ' elaborati aggiunti', 'success');
+  } catch (e) { console.warn('elenco e modello', e); T.rev = revModelli(T.pid); if (aggiungi) toast('Non riesco a leggere il modello: ' + e.message, 'error'); }
+  finally { T.segue = false; }
 }
 /* l'elenco degli elaborati, come primo foglio della pratica */
 function defElenco(d, p, els) {

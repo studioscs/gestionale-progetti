@@ -96,12 +96,13 @@ function riconosci(dis, opz) {
   /* un arco fatto di lineette: tratti corti in catena */
   const corte = linee.filter(l => l.l < 0.35 && l.l > 0.02);
   const vuoto = (r, x0, x1) => { const w = x1 - x0; if (w < 0.35 || w > 8) return null;
-    const sg = segni.filter(s => { const x = dot(sub(s.p, r.o), r.u), y = Math.abs(dot(sub(s.p, r.o), r.n)); return y < r.s / 2 + 0.12 && x > x0 - 0.05 && x < x1 + 0.05; })[0]; if (sg && sg.tipo !== 'porta') return { tipo: sg.tipo }; const forse = sg ? { tipo: sg.tipo } : opz.vuotoPorta && w >= 0.55 && w <= 1.7 ? { tipo: 'porta', dubbio: true } : null; if (opz.vuotoPorta && !curve.length && !linee.length) return forse;
+    const sg = segni.filter(s => { const x = dot(sub(s.p, r.o), r.u), y = Math.abs(dot(sub(s.p, r.o), r.n)); return y < r.s / 2 + 0.12 && x > x0 - 0.05 && x < x1 + 0.05; })[0]; if (sg && sg.tipo !== 'porta') { /* fra la finestra e il muro vicino puo' esserci un pezzetto di muro troppo corto per essere letto: vale la larghezza del segno */
+      if (sg.l && w - sg.l > 0.2) { const x = dot(sub(sg.p, r.o), r.u); if (x - sg.l / 2 > x0 - 0.1 && x + sg.l / 2 < x1 + 0.1) return { tipo: sg.tipo, x0: Math.max(x0, x - sg.l / 2), x1: Math.min(x1, x + sg.l / 2) }; } return { tipo: sg.tipo }; } const forse = sg ? { tipo: sg.tipo } : opz.vuotoPorta && w >= 0.55 && w <= 1.7 ? { tipo: 'porta', dubbio: true } : null; if (opz.vuotoPorta && !curve.length && !linee.length) return forse;
     const giu = r.s / 2 + 0.06; let coperto = 0; const seg = [];
     linee.forEach(l => { if (Math.abs(cross(vers(sub(l.b, l.a)), r.u)) > 0.03) return; const ya = dot(sub(l.a, r.o), r.n), yb = dot(sub(l.b, r.o), r.n); if (Math.abs(ya) > giu || Math.abs(yb) > giu) return;
       const s = Math.max(x0, Math.min(dot(sub(l.a, r.o), r.u), dot(sub(l.b, r.o), r.u))), t = Math.min(x1, Math.max(dot(sub(l.a, r.o), r.u), dot(sub(l.b, r.o), r.u))); if (t - s > 0.05) seg.push([s, t, (ya + yb) / 2]); });
     const quote = [...new Set(seg.map(s => Math.round(s[2] * 50)))]; quote.forEach(q => { const c = unisci(seg.filter(s => Math.round(s[2] * 50) === q)).reduce((a, s) => a + s[1] - s[0], 0); if (c > 0.6 * w) coperto++; });
-    const ca = [P(r, x0), P(r, x1)], arco = w < 2.6 && (curve.some(c => { const e = [c[0], c[c.length - 1]]; return e.some(p => ca.some(q => dist(p, q) < r.s / 2 + 0.16)) && [1, 2].some(n => { const q = lung(sub(e[0], e[1])) * n / Math.SQRT2 / w; return q > 0.72 && q < 1.3; }) && e.some(p => { const x = dot(sub(p, r.o), r.u), y = Math.abs(dot(sub(p, r.o), r.n)); return y > 0.3 * w || (x > x0 - 0.2 && x < x1 + 0.2 && y > 0.3); }); })
+    const ca = [P(r, x0), P(r, x1)], arco = w < 2.6 && (curve.some(c => { const e = [c[0], c[c.length - 1]]; /* una finestra accanto alla porta di un tramezzo: l'arco le arriva vicino, ma e' di un altro vano */ if (coperto >= 3 && e.some(p => { const x = dot(sub(p, r.o), r.u); return x < x0 - 0.3 || x > x1 + 0.3; })) return false; return e.some(p => ca.some(q => dist(p, q) < r.s / 2 + 0.16)) && [1, 2].some(n => { const q = lung(sub(e[0], e[1])) * n / Math.SQRT2 / w; return q > 0.72 && q < 1.3; }) && e.some(p => { const x = dot(sub(p, r.o), r.u), y = Math.abs(dot(sub(p, r.o), r.n)); return y > 0.3 * w || (x > x0 - 0.2 && x < x1 + 0.2 && y > 0.3); }); })
       || corte.filter(l => { const m = per(som(l.a, l.b), 0.5), y = Math.abs(dot(sub(m, r.o), r.n)), x = dot(sub(m, r.o), r.u); if (y < r.s / 2 + 0.02 || y > w + 0.25 || x < x0 - 0.1 || x > x1 + 0.1) return false; const u = vers(sub(l.b, l.a)); return Math.abs(cross(u, r.u)) > 0.09 && Math.abs(dot(u, r.u)) > 0.09 && ca.some(q => Math.abs(dist(m, q) - w) < 0.14 * w); }).length >= 4);
     let verso = null; if (arco) { const pp = curve.filter(c => c.some(p => { const x = dot(sub(p, r.o), r.u); return x > x0 - 0.1 && x < x1 + 0.1 && Math.abs(dot(sub(p, r.o), r.n)) < w + 0.3; })).reduce((a, c) => a.concat(c), []);
       const lato = pp.reduce((a, p) => a + dot(sub(p, r.o), r.n), 0) >= 0 ? 1 : -1, lontano = pp.slice().sort((p, q) => Math.abs(dot(sub(q, r.o), r.n)) - Math.abs(dot(sub(p, r.o), r.n)))[0]; verso = { lato, cerniera: lontano && Math.abs(dot(sub(lontano, r.o), r.u) - x0) > w / 2 ? 'b' : 'a' }; }
@@ -109,13 +110,15 @@ function riconosci(dis, opz) {
   const unisci = t => { const o = []; t.slice().sort((a, b) => a[0] - b[0]).forEach(x => { const u = o[o.length - 1]; if (u && x[0] <= u[1] + 0.005) u[1] = Math.max(u[1], x[1]); else o.push([x[0], x[1]]); }); return o; };
   let muri = [], ap = [];
   righe.forEach(r => { const t = unisci(r.t), pienoTra = (a, b) => { const n = Math.max(3, Math.ceil((b - a) / 0.05)); let ok = 0; for (let i = 0; i < n; i++) if (pieno(P(r, a + (b - a) * (i + 0.5) / n))) ok++; return ok / n; };
+    /* due spallette alte uguali ai capi di un muro piu' sottile: in mezzo il pieno e' da una parte sola e lungo, non e' un muro grosso (ne' una nicchia) */
+    const dueSpalle = (a, b, p, q) => { const g = b - a; if (g < 1.6 || (g < 2.4 && Math.max(p[1] - p[0], q[1] - q[0]) > 1.3 * r.s)) return false; const n = Math.ceil(g / 0.1); return [1, -1].some(v => { let k = 0; for (let i = 0; i < n; i++) if (pieno(P(r, a + g * (i + 0.5) / n, v * 0.4 * r.s))) k++; return k < 0.3 * n; }); };
     let cur = null; const chiudi = () => { if (cur) muri.push(cur); cur = null; };
     t.forEach(x => { if (cur) { const g0 = cur.x1, g1 = x[0];
-        if (g1 - g0 < 0.012 || pienoTra(g0, g1) > 0.93) { cur.x1 = x[1]; return; }
+        if (g1 - g0 < 0.012 || (pienoTra(g0, g1) > 0.93 && !dueSpalle(g0, g1, cur.u, x))) { cur.x1 = x[1]; cur.u = x; return; }
         /* i bordi veri del vuoto, sull'asse (le spallette svasate restano pieno) */
-        let a = g0, b = g1; if (pienoTra(g0, g1) > 0.35) { chiudi(); cur = { r, x0: x[0], x1: x[1], ap: [] }; return; } while (a < g1 && pieno(P(r, a + 0.005))) a += 0.01; while (b > a && pieno(P(r, b - 0.005))) b -= 0.01; const v = vuoto(r, a, b);
-        if (v) { cur.ap.push(Object.assign({ x0: a, x1: b }, v)); cur.x1 = x[1]; return; } chiudi(); }
-      cur = { r, x0: x[0], x1: x[1], ap: [] }; });
+        let a = g0, b = g1; if (pienoTra(g0, g1) > 0.35) { chiudi(); cur = { r, u: x, x0: x[0], x1: x[1], ap: [] }; return; } while (a < g1 && pieno(P(r, a + 0.005))) a += 0.01; while (b > a && pieno(P(r, b - 0.005))) b -= 0.01; const v = vuoto(r, a, b);
+        if (v) { cur.ap.push(Object.assign({ x0: a, x1: b }, v)); cur.x1 = x[1]; cur.u = x; return; } chiudi(); }
+      cur = { r, u: x, x0: x[0], x1: x[1], ap: [] }; });
     chiudi(); });
   /* un tratto corto gia' dentro un muro piu' lungo (angoli, lesene) non e' un muro */
   const rett = (m, e) => { const h = m.r.s / 2, a = m.x0 - (e || 0), b = m.x1 + (e || 0); return [P(m.r, a, -h), P(m.r, b, -h), P(m.r, b, h), P(m.r, a, h)]; };

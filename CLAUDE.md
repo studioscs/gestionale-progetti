@@ -256,6 +256,13 @@ XSD della FatturaPA non è nel repository (è quello ufficiale, con
 - **Tavole di altri programmi** («Elenco elaborati e testatine»): `elaborati[i].file` = `{p, n, t, pag, fmt, kb}`, bucket
   `modelli`, `<commessa>/elaborati/…`; `tes` = testatina davanti. Il file vale più di `mod`. Un file si
   cancella solo dopo aver salvato l'elenco. La pratica completa è `componiPratica` + `U.perPratica`.
+- **Elenco elaborati = modello** (`bim/elenco.js` solo conti; `seguiModelli` in `index.html`, `U.allineaElenco` nel
+  modello): righe con `mod` allineate da sole nei due versi, `pro` = valori proposti l'ultima volta, `tolti` = mod levati
+  dalla persona. Numero e nome sono uno solo: `U.elaborati()` legge l'elenco, `U.elaborati(true)` la proposta del modello.
+  Mai riscrivere quello che ha scritto la persona né togliere righe con file; mai allineare su una lettura a metà.
+  Un documento nuovo del modello va in `U.elaborati`, `pdfDi` e `DOVE`, e solo se si può davvero stampare.
+- **Facce dei muri**: calcolo esatto (`vede`), con `fas` (fascia del solaio) e `tim` (timpano) per muro; le lavorazioni
+  di facciata li prendono da `CR.sopraMuro`. Chi tocca la lettura delle piante fa girare `test/piante.js` su più semi.
 - **Documenti economici** (`bim/economia.js` solo conti, `bim/documenti.js` schermate e PDF):
   dati in `M.eco` (categorie, correzioni per tariffa, analisi `np`, quadro `qe`; può
   mancare). Due sicurezze diverse, mai sommate: quella **compresa nei prezzi** (percentuale,
